@@ -1,4 +1,5 @@
 use lib.{Field}
+use rivet.laws.{falls_in, takes, world_clock}
 use rivet.metre.{METRE}
 use rivet.person.{Person}
 use rivet.rifle.{Grip}
@@ -129,7 +130,7 @@ pub client fn hear_step(field: Field, how: Walking, id: int, near: Person, mine:
 
     let boots = ground_under(field, body.at)
     hear_down(boots, id, body, mine, ear)
-    let now = os.clock()
+    let now = world_clock()
 
     if not comes or now - (stepped[id] ?? -math.huge) < if feet == nil { QUICKEST } else { BOTH } {
         return
@@ -197,7 +198,7 @@ pub client fn hear_change(id: int, near: Person, ours: bool, feet: fn() -> Vecto
         return
     }
 
-    let now = os.clock()
+    let now = world_clock()
     let high = if near.body.prone > 0.5 { 0.3 } else if near.body.crouch > 0.5 { 0.8 } else { 1.2 }
     let hands = || feet() + Vector3.yAxis * (high * METRE)
 
@@ -222,7 +223,7 @@ pub client fn hear_change(id: int, near: Person, ours: bool, feet: fn() -> Vecto
 
 -- After a long run one hears oneself breathe, slower as it comes back.
 pub client fn hear_breath(tired: number) {
-    let now = os.clock()
+    let now = world_clock()
 
     if tired < OUT_OF_BREATH or now < breathes_at {
         return
@@ -236,7 +237,7 @@ pub client fn hear_breath(tired: number) {
 -- Whoever is hit cries out, `at` where they stand, and once for two bullets at once. A cry of death ends what they said.
 -- Who is hit in the head says nothing.
 pub client fn cry_out(id: int, dead: bool, mine: bool, at: Vector3, head: bool = false) {
-    let now = os.clock()
+    let now = world_clock()
 
     if dead or head {
         stop(PAIN, id)
@@ -259,7 +260,7 @@ pub client fn cry_out(id: int, dead: bool, mine: bool, at: Vector3, head: bool =
 
 -- Who stood and is dead comes down on the ground a moment later, with all that hangs on him.
 pub client fn come_down(field: Field, id: int, mine: bool, at: Vector3, ear: Vector3) {
-    after(LANDS) {
+    after(takes(falls_in(LANDS))) {
         sounds_of(ground_under(field, at).run, GEAR_RUN, (0.7, 1), DRAGS, id, mine, at, ear)
     }
 }

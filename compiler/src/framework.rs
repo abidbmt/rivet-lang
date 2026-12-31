@@ -30,6 +30,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/metre.rivet",
         include_str!("../../framework/metre.rivet"),
     ),
+    // Before all that falls or takes time.
+    (
+        "rivet/laws.rivet",
+        include_str!("../../framework/laws.rivet"),
+    ),
     // Before `act`, which reads its numbers.
     (
         "rivet/motion.rivet",
@@ -211,6 +216,14 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/steps.rivet",
         include_str!("../../framework/steps.rivet"),
+    ),
+    (
+        "rivet/by_hand_moves.rivet",
+        include_str!("../../framework/by_hand_moves.rivet"),
+    ),
+    (
+        "rivet/by_hand.rivet",
+        include_str!("../../framework/by_hand.rivet"),
     ),
     (
         "rivet/feet.rivet",

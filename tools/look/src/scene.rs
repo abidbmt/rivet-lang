@@ -175,6 +175,8 @@ pub struct Scene {
     /// How each emitter is set, what is on its way, and how many left so far.
     pub emitters: HashMap<String, Arc<Emitter>>,
     pub flights: Vec<Flight>,
+    /// How fast the time of an emitter's particles runs, where that was said.
+    paces: HashMap<String, f32>,
     /// The parts that are elsewhere than in the look before, or new.
     pub moved: HashSet<String>,
     pub ribbons: Vec<Ribbon>,
@@ -305,6 +307,14 @@ pub fn placed(words: &str) -> Placed {
     }
 }
 
+/// A look that somebody wants to be drawn.
+pub enum Asked {
+    /// Nobody will see it: everything comes to the drawer with it, while the game plays on (`WARM` in `seen.luau`).
+    Early,
+    /// A picture, by its number. Whoever plays by hand begins with 0.
+    Picture(usize),
+}
+
 /// The text of a game that may still be playing: it is read as it grows.
 pub struct Record {
     file: std::fs::File,
@@ -365,16 +375,15 @@ impl Record {
         }
     }
 
-    /// Goes on until the next look that somebody asked for, and says which it is: 0 is one that nobody will see (`WARM` in
-    /// `seen.luau`).
-    pub fn asked(&mut self, scene: &mut Scene) -> Option<usize> {
+    /// Goes on until the next look that somebody asked for, and says which it is.
+    pub fn asked(&mut self, scene: &mut Scene) -> Option<Asked> {
         while let Some((from, to)) = self.next() {
             let line = &self.text[from..to];
             if let Some(which) = line.strip_prefix("A\t") {
-                return which.trim().parse().ok();
+                return which.trim().parse().ok().map(Asked::Picture);
             }
             if line.starts_with("a\t") {
-                return Some(0);
+                return Some(Asked::Early);
             }
             read_line(line, scene);
         }
@@ -499,7 +508,16 @@ fn read_line(line: &str, s: &mut Scene) {
         "f" if f.len() >= 6 => {
             if let Some(emitter) = s.emitters.get(f[1]) {
                 s.flown += 1;
-                s.flights.push(Flight::read(&f, emitter.clone(), s.flown));
+                let pace = s.paces.get(f[1]).copied().unwrap_or(1.);
+                let flight = Flight::read(&f, emitter.clone(), pace, s.flown);
+                s.flights.push(flight);
+            }
+        }
+        "k" if f.len() >= 3 => {
+            let (now, pace) = (s.second, f[2].parse().unwrap_or(1.));
+            s.paces.insert(f[1].into(), pace);
+            for flight in s.flights.iter_mut().filter(|flight| flight.id == f[1]) {
+                flight.runs(now, pace);
             }
         }
         "K" if f.get(5) == Some(&"0") => limbs(&f, s),

@@ -3,6 +3,7 @@ use death.{is_dark}
 use field.{field}
 use numbers.{METRE, numbers}
 use rivet.eye.{Eye, eye_now}
+use rivet.laws.{world_clock}
 use rivet.walk.{ahead_of}
 use soldier.{fallen, go}
 use war_kit.country.{blows}
@@ -398,7 +399,7 @@ client fn blow(eye: Eye) {
         return
     }
 
-    let now = os.clock()
+    let now = world_clock()
     let reach = (if short_within < NEAR { CLOSE } else { NEAR }) * METRE
     parts.clear()
     frames.clear()

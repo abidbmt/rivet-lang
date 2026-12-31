@@ -21,7 +21,8 @@ use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, forth, goes_back, hunch, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
-use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, hung, lower, on_elbows, tall_of, smooth, under}
+use rivet.by_hand.{LANDS, coming_up, going_down, pose_at}
+use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, goes_by, hung, lower, on_elbows, smooth, tall_of, turned_up, under}
 use rivet.rifle.{bows}
 use rivet.walk.{Ground}
 use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
@@ -102,6 +103,41 @@ fn slung(body: Stance) -> [Limb[Part]] {
     ]
 }
 
+-- Steps made by hand, as `rivet.figure` lays them over the rules': the joints, how far they are moved, and how much the legs
+-- and what is above them go by them.
+struct ByHand {
+    joints: [CFrame]
+    off: Vector3
+    legs: number
+    held: number
+}
+
+fn goes_by_hand(body: Stance, yaw: number, speed: number, head: Vector3) -> ByHand? {
+    let near = body.near
+
+    if near.body.climb != nil {
+        return nil
+    }
+
+    if near.body.prone > 0 {
+        if not near.body.sinks and not near.body.gets_up {
+            return nil
+        }
+
+        let made = if near.body.sinks { going_down(near.body.prone * LANDS) } else { coming_up(1 - near.body.prone) }
+        let way = if near.body.gets_up { turned_up(near, 1 - near.body.prone) } else { near.body.along }
+        let joints = made.placed(CFrame.Angles(0, way, 0) + body.feet)
+        let share = if near.body.sinks { smooth(0, 0.15, near.body.prone) } else { smooth(1, 0.85, near.body.prone) }
+        return ByHand(joints: joints, off: (head - joints[5].Position) * Vector3(1, 0, 1), legs: share, held: share)
+    }
+
+    let turn = CFrame.Angles(0, yaw, 0)
+    let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
+    let (legs, arms) = goes_by(near, speed, flat.Unit.Dot(turn.LookVector), near.body.yaw - yaw)
+    let joints = pose_at(speed, near.body.crouch, near.body.stride).placed(turn + body.feet)
+    ByHand(joints: joints, off: (head - joints[5].Position) * Vector3(1, 0, 1), legs: legs, held: legs * arms)
+}
+
 fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     let near = body.near
     let down = eased(near.body.crouch)
@@ -133,13 +169,21 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     let hips = hips_turn + (belly - hips_turn * BELLY_AT)
     let head = goals.head
 
+    let turn = CFrame.Angles(0, yaw, 0)
+    let steps = if body.how.by_hand and (speed > 0.5 or near.body.prone > 0) { goes_by_hand(body, yaw, speed, head.Position) } else { nil }
+
+    let (head, neck, chest, waist) = if let steps = steps {
+        let to = |at: CFrame, i: int, much: number| at.Lerp(steps.joints[i] + steps.off, much)
+        (head.Rotation + head.Position.Lerp(steps.joints[5].Position + steps.off, steps.held), to(neck, 4, steps.held), to(chest, 3, steps.held), to(hips, 1, steps.legs))
+    } else {
+        (head, neck, chest, hips)
+    }
+
     let made = [
         Limb(part: Part.Head, at: head * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
         block(.Body, neck.Position, chest.Position, chest.RightVector, 0.42, 0.27, 0.02),
-        block(.Body, chest.Position, hips.Position, hips.RightVector, 0.36, 0.25, 0.1),
+        block(.Body, chest.Position, waist.Position, waist.RightVector, 0.36, 0.25, 0.1),
     ]
-
-    let turn = CFrame.Angles(0, yaw, 0)
 
     for side in [-1, 1] {
         let hip = hips * mirrored(THIGH_AT, side)
@@ -165,14 +209,27 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
             ankle = (turn * CFrame.Angles(pitch * math.lerp(1 - aside, 1, backs), 0, 0) + print) * mirrored(ANKLE_AT, side)
         }
 
+        var knee = Vector3.zero
+        var foot = Vector3.zero
+
         if near.body.prone > 0 {
             let down = leg_down(body, ground, hip, side, turn + ankle, goals.crawls, goals.crawl)
-            made.push(block(.Leg, hip, down.knee, hips.RightVector, 0.17, 0.17, 0))
-            made.push(block(.Leg, down.knee, down.ankle, hips.RightVector, 0.13, 0.13, 0.12))
+            knee = down.knee
+            foot = down.ankle
+        } else {
+            let (bends, ends) = bent(hip, ankle, THIGH, SHIN, turn * Vector3(side * 0.1, 0.1, -1))
+            knee = bends
+            foot = ends
+        }
+
+        if let steps = steps {
+            let first = if side < 0 { 14 } else { 18 }
+            let to = |at: Vector3, i: int| at.Lerp(steps.joints[i].Position + steps.off, steps.legs)
+            made.push(block(.Leg, to(hip, first), to(knee, first + 1), waist.RightVector, 0.17, 0.17, 0))
+            made.push(block(.Leg, to(knee, first + 1), to(foot, first + 2), waist.RightVector, 0.13, 0.13, 0.12))
             continue
         }
 
-        let (knee, foot) = bent(hip, ankle, THIGH, SHIN, turn * Vector3(side * 0.1, 0.1, -1))
         made.push(block(.Leg, hip, knee, hips.RightVector, 0.17, 0.17, 0))
         made.push(block(.Leg, knee, foot, hips.RightVector, 0.13, 0.13, 0.12))
     }

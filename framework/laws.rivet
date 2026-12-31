@@ -1,0 +1,92 @@
+-- The laws of a game's world, the same for everything in it: how strongly things fall, and how fast time runs. How to
+-- use it: docs/guides/laws.md.
+--
+--     use rivet.laws.{Laws, laws_are, world_clock}
+--
+--     synced var laws = Laws()
+--     laws_are(|| laws)
+--
+--     client {
+--         laws_are(|| laws)
+--     }
+--
+--     laws.gravity = 1.62    -- as on the moon
+--     laws.pace = 0.5        -- half speed, on the server and on every screen
+--
+--     print("it is {world_clock()} seconds old, by its own time")
+--
+-- Change first: `gravity` and `pace`. A game on `rivet.act` says it once, for both sides: `Rules(laws: || numbers.world)`.
+-- What stands in a game's own numbers has a slider while it plays.
+--
+-- Whatever moves or draws the world takes its time from the step or the `dt` it is handed, or from `world_clock()`. The
+-- clock on the wall, `os.clock()`, is for what is no part of the world: looking round, menus, loading, music, and how
+-- long a frame took.
+
+-- What a thing on Earth gains in each second that it falls, in metres a second.
+pub let EARTH = 9.81
+
+-- A world that stood quite still would draw nothing any more, so at 0 it goes on this much. Above the most, a slow machine
+-- could no longer do its steps.
+let STANDS = 0.001
+let FASTEST = 4
+
+-- And one without any weight would divide by nothing in a car or a step, so at 0 this much is left: 5 cm in ten seconds.
+let LIGHTEST = 0.001
+
+pub struct Laws {
+    gravity: number = EARTH    -- in metres a second, each second: 1.62 on the moon
+    pace: number = 1           -- of the clock on the wall: 0.5 is half speed, 0 stands still
+}
+
+let usual = Laws()
+var held: (fn() -> Laws)? = nil
+
+-- What holds the world's laws, for the side that calls this. It is asked anew each time, so they may change while the game
+-- runs.
+pub fn laws_are(of: fn() -> Laws) {
+    held = of
+}
+
+fn laws() -> Laws {
+    let of = held ?? return usual
+    of()
+}
+
+pub fn gravity() -> number {
+    math.max(laws().gravity, LIGHTEST)
+}
+
+-- How fast time runs now, against the clock on the wall.
+pub fn pace() -> number {
+    math.clamp(laws().pace, STANDS, FASTEST)
+}
+
+-- How much of the world's time goes by while the clock on the wall goes `seconds`. What runs the world's steps asks it
+-- in each frame.
+pub fn passes(seconds: number) -> number {
+    let _ = world_clock()
+    seconds * pace()
+}
+
+-- How long the clock on the wall goes while the world's time goes `seconds`: `after(takes(0.4))` is for what comes later
+-- in the world.
+pub fn takes(seconds: number) -> number {
+    seconds / pace()
+}
+
+-- How long something takes here that falls for `seconds` on Earth: for a length of time that was measured there.
+pub fn falls_in(seconds: number) -> number {
+    seconds * math.sqrt(EARTH / gravity())
+}
+
+var clock = 0.0
+var read = 0.0
+
+-- The world's own time in seconds, on this machine: it runs as fast as the world does. Only the way between two of its
+-- moments says something. A pace that changes counts from when this is read next, which `rivet.act` does in every frame.
+pub fn world_clock() -> number {
+    let now = os.clock()
+    clock += (now - read) * pace()
+    read = now
+    clock
+}

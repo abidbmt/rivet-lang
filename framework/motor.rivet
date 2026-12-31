@@ -25,6 +25,7 @@
 --
 -- Change first: the `turns` each recording holds, and in `set` the turns a minute now, how hard it pulls and `loud`.
 
+use rivet.laws.{world_clock}
 use rivet.sound.{Recording, SteadySound, keep}
 
 let TURNS_IN = 0.05         -- seconds until the ear hears two thirds of a change
@@ -62,12 +63,12 @@ pub struct MotorSound {
     -- What the ear has followed so far.
     turns: number? = nil
     load: number = 0
-    at: number = 0
+    at: number = -math.huge
 
     -- Each frame: how fast it turns, how hard it pulls, from 0 off the gas to 1, and how loud all of it is. How ill it is,
     -- from 0 to 1 each.
     fn set(self, turns: number, load: number, loud: number = 1, misses: number = 0, knocks: number = 0) {
-        let now = os.clock()
+        let now = world_clock()
         let dt = now - self.at
         self.at = now
         let was = self.turns ?? turns

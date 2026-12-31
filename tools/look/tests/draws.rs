@@ -303,3 +303,34 @@ fn a_film_shows_looks_and_nothing_between_them() {
     );
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+/// Somebody who plays by hand begins with picture 0 (`play.py`), and nobody sees the one that only makes ready.
+#[test]
+fn picture_0_is_drawn_and_an_early_look_is_not() {
+    let folder = std::env::temp_dir().join(format!("look-{}-asked", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let record = format!(
+        "T\t0.00\n{}C\t0 6 40 1 0 0 0 1 0 60 320 180\na\t \nT\t0.50\nA\t0 \nT\t1.00\nA\t1 \n",
+        floor(),
+    );
+    for (name, text) in [("files", ""), ("record", record.as_str())] {
+        std::fs::write(folder.join(name), text).unwrap();
+    }
+    let ran = Command::new(env!("CARGO_BIN_EXE_look"))
+        .args(["files", "record", "out"].map(|name| folder.join(name)))
+        .args(["320", "180"])
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    let drawn: Vec<&str> = said
+        .lines()
+        .filter_map(|line| line.strip_prefix("drawn\t")?.split('\t').next())
+        .collect();
+    assert_eq!(
+        drawn,
+        ["0", "1"],
+        "{said}{}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}

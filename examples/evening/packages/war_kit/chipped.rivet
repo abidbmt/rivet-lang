@@ -1,6 +1,7 @@
 use built.{is_straw}
 use lib.{Field, Stuff}
 use rivet.effect.{Burst, Effect, Scar, puff, show}
+use rivet.laws.{takes, world_clock}
 use rivet.metre.{METRE}
 use shapes.{Bits}
 use soil.{Area, Soil}
@@ -175,7 +176,7 @@ pub client fn through_leaves(field: Field, from: Vector3, way: Vector3) {
     let (box, share, _) = field.first(field.hides, from, from + way * (SEEN * METRE), true) ?? return
 
     if box.stuff == .Leaves {
-        after(share * SEEN / FLIES) {
+        after(takes(share * SEEN / FLIES)) {
             show(OFF[.Leaf]!, from + way * (share * SEEN * METRE), way)
         }
     }
@@ -248,7 +249,7 @@ pub fn blast_at(site: Site, muzzle: Vector3, way: Vector3) -> Vector3? {
 pub client fn blow_up(site: Site, muzzle: Vector3, way: Vector3) {
     let at = blast_at(site, muzzle, way) ?? return
     let flat = Vector3(way.X, 0, way.Z).Unit
-    let now = os.clock()
+    let now = world_clock()
     let soil = site.soil
     let goes_on = now - blew < ANEW and (at - blew_at).Magnitude < BESIDE * METRE
     blew = now

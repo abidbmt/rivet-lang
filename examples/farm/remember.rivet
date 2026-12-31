@@ -1,5 +1,6 @@
 use rivet.hands.{Load, load_of}
 use rivet.rifle.{FreeHand, at_scope}
+use rivet.laws.{world_clock}
 use rivet.others.{Ahead, show_hit}
 use arena.{heard, screen}
 use numbers.{METRE}
@@ -58,7 +59,7 @@ client let noises: [Heard] = []
 client {
     heard.push(|noise| {
         if not away {
-            let now = os.clock()
+            let now = world_clock()
             noises.retain(|one| one.clock > now - KEPT * 2)
             noises.push(Heard(clock: now, noise: noise))
         }
@@ -89,7 +90,7 @@ pub client fn remember() {
         return
     }
 
-    let now = os.clock()
+    let now = world_clock()
 
     if let last = seen.last() {
         if now - last.clock > 1 or (camera.CFrame.Position - last.eye.Position).Magnitude > JUMP {

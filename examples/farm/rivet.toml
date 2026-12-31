@@ -9,6 +9,8 @@
 "numbers.man.walking.over_edge" = "How far your eye comes up over a wall, in metres, 0.08 to 0.5"
 "numbers.man.walking.peek_up_in" = "Seconds until you are up over a wall, 0.2 to 2.0"
 "numbers.man.walking.eye_prone" = "How high your eye is when you lie, in metres, 0.3 to 0.5"
+"numbers.world.pace" = "How fast time runs, 0 to 2.0"
+"numbers.world.gravity" = "How strongly everything falls: 9.81 here, 1.62 on the moon, 0.5 to 20.0"
 
 [packages]
 war_kit = "../../kits/war"

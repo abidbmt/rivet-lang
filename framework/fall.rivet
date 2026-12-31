@@ -1,5 +1,6 @@
 -- How a soldier who is shot falls, onto a real ground, and where they lie. `rivet.figure` uses it. A game doesn't read it itself.
 
+use rivet.laws.{falls_in, gravity}
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.walk.{Ground, ahead_of}
@@ -117,7 +118,6 @@ fn gently(off: Vector3) -> Vector3 {
     if off.Magnitude > GENTLE { off.Unit * GENTLE } else { off }
 }
 
-let FALL = 9.81 * METRE
 let DT = 1 / 60
 
 -- How fast at most the whole gains speed on the level, in studs a second squared.
@@ -622,7 +622,7 @@ fn step[G: Ground](fall: Fall, field: G, floor: number) {
     -- What still moves on the level when he is down soon doesn't. What hangs in the air still drops.
     let lain = if let down_at = fall.down_at { eased((age - down_at) / 0.2) } else { 0 }
     let drag = math.lerp(0.997, if fall.lies.len() > 0 { 0.6 } else { 0.85 }, lain)
-    let falls = Vector3(0, -FALL * DT * DT, 0)
+    let falls = Vector3(0, -gravity() * METRE * DT * DT, 0)
     let hips = (at[LEFT_HIP] + at[RIGHT_HIP]) / 2
     let far = Vector3(fall.draws.X - hips.X, 0, fall.draws.Z - hips.Z)
     let draws = if age < 1 and far.Magnitude > 0.1 { far.Unit * (math.min(far.Magnitude, 1) * 0.9 * METRE * DT * DT) } else { Vector3.zero }
@@ -641,7 +641,7 @@ fn step[G: Ground](fall: Fall, field: G, floor: number) {
     -- The hand keeps the gun until the body is down.
     let shoulders = math.max(at[LEFT_SHOULDER].Y - fall.low[LEFT_SHOULDER], at[RIGHT_SHOULDER].Y - fall.low[RIGHT_SHOULDER])
 
-    if fall.grip != nil and (shoulders < 0.4 or age > 1.6) {
+    if fall.grip != nil and (shoulders < 0.4 or age > falls_in(1.6)) {
         fall.grip = nil
         fall.let_go = age
 
@@ -677,7 +677,7 @@ fn step[G: Ground](fall: Fall, field: G, floor: number) {
     }
 
     -- Who lives draws himself to where he lies.
-    let much = 0.35 * eased((age - 0.15) / 0.5)
+    let much = 0.35 * eased((age - 0.15) / falls_in(0.5))
 
     for (i, lies) in fall.lies.enumerate() {
         let off = lies - at[i]
@@ -824,7 +824,7 @@ pub fn fall_on[G: Ground](fall: Fall, field: G, dt: number, floor: number) {
         roll_gun(fall)
         let lain = fall.age - (fall.down_at ?? fall.age)
         let settles = if fall.lies.len() > 0 { 1.1 } else { 0.9 }
-        fall.still = fall.age > 3 or lain > settles or lain > 0.3 and fall.calm > 0.15 and fall.lies.len() == 0
+        fall.still = fall.age > falls_in(3) or lain > settles or lain > 0.3 and fall.calm > 0.15 and fall.lies.len() == 0
     }
 }
 

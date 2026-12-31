@@ -7,7 +7,7 @@ Some parts do what Roblox does too. Ours is only worth its lines where it is bet
 | Ours | Roblox's own | Tried on | What came out |
 |---|---|---|---|
 | `act`, `motion`, `sending`, `walks`: players' own actions at once | Server Authority | not yet | Expected: Roblox's up to about 20 players, ours for hundreds. In the farm's fight, with 2, 8 and 20 |
-| `figure`, `figures`, `feet`, `gaits`, `steps`, `swings`, `hands`, `upper`, `reload`, `prone`, `fall`, `skeleton`, `own_body`, `person`, `worn`: how bodies move | Animation Graphs and one clip on any rig | not yet | The same soldier and the same knight, judged by eye without knowing which is which |
+| `figure`, `figures`, `feet`, `gaits`, `steps`, `swings`, `hands`, `upper`, `reload`, `prone`, `fall`, `skeleton`, `own_body`, `person`, `worn`, `by_hand`, `by_hand_moves`: how bodies move | Animation Graphs and one clip on any rig | not yet | The same soldier and the same knight, judged by eye without knowing which is which. The movements of `by_hand` are whole clips, so an `Animator` could play them too: they are the ones to try it with |
 | `others`: how others are shown | How Roblox shows the characters and cars of others | not yet | Ours won against easing written by hand, which isn't Roblox's |
 | `ways`: a way for many at once | `PathfindingService` | not yet | Ours won against a library's search. The service took 166 ms for one way, and its `Path.Blocked` never came |
 | `walk`: one player's walk | The Character Controller Library, and the Humanoid | not yet | One course with stairs, a slope, a gap and a low wall |
@@ -23,4 +23,4 @@ Some parts do what Roblox does too. Ours is only worth its lines where it is bet
 
 **Ours stands on Roblox's own and adds to it:** `camera`, `crowd`, `effect`, `eye`, `gaze`, `hits`, `keycap`, `lives`, `mesh`, `note`, `players`, `scope`, `sector`, `settings`, `skyline`, `steer`, `stored`, `typed`, `wardens`, `window`, `worlds`.
 
-**Nothing found of Roblox's that does the same:** `bullet`, `causes`, `credits`, `dials`, `each`, `goals`, `here`, `holds`, `language`, `melee`, `metre`, `moves`, `music`, `numbers`, `prelude`, `random`, `reopened`, `rifle`, `round`, `seen`, `text`, `thumb` (in a game without Roblox's characters), `time`, `turns`, `witness`. That is as of 28 December 2026: whoever finds something gives the part a row.
+**Nothing found of Roblox's that does the same:** `bullet`, `causes`, `credits`, `dials`, `each`, `goals`, `here`, `holds`, `language`, `laws`, `melee`, `metre`, `moves`, `music`, `numbers`, `prelude`, `random`, `reopened`, `rifle`, `round`, `seen`, `text`, `thumb` (in a game without Roblox's characters), `time`, `turns`, `witness`. That is as of 28 December 2026: whoever finds something gives the part a row.

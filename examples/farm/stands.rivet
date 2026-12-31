@@ -1,0 +1,122 @@
+use arena.{arena}
+use numbers.{METRE, numbers}
+use rivet.laws.{Laws}
+
+-- Where the world stands still, nothing in it moves. What does all the same goes by the clock on the wall, and would be
+-- wrong in slow motion too (docs/guides/laws.md).
+
+-- What can be seen of one thing: where it is, how large, and how much of it shows.
+struct Stood {
+    at: CFrame = CFrame()
+    size: Vector3 = Vector3.zero
+    seen: number = 0
+}
+
+client fn stood(one: Instance) -> Stood? {
+    if let part = one as? BasePart {
+        if part.Anchored {
+            return Stood(at: part.CFrame, size: part.Size, seen: part.Transparency)
+        }
+    } else if let bone = one as? Bone {
+        return Stood(at: bone.Transform)
+    } else if let light = one as? Light {
+        return Stood(seen: if light.Enabled { light.Brightness } else { 0 })
+    } else if let sign = one as? GuiObject {
+        let words = if let text = sign as? TextLabel { text.TextTransparency + string.len(text.Text) } else { 0 }
+        let picture = if let image = sign as? ImageLabel { image.ImageTransparency } else { 0 }
+
+        return Stood(
+            at: CFrame(sign.Position.X.Scale, sign.Position.Y.Scale, sign.Position.Y.Offset / 100),
+            size: Vector3(sign.Size.X.Scale, sign.Size.Y.Scale, sign.Rotation),
+            seen: sign.BackgroundTransparency + words + picture + if sign.Visible { 1 } else { 0 },
+        )
+    }
+
+    nil
+}
+
+client fn all_of_it() -> [Instance: Stood] {
+    let all: [Instance: Stood] = [:]
+
+    for place in [workspace, Players.LocalPlayer!.PlayerGui!] {
+        for one in place.GetDescendants() {
+            all[one] = stood(one) ?? continue
+        }
+    }
+
+    all
+}
+
+-- In that second a thousandth of one goes by, or one step of the soldiers. A tuft that was due for a new lean takes it,
+-- and nobody goes further in a step than this, both in metres.
+let A_LITTLE = 0.06
+let ONE_STEP = 0.15
+
+-- What moves, comes or goes on this screen in so many seconds, each kind once.
+client remote fn what_moves(seconds: number) -> [string] {
+    let before = all_of_it()
+    let eye = workspace.CurrentCamera!.CFrame.Position
+    await task.wait(seconds)
+    let after = all_of_it()
+    let found: [string] = []
+
+    for (one, was) in before {
+        let holder = one.Parent?.Name ?? "nothing"
+        let now = after[one]
+
+        if now == nil {
+            found.push("{holder}.{one.Name} is gone")
+            continue
+        }
+
+        let far = (now.at.Position - was.at.Position).Magnitude / METRE + (now.at.LookVector - was.at.LookVector).Magnitude
+        let far = far + (now.size - was.size).Magnitude + math.abs(now.seen - was.seen)
+
+        if far > if holder == "root" or holder == "man" { ONE_STEP } else { A_LITTLE } {
+            found.push("{holder}.{one.Name}")
+        }
+    }
+
+    for (one, _) in after {
+        if before[one] == nil {
+            found.push("{one.Name} is new")
+        }
+    }
+
+    if (workspace.CurrentCamera!.CFrame.Position - eye).Magnitude > 0.02 * METRE {
+        found.push("the eye")
+    }
+
+    found.sort(|a, b| a < b)
+    let kinds: [string] = []
+
+    for name in found {
+        if kinds.last() != name {
+            kinds.push(name)
+        }
+    }
+
+    kinds
+}
+
+test("where the world stands still, nothing in it moves") {
+    let ana = await join("Ana")
+
+    -- Until they fight.
+    await task.wait(24)
+    let moves = await what_moves(ana, 0.5)
+    print("else {moves.len()} kinds move: {moves.join(", ")}")
+    expect(moves.len() > 20)
+
+    -- What the server told last is drawn by then.
+    numbers.world = Laws(pace: 0)
+    await task.wait(3)
+    let tick = arena.at.tick
+    let moves = await what_moves(ana, 1)
+    expect(moves.join(", ") == "")
+    expect(arena.at.tick - tick <= 1)
+
+    numbers.world = Laws()
+    await task.wait(1)
+    expect((await what_moves(ana, 0.5)).len() > 20)
+}
