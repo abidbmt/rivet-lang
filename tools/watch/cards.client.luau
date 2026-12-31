@@ -760,10 +760,28 @@ picture("a glow around things", 2, function()
 	end
 end)
 -- The farm's stone laid as its ground is, over the whole picture: which part of it lies at each corner. The numbered squares never
--- came, since Studio shows no file of its own computer on the ground, and the stone can be told dot by dot as well.
-for _, one in { { "the world's middle", Vector3.zero }, { "128 aside", Vector3.new(128, 0, 0) }, { "512 and 256 aside", Vector3.new(-512, 0, 256) }, { "an odd place, 64 up", Vector3.new(-388, 64, 420) }, { "laid plainly", Vector3.new(0, 0, 192) } } :: { { any } } do
-	picture(`stone on the ground, {one[1]}`, 6, function()
-		corners(one[2], 26, "flat")
+-- came, since Studio shows no file of its own computer on the ground, and the stone can be told dot by dot as well. From high up,
+-- so that one picture has thousands of corners: 16 dots from one to the next are enough, tried with places that were known.
+for _, one in
+	{
+		{ "stone on the ground where the farm is seen", Vector3.new(0, 0, 64), 125, 8 },
+		{ "stone on the ground where the evening is seen", Vector3.new(-2448, 0, 124), 125, 8 },
+		{ "stone on the farm's whole ground, its south", Vector3.new(0, 0, 72), 250, 16 },
+		{ "stone on steps, each a cell higher", Vector3.new(-1000, 64, 420), 140, 8 },
+		{ "stone on the farm's whole ground, its north", Vector3.new(0, 0, -72), 250, 16 },
+	} :: { { any } }
+do
+	picture(one[1], 6, function()
+		light(EVEN)
+		at = CFrame.lookAlong(one[2] + Vector3.yAxis * one[3], -Vector3.yAxis, -Vector3.zAxis)
+		hold()
+		local step = one[4] * 4
+		for j = -2, 2 do
+			for i = -4, 4 do
+				local to = one[2] + Vector3.new(i * step, 0, j * step)
+				ask(to, 1, `corner {to.X},{to.Y},{to.Z}`)
+			end
+		end
 	end)
 end
 -- Leaves got a fifth less of the sky's light than solid things in the farm and the road. Has their own shadow a part in it?

@@ -21,9 +21,11 @@
                                                              of both at full size, `out/1.jpg`. Look at every one, and write
                                                              why it differs into `look/causes.tsv`: `page` refuses a pair
                                                              with a spot that nobody has a cause for
-    python3 tools/still.py off farm real ours                how far off each view of a game is, dot by dot, and once more
+    python3 tools/still.py off farm real ours [before]       how far off each view of a game is, dot by dot, and once more
                                                              without what only Roblox can have (`look/theirs.tsv`): a cloud,
-                                                             the grain of its concrete. Ours are drawn with LOOK_WHOSE=1
+                                                             the grain of its concrete. Ours are drawn with LOOK_WHOSE=1.
+                                                             With a folder of ours from before, both counted alike, and it
+                                                             fails if a view got further off
     python3 tools/still.py cards out.rbxl                    a place with known things in known light, from whose pictures
                                                              the numbers of `look/src/tune.rs` come. It shows the cards
                                                              that have no picture yet (`look/cards/cards.tsv`), or those
@@ -236,7 +238,7 @@ def cards(out, which=None):
     turf = open(os.path.join(kit, "Turf.rbxmx")).read()
     stone = re.search(r'<Content name="ColorMap">.*?</Content>', open(os.path.join(kit, "Stone.rbxmx")).read())[0]
     squares = f'<Content name="ColorMap"><url>rbxasset://{MARKS}</url></Content>'
-    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0), ("StoneRegular", stone, 0)):
+    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0)):
         text = re.sub(r'\s*<Content name="(Normal|Roughness)Map">.*?</Content>', "", turf)
         text = re.sub(r'<Content name="ColorMap">.*?</Content>', picture, text)
         text = re.sub(r'(name="MaterialPattern">)\d', rf"\g<1>{pattern}", text)
@@ -633,13 +635,20 @@ def main():
         place(*rest[:-1] if with_screens else rest, screens=with_screens)
     elif what == "page" and len(rest) >= 2:
         page(*rest)
-    elif what == "off" and len(rest) == 3:
+    elif what == "off" and 3 <= len(rest) <= 4:
         import spots
         # Two numbers are only the same comparison if both were drawn with these or both without.
         print(f"{'With' if look.brought() else 'Without'} Roblox's own pictures ({look.THEIRS})")
-        for name, dots, fair in (told := spots.off(*rest)):
+        for name, dots, fair in (told := spots.off(*rest[:3])):
             print(f"{rest[0]} {name}: {dots:.2f} % off, {fair:.2f} % without what only Roblox can have")
         print(f"{rest[0]}: {sum(t[1] for t in told) / len(told):.3f} % and {sum(t[2] for t in told) / len(told):.3f} % in the mean")
+        # The two counts were once taken for one another: 1.96 before and 1.87 now, while the evening had got further off.
+        if len(rest) == 4:
+            was = {name: dots for name, dots, _ in spots.off(rest[0], rest[1], rest[3])}
+            both = [(name, was[name], dots) for name, dots, _ in told if name in was]
+            print("before > now, dot by dot:", ", ".join(f"{name} {a:.2f} > {b:.2f}" for name, a, b in both))
+            if worse := [name for name, a, b in both if b > a + 0.01]:
+                sys.exit(f"Further off than before: {', '.join(map(str, worse))}")
     elif what == "spots" and len(rest) == 3:
         import spots
         spots.folder(*rest)

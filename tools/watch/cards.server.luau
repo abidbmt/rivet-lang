@@ -63,7 +63,7 @@ end
 -- Ground whose material's picture is known dot by dot: where does it begin at each corner of the ground, and is it turned there?
 -- Three materials: numbered squares, laid as the farm's ground is (`Organic`); the farm's stone, laid the same, for a Studio
 -- that doesn't show the squares, since their file lies only on this computer; and the squares laid plainly (`Regular`).
-for k, name in { "MarksOrganic", "StoneOrganic", "MarksRegular", "StoneRegular" } do
+for k, name in { "MarksOrganic", "StoneOrganic", "MarksRegular" } do
 	if ONLY[104] or ONLY[105] or ONLY[106] or ONLY[107] or ONLY[112] or ONLY[113] or ONLY[114] or ONLY[115] or ONLY[116] then
 		terrain:SetMaterialSlot(51 + k, Enum.Material.LeafyGrass, name, rgb(255, 255, 255))
 	end
@@ -100,14 +100,29 @@ for n, middle in { [104] = Vector3.new(0, 0, 0), [105] = Vector3.new(-512, 0, 25
 		end, stripes)
 	end
 end
--- The stone alone, over the whole picture, and once laid plainly.
-for n, middle in { [112] = Vector3.new(0, 0, 0), [113] = Vector3.new(128, 0, 0), [114] = Vector3.new(-512, 0, 256), [115] = Vector3.new(-388, 64, 420), [116] = Vector3.new(0, 0, 192) } do
-	if ONLY[n] then
-		ground(middle, 24, 16, 4, function()
-			return 0
-		end, function()
-			return if n == 116 then 55 else 53
-		end)
+-- The stone alone, over the whole picture, seen from high up. The first lies under the whole farm, whose ground has 121 x 121
+-- corners at height 0, the second where the evening's pictures see the ground, and the third has eight steps, each a cell higher
+-- than the one before.
+local function steps(x: number): number
+	return 4 * math.clamp(x // 40 + 4, 0, 7)
+end
+for _, one in {
+	{ { 112, 114, 116 }, Vector3.zero, 164, 184 },
+	{ { 113 }, Vector3.new(-2448, 0, 124), 84, 48 },
+	{ { 115 }, Vector3.new(-1000, 64, 420), 84, 48 },
+} :: { { any } } do
+	for _, n in one[1] do
+		if ONLY[n] then
+			if ONLY[55] or ONLY[56] or ONLY[57] or ONLY[104] or ONLY[105] or ONLY[106] then
+				warn(`STILL WRONG card {n} lies on the same ground as an older one: build a place for each`)
+			end
+			ground(one[2], one[3], one[4], if n == 115 then 11 else 4, function(x)
+				return if n == 115 then steps(x) else 0
+			end, function()
+				return 53
+			end)
+			break
+		end
 	end
 end
 -- A hill, its west half of the squares and its east half of the stone: flat at the top, then 27 degrees, then 63.

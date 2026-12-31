@@ -128,8 +128,8 @@ struct Soil {
 
 /// The ground's pictures begin at another place at each corner, so that nobody sees them repeat. On Roblox too, where each
 /// place is one of 99, in steps of a 33rd: across and down belong together, `(14 * across + 3 * down) % 33` is 1, 2 or 3 (read
-/// at 135 corners on cards 104 to 106). Which corner gets which isn't known, and none of 16,000 usual ways to mix three
-/// numbers into one gives it: these are spread as wildly.
+/// at 462 corners on cards 104 to 106, in the farm and in the evening). Which corner gets which isn't known, and none of two
+/// billion usual ways to mix three numbers into one gives it (`platform/tried.md`): these are spread as wildly.
 fn spot(at: Vec3) -> [f32; 2] {
     let [x, y, z] = at.to_array().map(|v| (v / 4.).round() as i32 as u32);
     let wild = x
@@ -565,23 +565,32 @@ fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
 }
 
-/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, in heights of the picture from its
-/// upper left corner, how strong the light is there, and how wide. Read off one picture of the farm in the app, with an
-/// `Intensity` of 0.03 and a `Spread` of 0.6 and the sun above the picture's edge: how both numbers count, and what stands
-/// before the sun, still has to be measured.
-fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
+/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, to the right and up as the eye sees it,
+/// how strong the light is there, and by how many degrees from the sun it falls to a third; and then how high the picture is one
+/// ahead of the eye. Read off the sky in three pictures, from 10 to 66 degrees from the sun: the farm (`Intensity` 0.03, `Spread` 0.6,
+/// the sun 47 degrees off the picture's middle) and the F-16 (0.06 and 0.5, 65 degrees in Studio and 81 in the app), right to a
+/// tenth. It counts by angle, and fades until the sun stands beside the eye. At 0.01 and 0.1, as a new effect is made, hardly
+/// anything of it is to be seen in the road. How `Spread` counts is a guess from these three values, and what stands before the
+/// sun still has to be measured.
+fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
+    let up = ready.world.view.row(1).truncate();
+    let high = 1. / up.length();
+    let right = ready.world.view.row(0).truncate().normalize();
+    let sun = ready.world.way.truncate();
     let strong = scene.number("SunRaysEffect.Intensity", 0.);
-    let on = ready.world.view * ready.world.way.truncate().extend(0.);
-    if strong <= 0. || on.w <= 0. || ready.world.way.y <= 0. {
-        return Vec4::ZERO;
+    let ahead = (ready.world.view * sun.extend(0.)).w - 0.05;
+    if strong <= 0. || ahead <= 0. || sun.y <= 0. {
+        return (Vec4::ZERO, high);
     }
-    let wide = 0.625 * scene.number("SunRaysEffect.Spread", 1.);
-    let long = ready.wide as f32 / ready.high as f32;
-    Vec4::new(
-        (on.x / on.w + 1.) / 2. * long,
-        (1. - on.y / on.w) / 2.,
-        5. * strong,
-        wide.max(0.01),
+    let spread = scene.number("SunRaysEffect.Spread", 1.);
+    (
+        Vec4::new(
+            sun.dot(right),
+            sun.dot(up) * high,
+            13. * strong * ahead,
+            14.5 * (spread / 0.5).powf(0.37).max(0.01),
+        ),
+        high,
     )
 }
 
@@ -1534,13 +1543,14 @@ impl Drawer {
             around: self.around.map(|a| a * by_day(scene)),
             ..ready.world
         };
+        let (rays, high) = rays(scene, ready);
         let mut grade = Grade {
-            rays: rays(scene, ready),
+            rays,
             size: Vec4::new(
                 ready.wide as f32,
                 ready.high as f32,
                 tune.light * 2_f32.powf(scene.number("ExposureCompensation", 0.)),
-                0.,
+                high,
             ),
             glow: Vec4::new(
                 // A place without the effect glows like one with an effect as it is made.
@@ -1922,6 +1932,7 @@ impl Drawer {
                 self.thrown.as_entire_binding(),
                 View(&self.worn_colors.large.view),
                 View(&self.worn_bumps.large.view),
+                View(&self.worn_colors.huge.view),
             ],
         );
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
@@ -2671,6 +2682,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(float, D::Cube)),
         (each, picture(float, D::D2Array)),
         (each, row),
+        (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
     ]);

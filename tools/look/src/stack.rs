@@ -8,8 +8,11 @@ use wgpu::{TextureFormat as Format, TextureUsages as For};
 pub const LONG: u32 = 1024;
 /// What is worn and was longer than that is kept this long: the F-16's islands and the crypt's walls were a blur without.
 pub const LARGE: u32 = 2048;
-/// From this number on a worn picture lies among the large ones, in `scene.wgsl` too.
+/// What one sees of a thing and was longer than that, too: Roblox keeps the 4,096 dots of the F-16's islands.
+const HUGE: u32 = 4096;
+/// From these numbers on a worn picture lies among the large ones, or the huge ones, in `scene.wgsl` too.
 const LARGES: u32 = 10000;
+const HUGES: u32 = 20000;
 
 pub struct Stack {
     texture: wgpu::Texture,
@@ -23,6 +26,8 @@ pub struct Stack {
 pub struct Worn {
     pub small: Stack,
     pub large: Stack,
+    /// One dot long until there is one, since each takes 90 MB.
+    pub huge: Stack,
 }
 
 /// A picture, and its bumps as their file has them where its first two numbers say how they lean.
@@ -44,9 +49,9 @@ pub enum Of {
 
 impl Worn {
     pub fn new(device: &wgpu::Device, light: bool) -> Worn {
-        let [small, large] = [(LONG, 32), (LARGE, 2)]
+        let [small, large, huge] = [(LONG, 32), (LARGE, 2), (1, 0)]
             .map(|(long, room)| Stack::new(device, light, false, room, long));
-        Worn { small, large }
+        Worn { small, large, huge }
     }
 
     /// Takes more pictures in, each with the bumps that lie in it, and says the number of each.
@@ -56,11 +61,15 @@ impl Worn {
         queue: &wgpu::Queue,
         list: Vec<Bumped>,
     ) -> Vec<u32> {
-        let (mut small, mut large) = (vec![], vec![]);
+        let (mut small, mut large, mut huge) = (vec![], vec![], vec![]);
         let numbers = list
             .into_iter()
             .map(|p| {
+                let long = p.0.width().max(p.0.height());
                 let (list, first) = match long_of([Some(&p.0)]) {
+                    LARGE if long > LARGE && self.huge.light => {
+                        (&mut huge, HUGES + self.huge.count)
+                    }
                     LARGE => (&mut large, LARGES + self.large.count),
                     _ => (&mut small, self.small.count),
                 };
@@ -68,7 +77,15 @@ impl Worn {
                 first + list.len() as u32 - 1
             })
             .collect();
-        for (to, list) in [(&mut self.small, small), (&mut self.large, large)] {
+        if !huge.is_empty() && self.huge.long < HUGE {
+            self.huge = Stack::new(device, true, false, huge.len() as u32, HUGE);
+        }
+        let all = [
+            (&mut self.small, small),
+            (&mut self.large, large),
+            (&mut self.huge, huge),
+        ];
+        for (to, list) in all {
             let of = if to.light { Of::Colors } else { Of::Bumps };
             to.add(device, queue, steps(list, of, to.long));
         }

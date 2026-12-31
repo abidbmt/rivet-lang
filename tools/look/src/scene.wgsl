@@ -34,6 +34,7 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f };
 @group(0) @binding(11) var<storage, read> thrown: array<vec2f>; // `mirror.rs`
 @group(0) @binding(12) var worn_large: texture_2d_array<f32>;
 @group(0) @binding(13) var felt_large: texture_2d_array<f32>;
+@group(0) @binding(14) var worn_huge: texture_2d_array<f32>;
 
 const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
@@ -48,6 +49,7 @@ struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f,
 struct F {
   @builtin(position) at: vec4f, @location(0) @interpolate(perspective, centroid) w: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) uv: vec2f, @location(3) @interpolate(perspective, centroid) c: vec4f,
   @location(4) @interpolate(perspective, centroid) own: vec3f, @location(5) @interpolate(flat) i: u32, @location(6) @interpolate(perspective, centroid) on: vec3f,
+  @location(7) @interpolate(perspective, centroid) shine: f32, // of the sun, at the corners of what is far away (`corner_shine`), or -1
 };
 
 // The light of a color as it is written, for one that comes in as its square.
@@ -76,12 +78,16 @@ fn place(p: vec3f, q: One) -> vec3f {
   o.c = vec4f(select(v.c.rgb * q.color.rgb, exact(q.color.rgb), pictured), v.c.a * q.color.a);
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
+  o.shine = -1.0;
+  if (whole_beyond(q, o.w, DULL)) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
   return o;
 }
 
 // Large pictures lie apart, and are told by their number (`stack.rs`).
 const LARGES = 10000;
+const HUGES = 20000;
 fn worn_at(uv: vec2f, layer: i32, bias: f32) -> vec4f {
+  if (layer >= HUGES) { return textureSampleBias(worn_huge, smooth_, uv, layer - HUGES, bias); }
   if (layer >= LARGES) { return textureSampleBias(worn_large, smooth_, uv, layer - LARGES, bias); }
   return textureSampleBias(worn, smooth_, uv, layer, bias);
 }
@@ -89,6 +95,7 @@ fn worn_at(uv: vec2f, layer: i32, bias: f32) -> vec4f {
 // The same with one step for both sides of a dot.
 fn coarse_at(uv: vec2f, layer: i32, step: f32) -> vec4f {
   let x = vec2f(step, 0.0); let y = vec2f(0.0, step);
+  if (layer >= HUGES) { return textureSampleGrad(worn_huge, smooth_, uv, layer - HUGES, x, y); }
   if (layer >= LARGES) { return textureSampleGrad(worn_large, smooth_, uv, layer - LARGES, x, y); }
   return textureSampleGrad(worn, smooth_, uv, layer, x, y);
 }
@@ -148,11 +155,15 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   return f * a * a / (3.1416 * d * d) * strong;
 }
 
-// What the sun's shine becomes on a thing far away (`shines_at`): as weak and wide as on the roughest one, whatever the thing is.
-// Read off eight plates and the racer's far sea. Two plates out of five are half as bright in ours, and nobody knows why.
-fn wide_shine(v: vec3f) -> vec3f {
-  let f = 0.04 + 0.96 * pow(clamp(1.0 - dot(normalize(v + W.way.xyz), v), 0.0, 1.0), 5.0);
-  return vec3f(min(f, 0.18) * 3.6 / 3.1416);
+// Far away Roblox works out the sun's shine only at the corners of a shape, and lays it evenly between them. Read off 890 corners of
+// the F-16's islands, right to 0.8 of 100, and it held on the plates of card 103, right to 0.1, with a hundredth less. Both are
+// smooth plastic, which is taken for every plain material. Leaves have a wider and weaker one: read off the road's far hedges and
+// oaks. What wears pictures of its own on its sides has none: read off the road's far hills, and a chapel's wall right in the glint.
+fn corner_shine(q: One, n: vec3f, v: vec3f) -> f32 {
+  let nh = max(dot(n, normalize(v + W.way.xyz)), 0.0);
+  if (q.mat.x == 1.0 || q.mat.x == 4.0 || q.mat.x == 7.0) { return 0.0; }
+  if (q.mat.x == 6.0) { return 0.085 * pow(nh, 5.5); }
+  return 0.54 * pow(nh, 33.7);
 }
 
 // How much of what is around it a thing mirrors: the first number times its color seen straight on, and the second on top.
@@ -205,6 +216,7 @@ fn unshaded(w: vec3f) -> f32 { return smoothstep(572.0, 612.0, length(W.eye.xyz 
 // from its sky: that it is the less, the more a game takes, is a guess.
 const BEHIND = 0.19;
 var<private> behind: f32 = 0.0;
+var<private> cornered: f32 = -1.0; // the sun's shine of what lies farther off than `DULL`, or -1
 
 // How much of the sun a place sees. `shade.wgsl` says what is known of what stands over it.
 fn sun_seen(w: vec3f) -> f32 {
@@ -362,13 +374,18 @@ fn sky_seen(way: vec3f, blur: f32) -> vec3f {
 }
 
 // The air before a thing has the color of the sky behind it: rather sharp where the air hides all, and the more washed out
-// the more one still sees of the thing. Near a thing it is all but the mean of the whole sky, and with an `Offset` of 1 everywhere.
-// How wide it is washed goes by about the square of what is left, not by a step for each part of it: read off the depot's ground,
-// 60 to 1,600 studs off in four of its views, where steeply below one the air was too blue.
-const WASH = vec2f(5.53, 2.5);
+// the more one still sees of the thing. Near a thing it is all but the mean of the whole sky, and with an `Offset` of 1 everywhere:
+// a smaller `Offset` takes as much of that change away, and a share of the washing always stays. Read off cards 26 to 38, and off
+// the depot's concrete and dark plain, the farm's hills and the racer's land, whose steps lie on one curve to a quarter of a step.
+// Where no haze lies over the sky, the far air also has less of the darkening that its color brings (`lay_air`): on the depot's
+// plain it is 1.05 times as light. In the farm's haze and the racer's it is not.
+const WASH = vec4f(5.45, 2.2, 5.65, 0.74);
+const PALER = 0.09;
 fn air_light(way: vec3f, left: f32) -> vec3f {
-  let washed = max(WASH.x + WASH.y * log2(max(left + W.more.x * (1.0 - left), 0.001)), 0.0);
-  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb;
+  let offset = W.more.x;
+  let washed = max(WASH.x + WASH.y * (1.0 - offset) * log2(max(left, 0.0001)), WASH.z * pow(offset, WASH.w));
+  let paler = select(PALER, 0.0, W.decay.w > 0.0);
+  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb * pow(max(W.air.rgb, vec3f(0.0001)), vec3f(paler * (left - 1.0)));
 }
 
 // How much of a thing one still sees through the air.
@@ -392,7 +409,6 @@ fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
 const PLAIN = vec2f(3000.0, 6000.0);
 const PLAINER = 1.35;
 
-var<private> plain: bool = false; // whether this dot wears a picture, but is too far away for the one of its gloss
 var<private> leafy: bool = false; // whether this dot wears a picture with holes, such as leaves, grass and stains
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
@@ -401,7 +417,7 @@ const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun ke
 // long as one before it weighs the sun with it: read off the road's far oaks, flat pictures whose left and right side look apart,
 // which were up to 17 of 100 too light in their middle and right at both edges.
 var<private> long: f32 = 1.0;
-fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, shines_: f32) -> vec3f {
+fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32) -> vec3f {
   let rough = abs(shine);
   // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
   // sky itself it mirrors as a whole metal does: measured on a road's gravel at 0.4.
@@ -459,9 +475,8 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let got = W.tune[0].x * nl * sun_seen(w);
     let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * LEAF, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
-    let glints = select(1.0, PLAIN_SHINE.y, plain);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
-      + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, mirrors), shines_ > 0.5) * W.tune[1].w * glints);
+      + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w);
   }
   // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
   // crypt, right to 4 % from every side. That floor is the only one so rough under a lamp. Fabric and what wears a picture don't
@@ -604,25 +619,21 @@ const BIAS = 0.4;
 @fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, FIRM, 1.01); }
 @fragment fn fs_rims(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, FIRM); }
 
-// What is wholly farther away than this gets the sun's shine as `wide_shine` has it: the plate that begins 850 studs off doesn't
-// (card 103), and the one from about 1,280 on does. The racer's sea shows the edge between two pieces as a line. The F-16's sea is
-// one piece 600 times as wide, and shines sharply from 9,862 studs off: so it goes by how large a thing looks, too.
-// Metal is plain matter there, as well: read off the roofs of its hangars.
+// What is wholly farther away than this gets the sun's shine at its corners alone (`corner_shine`): the plate that begins 850 studs
+// off doesn't (card 103), and the one from about 1,280 on does. The racer's sea shows the edge between two pieces as a line.
+// Metal is plain matter there, as well: read off the roofs of the F-16's hangars, and the road's far gravel.
 const DULL = 1024.0;
-// So far away, what wears a picture has lost the ones of its bumps and its gloss, and shines like plain matter: read off the road's
-// hedges, whose sunny sides were up to 14 of 100 too dark. They begin to shine between 1,150 and 1,250 studs, in one step. How
-// rough, and how much stronger than plain matter near by.
-const PLAIN_SHINE = vec2f(0.8, 1.6);
+// So far away, what wears a picture has lost the ones of its bumps and its gloss: read off the road's hedges and gravel, in one step
+// between 1,150 and 1,250 studs. How rough it is for what it mirrors.
+const DULLED = 0.8;
 // How far off the nearest corner, edge or side of a thing's box lies.
 fn off_whole(q: One) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
   return length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * vec3f(q.x.w, q.y.w, q.z.w), vec3f(0.0)));
 }
-fn shines_at(q: One, kind: i32) -> f32 {
-  let size = vec3f(q.x.w, q.y.w, q.z.w);
-  let far = off_whole(q);
-  return select(0.0, 1.0, (kind != 0 && kind != 2 && kind != 6) || far < DULL || length(size) > 10.0 * far);
-}
+// Whether all of a thing lies farther off than that. The corners of a skin are laid out beforehand and its box stays at the middle
+// of the world, so a place on the thing is asked, too: the rifle in one's own hands was a far thing without.
+fn whole_beyond(q: One, w: vec3f, studs: f32) -> bool { return off_whole(q) > studs && length(W.eye.xyz - w) > studs; }
 
 // Which kind of thing alone is drawn, or -1 for any (`Pipes::seen` in `draw.rs`). It changes no dot, only how much the driver
 // has to work out for each: leaves took half again as long while their dots could have been anything.
@@ -631,6 +642,7 @@ override KIND: i32 = -1;
 fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
+  cornered = f.shine;
   let far = length(to_eye);
   let v = to_eye / far;
   long = min(length(f.n), 1.0);
@@ -639,7 +651,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
   let kind = select(i32(q.mat.x), KIND, KIND >= 0);
-  behind = select(0.0, BEHIND, off_whole(q) > 604.0);
+  behind = select(0.0, BEHIND, whole_beyond(q, f.w, 604.0));
   var side = 1.0;
   var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }
@@ -678,9 +690,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     // Without a picture of its own for how rough it is, it keeps the gloss of its material.
     if (rough > -1.0 && q.mat.z <= 0.5) { base *= select(GLOSSED.x, GLOSSED.y, kind == 7); }
     rough = -rough;
-    plain = kind != 7 && q.mat.z > 0.5 && far > DULL && shines_at(q, kind) < 0.5; // what one holds is told by its own place, not by its thing's
-    if (plain) {
-      rough = -PLAIN_SHINE.x;
+    if (q.mat.z > 0.5 && cornered >= 0.0) {
+      rough = -DULLED;
     } else if (q.mat.z > 0.5) {
       let layer = i32(q.mat.z) - 1;
       var g: vec4f;
@@ -694,7 +705,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       n = bumped(up, f.w, f.uv, g.rg * 2.0 - 1.0);
     }
   } else if (kind == 0) {
-    metal = q.mat.y * shines_at(q, kind);
+    metal = select(q.mat.y, 0.0, cornered >= 0.0);
   } else if (kind == 8) { // a screen on a thing: its own light, or as much of the world's as it lets count
     let t = worn_at(f.uv, i32(q.mat.y), 0.0);
     there *= t.a;
@@ -703,7 +714,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     rough = 1.0;
     let own = kept(through_air(base * q.mat.w, far, -v));
     if (q.mat.z <= 0.0) { return vec4f(own, there); }
-    let shone = kept(through_air(lit(f.w, up, n, v, base, rough, 0.0, 0.0), far, -v));
+    let shone = kept(through_air(lit(f.w, up, n, v, base, rough, 0.0), far, -v));
     return vec4f(mix(own, shone, q.mat.z), there);
   } else if (kind == 3) {
     return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
@@ -713,7 +724,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
   leafy = kind == 6;
-  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, shines_at(q, kind), kind == 0));
+  var c = lit(f.w, up, n, v, base, rough, metal);
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 
@@ -731,6 +742,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
 @fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
+  cornered = f.shine;
   let far = length(to_eye);
   let v = to_eye / far;
   let n = normalize(f.n);
@@ -740,7 +752,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
   let share = thrown_back(rough, max(dot(n, v), 0.0));
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), open(f.w, n));
   let sky_ = (0.04 * share.x + share.y) * sky_at(reflect(-v, n), washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
-  let solid = lit(f.w, n, n, v, base, -rough, 0.0, shines_at(q, i32(q.mat.x)));
+  let solid = lit(f.w, n, n, v, base, -rough, 0.0);
   let c = mix(solid, OWN * solid + MIRRORED * sky_, is.x);
   return vec4f(is.y * kept(through_air(c, far, -v)), 0.0);
 }
@@ -771,12 +783,13 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
     let left = left_of(far);
     seen = mix(kept(air_light(-to_eye / far, left)) * hides, seen, left);
   } else {
-    seen = mix(seen, kept(W.fog.rgb) * hides, fogged(far));
+    // What hides, by the plain share of the way, not bent as before solid things: read off the clouds' shadows, 9,900 to 15,000
+    // studs away. What only adds fades faster, and not yet at 10,000: read off the sun on the same sea, 10,000 to 85,000 studs away.
+    let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
+    seen = mix(seen * min(1.28 * exp(-3.04 * deep), 1.0), mix(seen, kept(W.fog.rgb), deep), hides);
   }
-  // What only adds is added to the picture's roots, and where its own picture hides little its color counts for less, too:
-  // read off the sun on the F-16's sea, whose dark waves stay dark, and off the beams on the crypt's stairs.
-  let adds = seen * shown;
-  return vec4f(adds * mix(t.a, 1.0, hides), shown * hides);
+  // What only adds is added to the picture's roots, as much as its picture hides: read off the sun on the F-16's sea.
+  return vec4f(seen * shown, shown * hides);
 }
 
 // How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).
@@ -855,7 +868,7 @@ struct G {
   let n = leaned(up, t, b, bump.xy);
   // The ground shines less than a part of the same material: read off card 56, and the farm and the evening got closer too.
   let rough = 1.0 - 0.5 * (1.0 - g.rough / sum);
-  return vec4f(kept(through_air(lit(f.w, up, n, v, base, rough, 0.0, 1.0), far, -v)), 1.0);
+  return vec4f(kept(through_air(lit(f.w, up, n, v, base, rough, 0.0), far, -v)), 1.0);
 }
 
 // Whose a dot is: the thing's number, or for the ground its strongest layer's.
