@@ -45,6 +45,9 @@ const ROOF: u32 = 1024;
 /// Studs by which a triangle of a skin may be longer than it was made. A soldier far away has few of them, and one under the
 /// arm grows by one stud when he raises his gun.
 const TORN: f32 = 1.5;
+/// The strongest light that the air before a thing takes from the haze toward the sun: read off card 34, with a `Glare` of 5.
+const BLINDS: f32 = 3.;
+
 /// How many lamps throw a shadow, of those that reach what is seen: the card keeps 256 pictures in one row, six for each. Ten,
 /// counted from the eye on, left the far niches of the crypt light, and in Roblox they are black.
 const SHADED: usize = 42;
@@ -1153,7 +1156,8 @@ impl Drawer {
             let own = 1. + all * (1.1 * (1. - white) - 0.7 * gone - 1.);
             let color = color.max(Vec3::splat(1e-4)).powf(own)
                 * decay.max(Vec3::splat(1e-4)).powf(gone * all);
-            (bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day
+            ((bare * darker).lerp(whole * color * tune.haze_light * glares, there) * day)
+                .min(Vec3::splat(BLINDS))
         });
         for (m, dots) in steps.iter().enumerate() {
             let long = AIRED >> m;
