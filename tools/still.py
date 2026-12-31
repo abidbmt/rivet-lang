@@ -46,6 +46,7 @@ gets the attribute `Taken` with 7, or 20 seconds pass. `STILL OVER` says whether
 they come from the same code; where each thing is, how large, in which color and with which pictures, the light, every lamp and
 what the game does to the whole picture come from Roblox. A shape that the game made there and not here is printed: that is a difference too."""
 import base64, collections, glob, gzip, io, json, os, re, shutil, subprocess, sys, time
+from concurrent import futures
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -431,8 +432,8 @@ def measure(out, keep=None):
     limits = os.path.join(here, "off.json")
     cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
     # Studio wrote the first ones down, each in the second that is its number. The later ones our own test server wrote down, and
-    # `here.views` and `puffs.views` say when each stood.
-    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs")}
+    # `here.views` and its like say when each stood.
+    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs", "light")}
     asked = [("cards", [f"{n} {n}" for n in cards if not any(str(n) in views for views in later.values())][part::3]) for part in range(3)]
     asked += [(name, [f"{n} {second}" for n, second in views.items()]) for name, views in later.items()]
     for name in ("cards", *later):
@@ -441,14 +442,20 @@ def measure(out, keep=None):
             to.write(f.read())
         with open(record + ".files", "w") as f:
             f.write(look.files([war, *(os.path.join(ROOT, "examples", game) for game in ("farm", "flight", "road"))], watch.models(war)))
-    drawing = []
-    for part, (name, views) in enumerate(asked):
+
+    def draws(one):
+        part, (name, views) = one
         record, list_ = os.path.join(out, name + ".seen"), os.path.join(out, f"cards-{part}.views")
         with open(list_, "w") as f:
             f.write("\n".join(views) + "\n")
-        drawing.append(subprocess.Popen([look.program(), record + ".files", record, out, "1280", "720", list_], stdout=subprocess.PIPE, text=True))
-    said = [d.communicate()[0] for d in drawing]
-    if any(d.returncode for d in drawing):
+        return subprocess.run([look.program(), record + ".files", record, out, "1280", "720", list_], stdout=subprocess.PIPE, text=True)
+
+    look.program()
+    # Not all at once: six of them took more than 15 GB.
+    with futures.ThreadPoolExecutor(4) as pool:
+        drawn = list(pool.map(draws, enumerate(asked)))
+    said = [d.stdout for d in drawn]
+    if any(d.returncode for d in drawn):
         sys.exit("tools/look stopped")
     for one in look.read_past(look.missing_in("".join(said))):
         print(f"not on the cards, {one}")
@@ -463,11 +470,18 @@ def measure(out, keep=None):
     if waits := [n for n, (day, _, _) in known_cards().items() if day and n not in cards]:
         print(f"Taken in Studio and not held against ours here: cards {', '.join(map(str, waits))}")
     was = json.load(open(limits)) if os.path.exists(limits) else {}
+    # Cards 50 and 51 show materials that lie scattered. Without Roblox's small picture of dice, which isn't in this repository, ours
+    # let them repeat, so a machine without it (GitHub's) has a limit of its own for these two.
+    without = was.pop("without dice", {})
+    if not look.has_dice():
+        was.update(without)
     print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
     print(f"In the mean {sum(off.values()) / len(off):.2f} % off, before {sum(was.values()) / max(len(was), 1):.2f} %")
+    if keep and not look.has_dice():
+        sys.exit("Not kept: this machine has no pictures of Roblox's own")
     if keep:
         with open(limits, "w") as f:
-            json.dump(off, f, indent=0)
+            json.dump({**off, "without dice": without}, f, indent=0)
             f.write("\n")
     elif worse := [f"card {n}: {v:.2f} %, before {was[n]:.2f} %" for n, v in off.items() if v > was.get(n, 100) + 0.1]:
         sys.exit("Further from Studio than before:\n" + "\n".join(worse))

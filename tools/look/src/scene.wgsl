@@ -35,7 +35,7 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f, b
 @group(0) @binding(12) var worn_large: texture_2d_array<f32>;
 @group(0) @binding(13) var felt_large: texture_2d_array<f32>;
 @group(0) @binding(14) var worn_huge: texture_2d_array<f32>;
-@group(0) @binding(15) var<storage, read> field: array<f32>; // 32 x 32 dice, which the bands of concrete follow
+@group(0) @binding(15) var<storage, read> field: array<f32>; // 32 x 32 dice, which the bands of a material follow
 
 const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
@@ -488,7 +488,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
   // crypt, right to 4 % from every side. That floor is the only one so rough under a lamp. Fabric and what wears a picture don't
   // have it.
-  let by_lamp = select(1.0, 1.0 + 2.0 * pow(rough, 16.0), of_ours);
+  let by_lamp = select(1.0, 1.0 + 1.45 * pow(rough, 16.0), of_ours);
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let d = l.at.xyz - w;
@@ -523,13 +523,9 @@ fn fogged(far: f32) -> f32 {
   return min(mix(1.0, 1.08, smoothstep(PLAIN.x, PLAIN.y, far)) * deep / (0.711 + 0.289 * deep), 1.0);
 }
 
-fn dice(p: vec2f) -> vec2f {
-  return fract(sin(vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)))) * 43758.5453);
-}
-
 struct Grain { color: vec3f, bump: vec3f, rough: f32 };
 
-// A material's pictures at a place. One that may not be seen to repeat is laid in pieces, each of them shifted.
+// A material's pictures at a place.
 // How much of its light a picture that a thing wears gives: the same for five materials, dark and bright ones.
 const WORN = 0.982;
 // Of a picture on glossy matter, such as `SmoothPlastic`, there is more: read off the F-16's rocks, meadows and clouds. The
@@ -556,47 +552,22 @@ fn read(from_: texture_2d_array<f32>, uv: vec2f, layer: i32, s: Slant) -> vec4f 
   return sum / f32(s.many);
 }
 
-fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
+fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32) -> Grain {
   let s = slant(dx, dy, ALONG);
   let soft = Slant(s.way, s.many, s.level + BIAS * clamp(s.level - 0.5, 0.0, 1.0));
-  if (!pieces) {
-    return Grain(
-      WORN * read(colors, uv, layer, soft).rgb,
-      read(bumps, uv, layer, s).xyz * 2.0 - 1.0,
-      read(roughs, uv, layer, s).r,
-    );
-  }
-  let on = uv * 1.6;
-  let slanted = vec2f(on.x - 0.57735 * on.y, 1.1547 * on.y);
-  let cell = floor(slanted);
-  let f = fract(slanted);
-  var spots: array<vec2f, 3>;
-  var share: vec3f;
-  if (f.x + f.y < 1.0) {
-    spots = array(cell, cell + vec2f(1.0, 0.0), cell + vec2f(0.0, 1.0));
-    share = vec3f(1.0 - f.x - f.y, f.x, f.y);
-  } else {
-    spots = array(cell + 1.0, cell + vec2f(0.0, 1.0), cell + vec2f(1.0, 0.0));
-    share = vec3f(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
-  }
-  share = pow(share, vec3f(6.0));
-  share /= share.x + share.y + share.z;
-  var g = Grain(vec3f(0.0), vec3f(0.0), 0.0);
-  for (var k = 0; k < 3; k++) {
-    if (share[k] < 0.02) { continue; }
-    let at = uv + dice(spots[k]);
-    g.color += share[k] * WORN * read(colors, at, layer, soft).rgb;
-    g.bump += share[k] * (read(bumps, at, layer, s).xyz * 2.0 - 1.0);
-    g.rough += share[k] * read(roughs, at, layer, s).r;
-  }
-  return g;
+  return Grain(
+    WORN * read(colors, uv, layer, soft).rgb,
+    read(bumps, uv, layer, s).xyz * 2.0 - 1.0,
+    read(roughs, uv, layer, s).r,
+  );
 }
 
-// Roblox's own concrete and slate lie in bands, so that nobody sees them repeat: Inigo Quilez's way (his article "Texture
-// Repetition", the third of its ways, with his numbers). A small picture of dice, stretched over 33 times the width of the
-// material's own and smooth between its dots, says in which of eight bands a spot lies. Each band shows the picture
-// shifted by the sine of 3 and 7 times its number, and one fades evenly into the next. Read off four floors (cards 118 and
-// 119): the bands' edges lie within a tenth of a band where the dice have them.
+// Roblox's own concrete and slate, and a game's own material that nobody shall see repeat (`MaterialPattern.Organic`), lie in
+// bands: Inigo Quilez's way (his article "Texture Repetition", the third of its ways, with his numbers). A small picture of
+// dice, stretched over 33 times the width of the material's own and smooth between its dots, says in which of eight bands a
+// spot lies. Each band shows the picture shifted by the sine of 3 and 7 times its number, and one fades evenly into the next.
+// Read off four floors (cards 118 and 119): the bands' edges lie within a tenth of a band where the dice have them. A game's
+// own material begins at 0 and 0: read off the crypt's earthen floor, and it held on nine blocks of cards 50 and 51.
 fn dice_at(uv: vec2f) -> f32 {
   let on = uv * 0.03 * 32.0 - 0.5;
   let low = floor(on);
@@ -612,8 +583,8 @@ fn dice_at(uv: vec2f) -> f32 {
 fn banded(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32) -> Grain {
   let band = 8.0 * dice_at(uv);
   let one = floor(band);
-  let a = grain(uv + sin(vec2f(3.0, 7.0) * one), dx, dy, layer, false);
-  let b = grain(uv + sin(vec2f(3.0, 7.0) * (one + 1.0)), dx, dy, layer, false);
+  let a = grain(uv + sin(vec2f(3.0, 7.0) * one), dx, dy, layer);
+  let b = grain(uv + sin(vec2f(3.0, 7.0) * (one + 1.0)), dx, dy, layer);
   let f = band - one;
   return Grain(mix(a.color, b.color, f), mix(a.bump, b.bump, f), mix(a.rough, b.rough, f));
 }
@@ -704,8 +675,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     }
     uv /= abs(q.mat.z);
     var g: Grain;
-    if (kind == 9) { g = banded(uv + q.begins.xy, dpdx(uv), dpdy(uv), i32(q.mat.y)); }
-    else { g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4); }
+    if (kind == 1) { g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y)); }
+    else { g = banded(uv + q.begins.xy, dpdx(uv), dpdy(uv), i32(q.mat.y)); }
     base *= g.color;
     rough = g.rough;
     of_ours = true;
@@ -795,6 +766,14 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
 
 // What flies. No shadow falls on it, on Roblox either: the sun lights smoke in a barn too. What it adds to the picture and
 // what it hides are apart, since a flash only adds.
+// What light the sky gives in the mean, from all sides. That is what a puff gets: read off card 61, five puffs in the light of a
+// blue sky over green ground, right to 2 of 255.
+fn sky_around() -> vec3f {
+  let to = vec2f(1.0, 0.0);
+  let four = sky_at(to.xyy, 8.0) + sky_at(-to.xyy, 8.0) + sky_at(to.yxy, 8.0) + sky_at(-to.yxy, 8.0);
+  return (four + sky_at(to.yyx, 8.0) + sky_at(-to.yyx, 8.0)) / 6.0;
+}
+
 @fragment fn fs_flying(f: F) -> @location(0) vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
@@ -810,7 +789,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
     let there = 0.1 / max(1.0 - dot * (1.0 - 1e-6), 1e-9);
     shown *= clamp((there - (W.view * vec4f(f.w, 1.0)).w) / f.shine, 0.0, 1.0);
   }
-  var light = 0.93 * W.outside.rgb * W.tune[0].z + sky_at(vec3f(0.0, 1.0, 0.0), 8.0) * W.tune[0].w * W.more.z * W.reach.z;
+  var light = 0.93 * W.outside.rgb * W.tune[0].z + sky_around() * W.tune[0].w * W.more.z * W.reach.z;
   light += W.sun.rgb * W.tune[0].x * 0.95;
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];

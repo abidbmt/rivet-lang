@@ -251,7 +251,7 @@ pub struct Material {
 pub enum Laid {
     /// Again and again.
     Whole,
-    /// In pieces (`MaterialPattern.Organic`), so that nobody sees it repeat.
+    /// So that nobody sees it repeat (`MaterialPattern.Organic`): the ground in pieces, all else in bands.
     Pieces,
     /// In bands, as Roblox lays its own concrete and slate: `banded` in `scene.wgsl`.
     Bands,

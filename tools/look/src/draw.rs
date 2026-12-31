@@ -62,9 +62,9 @@ struct One {
     z: Vec4,
     at: Vec4,
     color: Vec4,
-    /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in pieces; its layer; studs, below 0 on a block, or
+    /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in bands; its layer; studs, below 0 on a block, or
     /// for a picture 1 more than the layer of its bumps; how rough. 5 flies: its layer, how much it glows, how much the
-    /// place's light counts. 6 is a picture with holes, 7 one over a color, which the next of them has. 9 is a material laid in bands.
+    /// place's light counts. 6 is a picture with holes, 7 one over a color, which the next of them has. 9 is one of Roblox's own, in bands too.
     kind: Vec4,
     /// Where in the bands it begins, across and down (`measured.rs`).
     begins: Vec4,
@@ -2600,7 +2600,8 @@ fn lamps(
             Shine {
                 at: wide(l.at, l.range),
                 way: wide(l.way, edge),
-                color: wide(linear(l.color), l.bright),
+                // The power 2.2, not the square that all other colors get: read off card 96, a warm lamp over a plain floor.
+                color: wide(l.color.powf(2.2), l.bright),
                 more: Vec4::new(first, 0., 0., 0.),
             }
         })
