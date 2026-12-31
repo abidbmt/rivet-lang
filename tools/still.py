@@ -112,8 +112,6 @@ NAMES = {"farm": "Farm", "evening": "Evening", "road": "Road", "flight": "F-16",
 WITHOUT = ["Clouds, since they drift by a clock that nobody can read. The farm's clouds are part of its sky and are there.",
            "Flames, smoke, sparks, trails and glows that move. They run by a clock that nobody can stop, so they are switched off. The light of a flame stays.",
            "Whatever stands on a screen: buttons, numbers, names over heads, the F-16's own screens. Only Roblox's own button stands at the top left of the app's pictures, and it isn't counted."]
-# Roblox's own button in the app's picture: left, top, right, bottom, of a picture 2560 wide. It isn't the game's.
-BUTTON = (0, 0, 190, 70)
 
 
 def page(out, *sets):
@@ -137,9 +135,7 @@ def page(out, *sets):
             if both[0].size != both[1].size:
                 sys.exit(f"{files[0]} is {both[0].size}, {files[1]} is {both[1].size}")
             off = np.abs(np.asarray(both[0], np.int16) - np.asarray(both[1], np.int16)).mean(2) / 2.55
-            if source == "app":
-                left, top, right, bottom = (n * both[0].size[0] // 2560 for n in BUTTON)
-                off[top:bottom, left:right] = 0
+            spots.without_button(off, source)
             pair = {"game": game, "from": source, "view": view, "off": round(float(off.mean()), 2), "seen": round(float((off > 10).mean() * 100), 2)}
             for what, picture in zip(("real", "ours"), both):
                 pair[what] = f"{game}-{source}-{view}-{what}.jpg"
@@ -152,7 +148,7 @@ def page(out, *sets):
                 with open(lacks) as f:
                     pair["lacks"] = [reason for one, _, reason in (line.rstrip("\n").partition("\t") for line in f) if one == str(view)]
             pair["spots"] = []
-            for spot in spots.find(*both, *spots.owners(files[1]), [BUTTON] if source == "app" else []):
+            for spot in spots.find(*both, *spots.owners(files[1]), [spots.BUTTON] if source == "app" else []):
                 cause = spots.cause(causes, f"{game} {view}", spot)
                 if cause is None:
                     open_ones.append(f"{game} {source} {view}: {spot.said()}")
@@ -163,7 +159,7 @@ def page(out, *sets):
         sys.exit("No page, since nobody has said yet why these spots differ. Look at each (`still.py spots`), and write its cause into tools/look/causes.tsv:\n" + "\n".join(open_ones))
     wide, tall = both[0].size
     sources = [{"id": id, "name": name} for id, name in (("studio", "Roblox Studio"), ("app", "the Roblox app")) if any(p["from"] == id for p in pairs)]
-    said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.1f} % off."
+    said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. Ours were drawn on {time.strftime('%-d %B %Y')}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.2f} % off."
     if len(sources) > 1:
         said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
     with open(os.path.join(out, "pairs.json"), "w") as f:
