@@ -668,19 +668,19 @@ client fn flame(count: int, color: Color3, wide: number, long: number, spread: n
     )
 }
 
--- The flash of somebody else's gun: a tongue of flame along the barrel, short ones out of the brake to all sides, each
--- time others, and a hot middle, which is most of it for whoever it points at. Of all that a shot shows it says where it
--- came from, so it goes last when there is too much. From afar it is still a few pixels, as the man himself is, and the
--- haze takes both.
+-- The flash of somebody else's gun: a tongue of flame along the barrel, thin ones out of the brake to all sides, each
+-- time others, and a small hot middle. Whoever it points at sees a ragged star: with a larger middle it was a pale ball.
+-- Of all that a shot shows it says where it came from, so it goes last when there is too much. From afar it is still a few
+-- pixels, as the man himself is, and the haze takes both.
 client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flare? = nil) -> Effect {
     let fire = Color3.fromRGB(255, 196, 95)
 
     Effect(
         matters: .Much,
         bursts: [
-            flame(2, fire, wide, 1, 5, bright),
-            flame(5, fire, wide * 0.7, 1, 75, bright),
-            flame(3, Color3.fromRGB(255, 240, 200), wide, 0, 0, bright),
+            flame(1, fire, wide, 1, 5, bright),
+            flame(8, fire, wide * 0.5, 2, 80, bright),
+            flame(1, Color3.fromRGB(255, 240, 200), wide * 0.45, 0, 0, bright),
         ],
         flare: flare,
         no_smaller: no_smaller * METRE,
