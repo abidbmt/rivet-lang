@@ -121,16 +121,29 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 }
 @vertex fn vs_leaf(@location(0) p: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> D {
   let q = ones[i];
-  // How much of a leaf must be there to hold the sun back, in the near, the middle and the far picture (`SUNS` in `draw.rs`).
-  // Read off the shadow of grass on the evening's walls, the farm's hedges, which are dark inside, and the road's far tufts:
-  // at 0.4 the sun shone through the grass and the far tufts, and with 0.1 everywhere the far tufts grow solid. What the eye
-  // sees (`touched`) isn't wide at all, and there only what is nearly whole hides the sky: read off card 52.
+  // The near picture is for `fs_leaf`. In the farther ones a plain limit is nearer to Roblox: read off the farm's far hedges and the
+  // road's far tufts. What the eye sees (`touched`) isn't wide at all, and there only what is nearly whole hides the sky: read
+  // off card 52.
   let wide = 1.0 / length(vec3f(only[0].x, only[1].x, only[2].x));
-  let least = select(select(0.1, 0.2, wide > 50.0), 0.8, wide < 3.0);
+  let least = select(select(0.0, 0.2, wide > 50.0), 0.8, wide < 3.0);
   return D(only * vec4f(place(p, q), 1.0), uv, i32(q.mat.y), least);
 }
+// The sun's shadow of a leaf is coarse: a block of 4 x 4 dots takes the leaf at its middle, in the size that fits the block, and
+// it holds back as much of the sun as the leaf is solid there, and nearly twice that. Here a die for each dot does that, which the
+// softening makes even. Read off the shadow of grass on the evening's walls, where single stalks throw a half shadow, thick
+// and pale, and the farm's hedges, whose leaves behind each other hide no more than the most solid of them: so all
+// of them share one die. A plain limit fits none of the two, or makes the far tufts solid.
+const BLOCK = 4.0;
+const HOLDS = 0.55;
 @fragment fn fs_leaf(d: D) {
-  if (worn_at(d.uv, d.layer, 0.0).a < d.least) { discard; }
+  let x = dpdx(d.uv); let y = dpdy(d.uv);
+  if (d.least > 0.0) {
+    if (worn_at(d.uv, d.layer, 0.0).a < d.least) { discard; }
+    return;
+  }
+  let to = (floor(d.at.xy / BLOCK) + 0.5) * BLOCK - d.at.xy;
+  let die = fract(52.9829189 * fract(dot(floor(d.at.xy), vec2f(0.06711056, 0.00583715))));
+  if (coarse_at(d.uv + x * to.x + y * to.y, d.layer, longer(x, y) * BLOCK).a < HOLDS * die) { discard; }
 }
 // Only how near the ground is, a little farther off than it lies, and only where it covers a dot wholly: what it hides of
 // itself then is never colored, and what one sees stays the same.
