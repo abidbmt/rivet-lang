@@ -940,6 +940,9 @@ ask("keys", function()
 	end)
 	step("click", "move the mouse from the lower right corner to the middle of the screen, then click left for a tenth of a second", had("Activated"))
 	step("click click", "click left twice, 50 ms each, 100 ms between", had("Activated", 2))
+	for _, one in { { "clicks b", "250 ms between" }, { "clicks c", "350 ms between" }, { "clicks d", "450 ms between" }, { "clicks e", "550 ms between" }, { "clicks moved", "100 ms between, and 12 dots moved in between" }, { "clicks of three", "a third one, 100 ms between each" } } do
+		step(one[1], `click left again and again, 50 ms each, {one[2]}`, had("Activated", if one[1] == "clicks of three" then 3 else 2), 1.2)
+	end
 	step("press and leave", "press left and hold, move 400 dots to the left, let go, move back", had("MouseEnter"))
 	button:Destroy()
 
@@ -1164,6 +1167,228 @@ ask("pictures", function()
 	table.sort(rows)
 	say("ms from picture to picture, 5 50 95 of 100", string.format("%.2f %.2f %.2f", share(rows, 0.05), share(rows, 0.5), share(rows, 0.95)))
 	say("version", version())
+end)
+
+ask("welds", function()
+	-- What hangs together, on this side: things that the server moves, and things that this side moves.
+	local function place(p: BasePart): string
+		return string.format("%.3f %.3f %.3f", p.Position.X, p.Position.Y, p.Position.Z)
+	end
+	local function all_of(car: any): string
+		return `body {place(car.Body)}, wheel {place(car.Wheel)}, door {place(car.Door)}, arm {place(car.Arm)}`
+	end
+	go:InvokeServer("weld", "build")
+	local car: any = workspace:WaitForChild("Stage"):WaitForChild("Car")
+	for _, name in { "Body", "Wheel", "Door", "Arm" } do
+		car:WaitForChild(name)
+	end
+	car.Body:WaitForChild("Holds")
+	car.Body:WaitForChild("Swings")
+	car.Body:WaitForChild("Constraint")
+	task.wait(0.5)
+	say("as it came", all_of(car))
+	say("the same assembly", `{car.Wheel.AssemblyRootPart}, {car.Door.AssemblyRootPart}, {car.Arm.AssemblyRootPart}, {#car.Body:GetConnectedParts(true)} connected, mass {string.format("%.3f", car.Body.AssemblyMass)}`)
+
+	-- The server moves the body, a few times. In which picture does each part move here, and what tells it?
+	local rows, heard = {}, {}
+	local kept = {}
+	for _, name in { "Body", "Wheel", "Door", "Arm" } do
+		for _, property in { "CFrame", "Position" } do
+			table.insert(kept, car[name]:GetPropertyChangedSignal(property):Connect(function()
+				table.insert(heard, `{name}.{property}`)
+			end))
+		end
+		table.insert(kept, car[name].Changed:Connect(function(property)
+			table.insert(heard, `{name} Changed {property}`)
+		end))
+	end
+	local last, frame = all_of(car), 0
+	for _, when_ in { "PreRender", "PreSimulation", "PostSimulation", "Heartbeat" } do
+		table.insert(kept, (Run :: any)[when_]:Connect(function()
+			if when_ == "PreRender" then
+				frame += 1
+			end
+			local now = all_of(car)
+			if now ~= last then
+				last = now
+				table.insert(rows, `{when_} {now}`)
+			end
+		end))
+	end
+	for _, how in { "body CFrame", "body turned", "pivot", "wheel moved", "door C0", "arm Transform", "body PivotTo and back", "BulkMoveTo" } do
+		table.clear(rows)
+		table.clear(heard)
+		local there = go:InvokeServer("weld", how)
+		task.wait(0.6)
+		say(`the server: {how}`, table.concat(rows, " | "))
+		say(`the server: {how}, told here`, table.concat(heard, ", "))
+		say(`the server: {how}, there`, there)
+	end
+
+	-- This side moves it.
+	local function mine(what: string, f: () -> ())
+		table.clear(rows)
+		table.clear(heard)
+		local ok, why = pcall(f)
+		say(`this side: {what}, at once`, if ok then all_of(car) else `! {why}`)
+		task.wait()
+		say(`this side: {what}, a frame later`, all_of(car))
+		task.wait(0.4)
+		say(`this side: {what}, later`, all_of(car))
+		say(`this side: {what}, told`, table.concat(heard, ", "))
+		say(`this side: {what}, there`, go:InvokeServer("weld", "where"))
+	end
+	mine("Body.CFrame", function()
+		car.Body.CFrame += Vector3.new(0, 3, 0)
+	end)
+	mine("Wheel.CFrame", function()
+		car.Wheel.CFrame += Vector3.new(0, 0, 2)
+	end)
+	mine("Door.Position", function()
+		car.Door.Position += Vector3.new(1, 0, 0)
+	end)
+	mine("Holds.C0", function()
+		car.Body.Holds.C0 *= CFrame.new(0, 1, 0)
+	end)
+	mine("Swings.Transform", function()
+		car.Body.Swings.Transform = CFrame.new(0, 0, 1)
+	end)
+	mine("car:PivotTo", function()
+		car:PivotTo(car:GetPivot() + Vector3.new(5, 0, 0))
+	end)
+	mine("BulkMoveTo", function()
+		workspace:BulkMoveTo({ car.Body }, { car.Body.CFrame + Vector3.new(0, 1, 0) })
+	end)
+	table.clear(rows)
+	go:InvokeServer("weld", "body CFrame")
+	task.wait(0.6)
+	say("then the server moves the body again", table.concat(rows, " | "))
+	mine("the constraint off", function()
+		car.Body.Constraint.Enabled = false
+	end)
+	mine("Body.CFrame with the constraint off", function()
+		car.Body.CFrame += Vector3.new(0, 0, 4)
+	end)
+	mine("Holds destroyed", function()
+		car.Body.Holds:Destroy()
+	end)
+	for _, one in kept do
+		one:Disconnect()
+	end
+
+	-- Things only this side has.
+	local folder = made("Folder", "Mine", workspace)
+	local function part(name: string, at: Vector3, anchored: boolean): any
+		local one = made("Part", name, nil)
+		one.Size, one.Position, one.Anchored, one.CanCollide = Vector3.one, at, anchored, false
+		one.Parent = folder
+		return one
+	end
+	local base, hangs = part("Base", Vector3.new(0, 60, 40), true), part("Hangs", Vector3.new(2, 60, 40), false)
+	local weld = made("WeldConstraint", "Weld", nil)
+	weld.Part0, weld.Part1, weld.Parent = base, hangs, base
+	say("made here, at once", `{place(base)}, {place(hangs)}, active {weld.Active}, root {hangs.AssemblyRootPart}`)
+	base.Position += Vector3.new(0, 5, 0)
+	say("made here and moved, at once", `{place(base)}, {place(hangs)}`)
+	base.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+	say("and turned, at once", `{place(base)}, {place(hangs)}`)
+	task.wait(0.2)
+	say("and later", `{place(base)}, {place(hangs)}`)
+	hangs.Anchored = true
+	base.Position += Vector3.new(0, 5, 0)
+	say("both anchored, the base moved", `{place(base)}, {place(hangs)}`)
+	hangs.Anchored = false
+	base:Destroy()
+	say("the base destroyed", `{place(hangs)}, root {hangs.AssemblyRootPart}`)
+	hangs:Destroy()
+
+	-- What this side fastens to its own body, while it walks: how far off is it in each part of a frame?
+	local root: any = (me.Character :: any).HumanoidRootPart
+	for _, kind in { "WeldConstraint", "Weld", "Motor6D", "RigidConstraint" } do
+		local hat = part("Hat", root.Position + Vector3.new(0, 3, 0), false)
+		hat.CFrame, hat.Massless = root.CFrame * CFrame.new(0, 3, 0), true
+		local joint: any
+		if kind == "RigidConstraint" then
+			local a, b = made("Attachment", "A", root), made("Attachment", "B", hat)
+			a.Position = Vector3.new(0, 3, 0)
+			joint = made("RigidConstraint", "Joint", nil)
+			joint.Attachment0, joint.Attachment1 = a, b
+		else
+			joint = made(kind, "Joint", nil)
+			joint.Part0, joint.Part1 = root, hat
+			if kind ~= "WeldConstraint" then
+				joint.C0 = CFrame.new(0, 3, 0)
+			end
+		end
+		joint.Parent = hat
+		local off, n, on = {}, 0, {}
+		for _, when_ in { "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" } do
+			table.insert(on, (Run :: any)[when_]:Connect(function()
+				n += 1
+				local far = (root.CFrame:ToObjectSpace(hat.CFrame).Position - Vector3.new(0, 3, 0)).Magnitude
+				off[when_] = math.max(off[when_] or 0, far)
+			end))
+		end
+		local human = (me.Character :: any):FindFirstChildOfClass("Humanoid")
+		local start = os.clock()
+		while os.clock() - start < 1.2 do
+			human:Move(Vector3.new(if os.clock() - start < 0.6 then 1 else -1, 0, 0))
+			task.wait()
+		end
+		human:Move(Vector3.zero)
+		for _, one in on do
+			one:Disconnect()
+		end
+		local out = {}
+		for when_, far in off do
+			table.insert(out, string.format("%s %.4f", when_, far))
+		end
+		table.sort(out)
+		say(`a hat of this side held by a {kind}, farthest off while walking`, table.concat(out, ", "))
+		local before = hat.Position
+		root.CFrame += Vector3.new(0, 2, 0)
+		say(`{kind}: the body is put 2 higher, at once the hat is`, string.format("%.3f higher", hat.Position.Y - before.Y))
+		say(`{kind}: does the body fall as before`, `mass {string.format("%.3f", root.AssemblyMass)}, root {hat.AssemblyRootPart}`)
+		hat:Destroy()
+		task.wait(0.8)
+	end
+	folder:Destroy()
+end)
+
+ask("comes", function()
+	-- With streaming on: what the server makes near and far, when it is here, and what goes away again.
+	local at = (me.Character :: any).HumanoidRootPart.Position
+	say("the place streams", `{workspace.StreamingEnabled}, {pcall(function()
+		return (workspace :: any).StreamingMinRadius, (workspace :: any).StreamingTargetRadius
+	end)}`)
+	local stage = workspace:WaitForChild("Stage")
+	local began_ = os.clock()
+	local seen = {}
+	local connection = stage.ChildAdded:Connect(function(child)
+		table.insert(seen, `{child.Name} {near(os.clock() - began_)} s with {#child:GetDescendants()} in it`)
+	end)
+	go:InvokeServer("comes", at)
+	task.wait(6)
+	say("made at once by the server, here after", table.concat(seen, ", "))
+	table.clear(seen)
+	local gone = {}
+	local leaves = stage.ChildRemoved:Connect(function(child)
+		table.insert(gone, `{child.Name} {near(os.clock() - began_)} s, Parent {shown(child.Parent)}`)
+	end)
+	began_ = os.clock()
+	go:InvokeServer("goes", at)
+	task.wait(6)
+	say("the server moved the near ones 6000 studs away: gone here", table.concat(gone, ", "))
+	say("and what came", table.concat(seen, ", "))
+	table.clear(seen)
+	began_ = os.clock()
+	local ok, why = pcall(function()
+		me:RequestStreamAroundAsync(at + Vector3.new(6000, 0, 0), 5)
+	end)
+	task.wait(1)
+	say("RequestStreamAroundAsync there", `{ok} {why or ""}, {table.concat(seen, ", ")}`)
+	connection:Disconnect()
+	leaves:Disconnect()
 end)
 
 ask("respawn", function()

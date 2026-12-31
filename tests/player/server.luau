@@ -262,6 +262,73 @@ halves.pressed = function()
 	return out
 end
 
+-- 14. What hangs together: a car of four parts whose body stands still.
+halves.weld = function(_, how: string)
+	local car: any = stage:FindFirstChild("Car")
+	if how == "build" then
+		car = made("Model", "Car", nil)
+		for i, one in { { "Body", 0, 0 }, { "Wheel", 4, 0 }, { "Door", 0, 3 }, { "Arm", -4, 0 } } do
+			local part = made("Part", one[1], car)
+			part.Size, part.CanCollide, part.Anchored = Vector3.new(2, 1, 1), false, i == 1
+			part.CFrame = CFrame.new(20 + one[2] :: number, 40, one[3] :: number)
+		end
+		car.PrimaryPart = car.Body
+		local constraint = made("WeldConstraint", "Constraint", nil)
+		constraint.Part0, constraint.Part1, constraint.Parent = car.Body, car.Wheel, car.Body
+		local weld = made("Weld", "Holds", nil)
+		weld.C0, weld.Part0, weld.Part1, weld.Parent = CFrame.new(0, 0, 3), car.Body, car.Door, car.Body
+		local motor = made("Motor6D", "Swings", nil)
+		motor.C0, motor.Part0, motor.Part1, motor.Parent = CFrame.new(-4, 0, 0), car.Body, car.Arm, car.Body
+		car.Parent = stage
+	elseif how == "body CFrame" then
+		car.Body.CFrame += Vector3.new(10, 0, 0)
+	elseif how == "body turned" then
+		car.Body.CFrame *= CFrame.Angles(0, math.pi / 2, 0)
+	elseif how == "pivot" then
+		car:PivotTo(CFrame.new(20, 45, 0))
+	elseif how == "wheel moved" then
+		car.Wheel.CFrame += Vector3.new(0, 2, 0)
+	elseif how == "door C0" then
+		car.Body.Holds.C0 = CFrame.new(0, 2, 3)
+	elseif how == "arm Transform" then
+		car.Body.Swings.Transform = CFrame.new(0, 1, 0)
+	elseif how == "body PivotTo and back" then
+		local was = car:GetPivot()
+		car:PivotTo(was + Vector3.new(0, 30, 0))
+		car:PivotTo(was)
+	elseif how == "BulkMoveTo" then
+		workspace:BulkMoveTo({ car.Body }, { car.Body.CFrame + Vector3.new(0, 0, 7) })
+	end
+	local out = {}
+	for _, name in { "Body", "Wheel", "Door", "Arm" } do
+		local p = car[name].Position
+		table.insert(out, string.format("%s %.3f %.3f %.3f", string.lower(name), p.X, p.Y, p.Z))
+	end
+	return table.concat(out, ", ")
+end
+
+-- 15. Things that the server makes near and far while streaming is on.
+halves.comes = function(_, at: Vector3)
+	for _, far in { 30, 400, 1500, 4000 } do
+		for _, mode in { "Default", "Atomic", "Persistent" } do
+			local model_ = made("Model", `{mode}{far}`, nil)
+			model_.ModelStreamingMode = (Enum.ModelStreamingMode :: any)[mode]
+			for i = 1, 3 do
+				local part = made("Part", `P{i}`, model_)
+				part.Anchored, part.Position = true, at + Vector3.new(far, 5 * i, 0)
+			end
+			model_.Parent = stage
+		end
+	end
+	return true
+end
+halves.goes = function(_, at: Vector3)
+	for _, mode in { "Default", "Atomic", "Persistent" } do
+		(stage :: any)[`{mode}30`]:PivotTo(CFrame.new(at + Vector3.new(6000, 5, 0)))
+	end
+	return true
+end
+
 -- 13. A player leaves: who hears it in which order, what is still there, and what still arrives.
 local last = made("RemoteEvent", "Last", home)
 local count, arrived_after = 0, 0

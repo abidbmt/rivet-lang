@@ -2025,7 +2025,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 				end
 				tell(button, "MouseButton1Down", at.X, at.Y)
 				-- `Click` comes before `Up`, and the first of several clicks is number 0 (the app, 31 December, `tests/player/`,
-				-- "keys"). There the second came 0.15 s after the first. How long Roblox counts on is as on Windows here.
+				-- "keys"). A click 0.40 s after the one before still counts on, one 0.50 s after it begins again.
 				side.clicks = if side.clicked == button and I.frame() - side.clicked_at < 0.5 / FRAME then side.clicks + 1 else 0
 				side.clicked, side.clicked_at = button, I.frame()
 				tell(button, "MouseButton1Click")
