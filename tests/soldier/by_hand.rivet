@@ -240,3 +240,22 @@ test("who starts leans into it, who halts leans back over the foot ahead of him,
     expect(ahead > 0.15)
     expect(rests < 0.03)
 }
+
+test("who lies has his belly on the ground and not in it, at rest and in a crawl") {
+    for crawls in [0.0, 1.0] {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+
+        for i in 1..330 {
+            walk(near.body, ground, WalkHands(there: true, prone: true, walk: Vector2(0, crawls)), how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+            -- With the vest and its pouches he is 20 centimetres thick before the belly.
+            if i > 200 {
+                expect(pose.joints[1].Position.Y / METRE > 0.175)
+                expect(pose.joints[2].Position.Y / METRE > 0.175)
+            }
+        }
+    }
+}
