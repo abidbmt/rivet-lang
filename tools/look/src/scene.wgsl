@@ -473,7 +473,10 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Under the open sky each of the three colors is the larger one of the two.
   var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
   let off = smoothstep(PLAIN.x, PLAIN.y, length(W.eye.xyz - w));
-  light = light * mix(1.0, PLAINER, off * W.more.z) + sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * (1.0 - off);
+  // Leaves and grass keep all of the game's even light and lose 0.3 of the sky's, whatever its `EnvironmentSpecularScale` is: read off
+  // the evening's grass in the shade (0.82), and right for the farm's (0.5).
+  let kept_ = select(1.0, 1.0 - 0.3 * metals, leafy);
+  light = light * mix(1.0, PLAINER, off * W.more.z) + kept_ * sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * (1.0 - off);
   let near = touched(w, up);
   light *= near;
 
@@ -488,7 +491,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
-  var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
+  var c = select(matt, base, leafy) * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
   c += mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0) * long;
