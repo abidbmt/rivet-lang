@@ -23,13 +23,24 @@ test("a loose part falls onto the floor and touches it") {
     expect(touches > 0)
 }
 
-test("a loose part says where it is") {
+test("a loose part says where it was just put") {
     let ball = Part(
         Size: Vector3(2, 2, 2),
         Position: Vector3(0, 1020, 0),
         Parent: workspace,
     )
 
+    expect(ball.Position.Y > 1000)
+}
+
+test("a loose part says where it is after a moment") {
+    let ball = Part(
+        Size: Vector3(2, 2, 2),
+        Position: Vector3(0, 1020, 0),
+        Parent: workspace,
+    )
+
+    await task.wait(0.1)
     expect(ball.Position.Y > 1000)
 }
 

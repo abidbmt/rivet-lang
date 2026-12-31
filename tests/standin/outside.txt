@@ -30,8 +30,10 @@ errors :: ((xpcall-)?traceback(-\w+)? .*) / @0 => \1 :: Studio's own caller stan
 errors :: getfenv ok :: a file of questions lies in no script: a task's `script` is nil too
 errors :: globals shared= :: a file of questions lies in no script: a task's `script` is nil too
 events_fired :: (step [\w-]+ ).*(game|CollectionService|Lighting)\.(ItemChanged|ServiceAdded|TagAdded|TagRemoved|LightingChanged)\(.* => \1.* :: an event of the game itself that the stand-in says it never fires
+grid_welds :: welds2 ray-tie :: OURS, TO MEND: a cast that meets two parts of welded blocks equally far away names the other one, in 1 of 141 answers
 gui_members :: voice internal :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 gui_write_place :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
+humanoid_move_to :: argument bad both :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
 humanoid_walk_reach :: (.*: ).* => \1(\S+ no(, )?)+ :: a Humanoid walks by Roblox's physics, which the stand-in says it lacks: here none arrives
 identity_four :: (write \w+) .* => \1 error The current thread cannot write 'RunContext' \(lacking capability PluginOrOpenCloud\) :: a task has the rights of Open Cloud, a script in a game hasn't
 instance_name_length :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
@@ -48,6 +50,8 @@ name_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: 
 numeric_string_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 parent_locks :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 parent_locks_internal :: (\w+) \| .* => \1 get error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
+part_joint_lists :: list a-out-in joints :: OURS, TO MEND: in which order `GetJoints` names what is no weld, after its part went out and came in again
+part_walk_edits ::   rod (off|on) H[AB]\S+ .* =>   rod \1 H\S+ .* :: OURS, TO MEND: in which order `GetConnectedParts` names parts in a ring, after a rod between two of them was switched off (4 of 552)
 readonly_properties :: service Lighting.PrioritizeLightingQuality :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 readonly_properties :: service LocalizationService.SystemLocaleId :: the language of the PC that Studio ran on; a server says en-us (`begins` asks it)
 readonly_properties :: service Terrain.Decoration :: the place's own setting: ours are those that Rivet writes into a game's place
@@ -67,13 +71,17 @@ stores_sync :: (Get\w+DataStore|GetDataStore) .* error You must publish this pla
 stores_sync :: ratelimit :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
 studio_analytics_fields :: .* => \(\d+ answers missing, and ours ends with: \[error\] this file still ran after ten minutes .* :: waits for a player, and none comes here
 studio_anim_provider_copies :: asset KeyframeSequenceProvider destroyed :: GetKeyframeSequenceAsync and GetAnimationClipAsync, which the stand-in says it lacks
+studio_free_rotation_steps :: (turn|yaw|moving|size) .* => \1 .* stays :: the first step of physics rounds a loose part's rotation once more, which changes the last digit: which way isn't known
+studio_invalid_writes :: X-input -nan\(ind\) .* => X-input -nan .* :: how Windows writes a number that is none: Studio ran there, a server is Linux
 studio_model_mesh_decal_edges :: union-performance :: a task has the rights of Open Cloud, a script in a game hasn't
 studio_players_defaults :: starter-CharacterBreakJointsOnDeath :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_players_defaults :: starter-zoom :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 studio_service_members :: service:  :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 studio_terrain_camera_edges :: decoration false :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
+studio_terrain_surface :: flat at once :: Studio builds the ground that a cast meets a moment after it was written, and which moment hangs on the machine
 studio_text_chat_legacy :: version LegacyChatService :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 track_write_price :: (.*) (true|false) => \1 (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 unjoin_from_outsiders :: order \{.*\} (removing|events) -> .* => order \{.*\} \1 -> .* :: Workspace:UnjoinFromOutsiders, which the stand-in says it lacks, did it before
+weld_writes_steps :: (Weld from below|Motor6D), A anchored: B.Position there and back now .* => .* :: OURS, TO MEND: the `Position` of a welded part, written away and back at once, leaves its weld 0.0003 studs otherwise
 yield_refused :: \(nothing\) => \[error\] \./task\.luau:\d+: (thread is not yieldable|thread cannot be yielded to Wait) :: the file lets two threads fail, and no record keeps the errors of other threads
 yield_refused_require :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't

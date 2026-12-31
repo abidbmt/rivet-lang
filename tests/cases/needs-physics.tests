@@ -1,9 +1,10 @@
 skip  a loose part falls onto the floor and touches it
       runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't fire `Part.Touched`, at needs-physics.rivet:17
-skip  a loose part says where it is
-      runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't move a loose part (`Part.Position`), at needs-physics.rivet:33
+ok    a loose part says where it was just put
+skip  a loose part says where it is after a moment
+      runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't move a loose part (`Part.Position`), at needs-physics.rivet:44
 skip  a dummy dies at no health
-      runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't fire `Humanoid.Died`, at needs-physics.rivet:41
+      runs on Roblox, with --roblox: the stand-in server runs no physics, so it can't fire `Humanoid.Died`, at needs-physics.rivet:52
 ok    a dummy hears its health change
 ok    an anchored part stays where it is put
-5 tests: 2 passed, 0 failed, 3 on Roblox not run
+6 tests: 3 passed, 0 failed, 3 on Roblox not run

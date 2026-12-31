@@ -39,6 +39,7 @@ const JSON: &str = include_str!("standin/json.luau");
 const TYPES: &str = include_str!("standin/types.luau");
 const GROUND: &str = include_str!("standin/ground.luau");
 const RULES: &str = include_str!("standin/rules.luau");
+const TOGETHER: &str = include_str!("standin/together.luau");
 /// What of a thing grows with its model: `Beam: Width0 1 Width1 1`.
 const SCALES: &str = include_str!("../roblox/scales.txt");
 const LIMITS: &str = include_str!("standin/limits.luau");
@@ -981,6 +982,7 @@ fn write_server(dir: &Path) -> std::io::Result<()> {
         ("people.luau", PEOPLE),
         ("ground.luau", GROUND),
         ("rules.luau", RULES),
+        ("together.luau", TOGETHER),
     ] {
         std::fs::write(dir.join(name), own(name, text))?;
     }

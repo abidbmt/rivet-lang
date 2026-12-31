@@ -2753,7 +2753,7 @@ local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"]
 local driven = {
 	Destroying = true, ChildAdded = true, ChildRemoved = true, DescendantAdded = true,
 	DescendantRemoving = true, AncestryChanged = true, Changed = true, AttributeChanged = true,
-	Heartbeat = true, Error = true,
+	Heartbeat = true, Error = true, Stepped = true, PreSimulation = true, PostSimulation = true,
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
@@ -2776,7 +2776,6 @@ local physics_events = {
 		Touched = true,
 	},
 	Explosion = { Hit = true },
-	RunService = { Stepped = true, PreSimulation = true, PostSimulation = true },
 	AnimationTrack = { Ended = true, DidLoop = true, KeyframeReached = true },
 }
 
@@ -2840,6 +2839,8 @@ do
 	end
 end
 S.near = require("./near")(rec)
+-- Nothing hangs together until `together.luau` is there.
+S.together = { parented = function() end, moved = function() end, turns = function() end, take_up = function() end, watched = function() end, copied_all = function() end, moves = {}, steps = 0 }
 S.grid = require("./grid")(S, rec, function(i, r, key: string)
 	return S.inside.get(i, r, key)
 end, function(i, r): vector
@@ -3270,7 +3271,7 @@ do
 			end
 		end
 		S.near.parent(i, parent)
-		if S.grid.on then
+		if S.grid.on and r.side ~= server then
 			S.grid.parent(i, parent)
 		end
 		for _, d in leaves_first(i, {}) do
@@ -3308,6 +3309,9 @@ do
 		end
 		if now and not was and r.side ~= server and r.side.heard_guis ~= nil then
 			S.lies_anew(r.side, i, "Parent") -- a player's screen lays out what comes onto it at once
+		end
+		if r.side == server then
+			S.together.parented(i, all, now and not was)
 		end
 		changed(i, "Parent")
 		for _, d in words or {} do -- what is to be read out was made
@@ -3347,10 +3351,13 @@ end
 -- Where a part is, when Roblox's physics can't have moved it. In random play
 -- a loose part stays where the game put it, so the game goes on.
 local function where_part(i, r, prop: string)
+	if r.named ~= nil and not string.find(prop, "Velocity", 1, true) then
+		S.together.place(i)
+	end
 	if S.random_fires == nil and r.props.Anchored ~= true and not r.stands and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
 		local p = i
 		while p ~= nil and not rec[p].top do
-			if rec[p].class.name == "Workspace" then
+			if rec[p].class.name == "Workspace" and not (r.side == server and S.together.rests(i, prop)) then
 				needs_physics(`move a loose part (\`{r.class.name}.{prop}\`)`)
 			end
 			p = rec[p].parent
@@ -3748,6 +3755,9 @@ function S.kept_straight(i, r, key: string, v: any): any
 		end
 		return if most >= 1.2 then get(i, r, key) else v
 	elseif key == "Transform" and is.Motor6D then
+		if r.side == server then
+			S.together.turns(i)
+		end
 		return if frames.bent(v) > 1.05e-5 then UNSURE else v
 	elseif key == "CFrame" and is.BasePart and frames.broken(v) then
 		-- A place without end is a million studs down.
@@ -3791,6 +3801,12 @@ local function set(i, r, key: string, v: any, free: boolean?)
 	local is = c.is
 	if is.SpecialMesh and get(i, r, key) == v then
 		return -- another mesh or picture makes it a `FileMesh`, and the same one doesn't
+	end
+	if r.named ~= nil and S.together.moves[key] and S.together.write(i, r, key, v) then
+		return
+	end
+	if key == "Size" and r.named ~= nil and is.BasePart and not S.scaling then
+		S.together.place(i) -- it goes where its joint has it before it is another size
 	end
 	local rule = c.rules[key] or S.values.rule(c, key)
 	local was = as_it_was(i, r, key)
@@ -3849,6 +3865,9 @@ local function set(i, r, key: string, v: any, free: boolean?)
 	if r.near ~= nil and (key == "CFrame" or key == "Size" or key == "Anchored") then
 		S.near.moved(r)
 	end
+	if key == "CFrame" and is.BasePart then
+		S.together.moved(r, old ~= v)
+	end
 	if old ~= v or key == "WorldPivot" then -- a pivot that is set to where it is tells of it all the same
 		if S.grid.on and is.BasePart and S.grid.told[key] then
 			S.grid.changed(i, r, key)
@@ -3878,7 +3897,7 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		end
 	end
 	local after = S.hands.after[c.name]
-	if after ~= nil and old ~= v then
+	if after and old ~= v then
 		after(i, r, key, v, old)
 	end
 	if is.Humanoid and old ~= v and (key == "Health" or key == "MaxHealth") then
@@ -4258,7 +4277,7 @@ do
 	function S.placed(i, r, key: string, v: any): boolean
 		local props, is, part = r.props, r.class.is, key == "CFrame"
 		local old = props[key]
-		if old == nil or r.side ~= current or not (if part then is.BasePart else is.Bone) then
+		if old == nil or r.side ~= current or r.named ~= nil or not (if part then is.BasePart else is.Bone) then
 			return false
 		end
 		-- Whether there is anything in them, without a call.
@@ -4286,6 +4305,9 @@ do
 			if other and S.grid.on then
 				S.grid.changed(i, r, key)
 			end
+			if props.Anchored ~= true then
+				S.together.moved(r)
+			end
 		end
 		if other then
 			stirred(i, r, key)
@@ -4295,12 +4317,12 @@ do
 
 	-- What a property takes that needs no more than to be kept: a kind of Luau's, the metatable of a value of ours, or false.
 	local OWN_WAY = {
-		Name = true, Parent = true, ClassName = true, Archivable = true, Anchored = true, AutoPlay = true, AspectRatio = true,
+		Name = true, Parent = true, ClassName = true, Archivable = true, Anchored = true, Massless = true, RootPriority = true, AutoPlay = true, AspectRatio = true,
 		FillDirectionMaxCells = true, CanvasPosition = true, Text = true, AutoLoad = true,
 	}
 	local OWN_WAYS = {
 		"Humanoid", "SpecialMesh", "InputContext", "InputAction", "Sound", "HumanoidDescription", "TextChatMessageProperties", "Terrain", "Player",
-		"Camera", "ValueBase",
+		"Camera", "ValueBase", "JointInstance", "WeldConstraint", "Constraint", "Attachment",
 	}
 	local function kind_of(c, key: string, rule): any
 		local is, of = c.is, rule.of
@@ -4637,6 +4659,9 @@ local function copy_of(i, made, alone: boolean?)
 	if r.props.Archivable == false and not alone or r.class.name == "TouchTransmitter" then
 		return nil
 	end
+	if r.named ~= nil then
+		S.together.place(i)
+	end
 	local copy = new_instance(r.class.name)
 	made[i] = copy
 	local cr = rec[copy]
@@ -4720,7 +4745,10 @@ function S.copied(i, alone: boolean?)
 	end
 	local made = {}
 	local copy = copy_of(i, made, alone)
-	for _, c in made do
+	for from, c in made do
+		if rec[from].link ~= nil then
+			S.together.copied(from, c, made)
+		end
 		local props = rec[c].props
 		for k, v in props do
 			if made[v] ~= nil then
@@ -4730,6 +4758,9 @@ function S.copied(i, alone: boolean?)
 				S.hold(rec[c], k, props[k])
 			end
 		end
+	end
+	if copy ~= nil and next(rec[copy].kids) ~= nil then
+		S.together.copied_all(methods.GetDescendants(copy))
 	end
 	return copy
 end
@@ -5190,16 +5221,23 @@ function S.pivots_go(i, went: (any) -> any)
 	end
 end
 -- Every part below goes too, and tells only of its `CFrame`, not of its `Position` and the rest.
-function S.go_below(i, went: (any, any) -> any)
+function S.go_below(i, went: (any, any) -> any, firsts: boolean?)
+	local parts = {}
 	each_below(i, function(d)
-		local dr = rec[d]
-		if dr.class.is.BasePart then
-			local at = went(d, dr)
-			S.with_others = true
-			set(d, dr, "CFrame", at)
-			S.with_others = false
+		if rec[d].class.is.BasePart then
+			table.insert(parts, d)
 		end
 	end)
+	for _, d in if rec[i].side == server then S.together.led(parts, firsts) else parts do
+		local dr = rec[d]
+		if dr.named ~= nil then
+			S.together.place(d)
+		end
+		local at = went(d, dr)
+		S.with_others = true
+		set(d, dr, "CFrame", at)
+		S.with_others = false
+	end
 end
 function methods.PivotTo(i, to)
 	local r = rec[i]
@@ -5225,13 +5263,20 @@ function methods.PivotTo(i, to)
 	-- Each part keeps its place relative to the pivot, to the last digit of one move (`tests/standin/bent.luau`). First from
 	-- the pivot, then to where it goes: far out the other way round loses thousandths.
 	local back = inverse(methods.GetPivot(i))
+	local primary = r.props.PrimaryPart
 	S.pivots_go(i, function(at)
 		return to * (back * at)
 	end)
-	S.go_below(i, function(_, dr)
+	S.go_below(i, function(d, dr)
+		if d == primary and (dr.props.PivotOffset or CFrame.identity) == CFrame.identity then
+			return to -- it is the pivot, also where it was bent a little
+		end
 		return to * (back * (dr.props.CFrame or CFrame.identity))
 	end)
 	set(i, r, "WorldPivot", to)
+	if primary ~= nil and primary ~= NIL and rec[primary].named ~= nil then
+		S.together.place(primary)
+	end
 end
 function methods.BulkMoveTo(_, parts: { any }, places: { any }, mode: any)
 	-- Counted as Luau counts them, so with a hole in a list that was written out.
@@ -5254,8 +5299,9 @@ function methods.BulkMoveTo(_, parts: { any }, places: { any }, mode: any)
 			local p = parts[k]
 			if not S.placed(p, rec[p], "CFrame", places[k]) then
 				S.with_others = mode == S.Enum.BulkMoveMode.FireCFrameChanged
+				S.together.bulk = true
 				set(p, rec[p], "CFrame", places[k])
-				S.with_others = nil
+				S.with_others, S.together.bulk = nil, nil
 			end
 		end
 	end
@@ -5316,18 +5362,36 @@ function methods.ScaleTo(i, to: number)
 	S.pivots_go(i, function(pivot)
 		return pivot.Rotation + at.Position + (pivot.Position - at.Position) * by
 	end)
+	local within = {}
+	each_below(i, function(d)
+		within[d] = rec[d].class.is.BasePart or nil
+	end)
+	if by ~= 1 then
+		S.go_below(i, function(_, dr)
+			local cf = dr.props.CFrame or CFrame.identity
+			return cf.Rotation + at.Position + (cf.Position - at.Position) * by
+		end, true)
+	end
+	S.scaling = true
 	each_below(i, function(d)
 		local dr = rec[d]
-		if dr.class.is.BasePart then
-			local cf = get(d, dr, "CFrame")
-			S.with_others = true
-			set(d, dr, "CFrame", cf.Rotation + at.Position + (cf.Position - at.Position) * by)
-			S.with_others = false
-		elseif dr.class.is.Model then
+		local much: number? = by
+		if dr.class.is.Model then
 			dr.props.Scale = methods.GetScale(d) * by
+		elseif dr.class.is.JointInstance or dr.class.is.WeldConstraint then
+			much = S.together.grows(d, dr, within, i, to, by)
+			if much == nil then
+				return
+			end
 		end
-		S.scale(d, dr, by)
+		S.scale(d, dr, much)
 	end)
+	S.scaling = nil
+	for d in if by == 1 or r.side ~= server then {} else within do
+		if rec[d].named ~= nil then
+			S.together.place(d)
+		end
+	end
 	r.props.Scale = to
 end
 methods.SetPrimaryPartCFrame = methods.PivotTo
@@ -5366,7 +5430,10 @@ local function owned_part(i)
 	return r
 end
 -- As `AssemblyLinearVelocity`, of an anchored part: what a game gives it.
-function methods.GetVelocityAtPosition(i, _at: vector): vector
+function methods.GetVelocityAtPosition(i, at: vector): vector
+	if rec[i].side == server then
+		return S.together.speed_at(i, at)
+	end
 	return get(i, rec[i], "AssemblyLinearVelocity")
 end
 function methods.SetNetworkOwner(i, player)
@@ -6026,6 +6093,9 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		end
 	end
 	if S.grid.on then
+		if current == server then
+			S.together.take_up()
+		end
 		S.grid.flush(world)
 	end
 	for _, i in S.near.along(world, origin, direction, reach) do
@@ -7794,6 +7864,9 @@ function S.run_due(side)
 		end
 		current = was
 	end
+	if side == server then
+		S.together.take_up()
+	end
 	run_deferred(true, function()
 		S.inside.on(side, S.tween, side)
 	end)
@@ -7862,6 +7935,7 @@ function S.run(main: () -> ())
 		end
 		S.wake(server)
 		S.both_now(stepped, pre, FRAME, frame * FRAME)
+		S.together.step()
 		post["\0now"](FRAME)
 		S.with_camera(server)
 		S.run_due(server)
@@ -8493,7 +8567,7 @@ S.values = require("./values")(S, {
 	data = data, fail = fail, gap = gap, f32 = f32, NIL = NIL, kept_as_read = kept_as_read,
 	worked = require("./worked")(S, {
 		own_sources = own_sources,
-		server = server, rec = rec, fail = fail, gap = gap, f32 = f32, NIL = NIL, get = get, set = set, methods = methods, class_methods = class_methods,
+		server = server, rec = rec, fail = fail, gap = gap, f32 = f32, NIL = NIL, get = get, set = set, set_parent = set_parent, methods = methods, class_methods = class_methods,
 		font = function(item)
 			return S.Font.fromEnum(item)
 		end,
@@ -8504,6 +8578,7 @@ S.values = require("./values")(S, {
 })
 require("./calls")(S)
 require("./hands")(S)
+require("./together")(S, S.inside)
 require("./body")(S)
 require("./ground")(S)
 -- All that the game names, so that nobody can write into the list of enums.

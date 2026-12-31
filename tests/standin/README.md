@@ -97,6 +97,7 @@ The same questions for Rivet's stand-in server (`compiler/src/standin/`, where `
 | `dead` | What `task` and `coroutine` do with a thread that is over |
 | `ordered` | Which of several wrong arguments a method names, and what `CollectionService` makes of a call without its Instance |
 | `hid` | What the comparing let pass until 2026-12-31, and what is like it: a method of one Instance called on another, seeds past 2^53, 8,000 values at once, the old `spawn` and `delay`, and who is told that an `AudioPlayer` begins and ends |
+| `together` | What hangs together by welds, motors and joints: which part is the root, where each one is and when a joint takes effect, what a joint keeps, which one of a ring holds nothing |
 
 From `properties` on the stand-in may also say that it doesn't know, which is honest: a test that gets there stops with "the stand-in server can't ...". `cases.rs` counts these, and their number only goes down. In `surface`, `games`, `casts` and from `wakes` on the last digit of a number may be off by one, and what a question prints behind a `~` by five: it hangs on how long Roblox's frames took. The files from `wakes` on begin with the lines of `head.luau`, and [otherwise.txt](otherwise.txt) says of each question that isn't held to Roblox's answer why. [elsewhere.txt](elsewhere.txt) has those that plain Luau itself answers otherwise on macOS or Windows: they are compared on Linux only. Each was asked twice on Roblox: what it answers otherwise the second time is no rule.
 
@@ -114,6 +115,7 @@ From `properties` on the stand-in may also say that it doesn't know, which is ho
 
 - A `UDim2`'s side or a `Rect`'s corner that is read twice is the same key of a table, and on Roblox another one.
 - `setfenv` isn't there.
+- Welded parts: of 900 further cases by dice, each with up to six parts and eight changes in a row, 16 were otherwise (2026-12-31, 0.753). Nearly all are a part that should have been put in its place, or left out of it, just before a joint went or its model moved. Whoever goes on throws `many things` of `together.luau` with new seeds. A player's own side doesn't work out what hangs together yet, and says so.
 - An error that Roblox raises itself has no `file:line:` before it, unless it is of Luau's own kind (`invalid argument #1`, `attempt to`). Whoever catches it here gets the same words. Where nobody does, the stand-in says where the game called.
 - The test place has a Baseplate and a Camera of its own.
 - Ground is there for casts at once, and on Roblox after about half a second.

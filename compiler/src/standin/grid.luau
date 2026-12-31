@@ -49,15 +49,36 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		end
 	end
 
+	-- All that hang together are one here (`together.luau`): they come, go and move as one, and are said together. `parts`
+	-- are its parts, and `root` the one that leads them.
+	--
 	-- A part that nothing can touch, bump into or find is in no cube.
 	local function counts(i, r): boolean
 		return r.class.is.BasePart and r.class.name ~= "Terrain" and (get(i, r, "CanCollide") or get(i, r, "CanQuery") or get(i, r, "CanTouch"))
 	end
+	local function solid(e): boolean
+		for _, p in e.parts do
+			if get(p, rec[p], "CanCollide") or get(p, rec[p], "CanTouch") then
+				return true
+			end
+		end
+		return false
+	end
+	local function new_one(world, parts: { any }, root)
+		local e = {
+			world = world, parts = parts, root = root, level = -1, low = vector.zero, n = vector.zero, held = {}, spots = {}, list = nil :: any, at = 0,
+			moved = false, loose = rec[root].props.Anchored ~= true, solid = false,
+		}
+		for _, p in parts do
+			rec[p].cubes = e
+		end
+		e.solid = solid(e)
+		add(world.fresh, e)
+		return e
+	end
 	local function comes(world, i, r)
 		if r.cubes == nil and counts(i, r) then
-			local e = { i = i, r = r, world = world, level = -1, low = vector.zero, n = vector.zero, held = {}, spots = {}, list = nil :: any, at = 0 }
-			r.cubes = e
-			add(world.fresh, e)
+			new_one(world, { i }, i)
 		end
 	end
 	-- Out of the cube it holds on to as its `s`th.
@@ -70,17 +91,34 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		last.spots[slot] = k
 		entries[n], slots[n] = nil, nil
 	end
-	local function goes(r)
-		local e = r.cubes
-		if e ~= nil then
-			r.cubes = nil
-			unlist(e)
-			if e.level >= 0 then
-				e.world.many[e.level] -= 1
-			end
+	local function leave_all(e)
+		if e.level >= 0 then
+			e.world.many[e.level] -= 1
 			for s = 1, #e.held do
 				leave(e, s)
 			end
+			e.level, e.held, e.spots, e.n = -1, {}, {}, vector.zero
+		end
+	end
+	-- Gone, with all its parts.
+	local function ends(e)
+		for _, p in e.parts do
+			rec[p].cubes = nil
+		end
+		unlist(e)
+		leave_all(e)
+	end
+	local function goes(r)
+		if r.cubes ~= nil then
+			ends(r.cubes)
+		end
+	end
+	-- One that is in the cubes leaves them and waits behind those that came last. One that still waits stays where it is.
+	local function anew(e)
+		if e.level >= 0 then
+			leave_all(e)
+			e.moved = false
+			add(e.world.fresh, e)
 		end
 	end
 
@@ -117,22 +155,14 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		end
 		each_part(i, moves)
 	end
-
-	local MOVES = { CFrame = true, Size = true, Shape = true }
-	-- One that was let go or held fast leaves and comes anew. Whatever else changes waits for the next look at them all.
-	grid.told = { CFrame = true, Size = true, Shape = true, Anchored = true, CanCollide = true, CanQuery = true, CanTouch = true }
-	function grid.changed(i, r, prop: string)
-		if prop == "Anchored" then
-			goes(r)
+	-- One part that is in the game now, or isn't any more.
+	function grid.comes(i)
+		local world = world_over(rec[i].parent)
+		if rec[i].cubes ~= nil and rec[i].cubes.world ~= world then
+			goes(rec[i])
 		end
-		local e = r.cubes
-		if e == nil then
-			local world = world_over(r.parent)
-			if world ~= nil then
-				comes(world, i, r)
-			end
-		elseif e.list == nil and (MOVES[prop] or not counts(i, r)) then
-			add(e.world.moved, e)
+		if world ~= nil then
+			comes(world, i, rec[i])
 		end
 	end
 
@@ -150,17 +180,29 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 
 	-- Into the cubes that it is in now. Where it was before it keeps its place.
 	local function place(e)
-		local r = e.r
-		if not counts(e.i, r) then
-			goes(r)
+		e.moved = false
+		local from, to = nil :: any, nil :: any
+		for _, p in e.parts do
+			local r = rec[p]
+			if not counts(p, r) then
+				continue
+			end
+			local c, half = r.props.CFrame, half_of(p, r) + vector.one * ROOM
+			local at, reach = vector.zero, half
+			if type(c) == "userdata" then
+				at, reach = c.Position, S.reach(c, half)
+			end
+			from = if from then vector.min(from, at - reach) else at - reach
+			to = if to then vector.max(to, at + reach) else at + reach
+		end
+		if from == nil then
+			if #e.parts == 1 then
+				ends(e)
+			else
+				leave_all(e)
+			end
 			return
 		end
-		local c, half = r.props.CFrame, half_of(e.i, r) + vector.one * ROOM
-		local at, reach = vector.zero, half
-		if type(c) == "userdata" then
-			at, reach = c.Position, S.reach(c, half)
-		end
-		local from, to = at - reach, at + reach
 		local long = (to - from) / CUBE + vector.one * 2
 		local level, much = 0, long.x * long.y * long.z
 		while much > 100 * 8 ^ level and level < TOP do
@@ -181,7 +223,6 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			many[level] += 1
 		end
 		local held, spots, stays = {}, {}, {}
-		local loose = r.props.Anchored ~= true
 		for z = low.z, high.z do
 			for y = low.y, high.y do
 				for x = low.x, high.x do
@@ -191,7 +232,7 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 						local was = a + e.n.x * (b + e.n.y * d) + 1
 						held[s], spots[s], stays[was] = e.held[was], e.spots[was], s
 					else
-						held[s] = cube_at(e.world, level, x, y, z, loose)
+						held[s] = cube_at(e.world, level, x, y, z, e.loose)
 					end
 				end
 			end
@@ -214,22 +255,122 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 		end
 	end
 
+	local MOVES = { CFrame = true, Size = true, Shape = true }
+	-- One that was let go or held fast leaves and comes anew, and so does one that begins or ends to bump into others or to
+	-- be touched. One that moves leaves the cubes it was in at once, however soon it is back. Of several parts that waits
+	-- until all of them are where they go (`check`).
+	grid.told = { CFrame = true, Size = true, Shape = true, Anchored = true, CanCollide = true, CanQuery = true, CanTouch = true }
+	function grid.changed(i, r, prop: string)
+		local e = r.cubes
+		if e ~= nil and e.list ~= nil and prop ~= "Anchored" then
+			return -- it still waits
+		elseif e == nil or #e.parts == 1 and (prop == "Anchored" or not counts(i, r)) then
+			goes(r)
+			local world = world_over(r.parent)
+			if world ~= nil then
+				comes(world, i, r)
+			end
+		elseif MOVES[prop] then
+			if #e.parts == 1 then
+				place(e)
+			elseif not e.moved then
+				e.moved = true
+				table.insert(e.world.moved, e)
+			end
+		elseif prop ~= "Anchored" and solid(e) ~= e.solid then
+			e.solid = not e.solid
+			anew(e)
+		elseif e.level < 0 then
+			add(e.world.fresh, e) -- none of its parts was in a cube
+		end
+	end
+	-- All that hang together with a part are where they go.
+	function grid.check(i)
+		local e = rec[i].cubes
+		if e ~= nil and e.moved then
+			place(e)
+		end
+	end
+	-- Two that are one now, led by the first.
+	function grid.join(i, other)
+		local e, its = rec[i].cubes, rec[other].cubes
+		if e == nil or its == nil or e == its or e.world ~= its.world then
+			return
+		end
+		local parts = its.parts
+		ends(its)
+		for _, p in parts do
+			rec[p].cubes = e
+			table.insert(e.parts, p)
+		end
+		e.solid = e.solid or its.solid
+		anew(e)
+	end
+	-- These don't hang together with the others any more.
+	function grid.split(parts: { any })
+		local e = rec[parts[1]].cubes
+		if e == nil then
+			return
+		end
+		local gone, stay = {}, {}
+		for _, p in parts do
+			gone[p] = true
+		end
+		for _, p in e.parts do
+			if not gone[p] then
+				table.insert(stay, p)
+			end
+		end
+		if #stay == 0 or #stay == #e.parts then
+			return
+		end
+		e.parts, e.solid = stay, solid(e)
+		anew(e)
+		new_one(e.world, parts, parts[1])
+	end
+	-- Which of its parts leads. Those that hang on something fast are kept apart from the others.
+	function grid.rooted(root)
+		local e = rec[root].cubes
+		if e ~= nil then
+			e.root = root
+			local loose = rec[root].props.Anchored ~= true
+			if e.loose ~= loose then
+				anew(e)
+				e.loose = loose
+			end
+		end
+	end
+	-- One of several changed in what it counts for among them.
+	function grid.weighs(i)
+		local e = rec[i].cubes
+		if e ~= nil and #e.parts > 1 then
+			anew(e)
+		end
+	end
+
 	-- What came or moved since goes into its cubes, as before each frame and each cast.
 	function grid.flush(i)
 		local world = rec[i].grid
 		if world == nil then
 			return
 		end
-		for _, name in { "moved", "fresh" } do
-			local list = world[name]
-			if #list > 0 then
-				world[name] = {}
-				for _, e in list do
-					e.list = nil
-				end
-				for _, e in list do
+		if #world.moved > 0 then
+			local list = world.moved
+			world.moved = {}
+			for _, e in list do
+				if e.moved then
 					place(e)
 				end
+			end
+		end
+		if #world.fresh > 0 then
+			local list = world.fresh
+			world.fresh = {}
+			for _, e in list do
+				e.list = nil
+			end
+			for _, e in list do
+				place(e)
 			end
 		end
 		-- No search begins above the highest level that anything is on, and the ground is always on one. That grows at once,
@@ -260,10 +401,17 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			end
 			rec[i].grid = world
 			grid.on = true
+			local parts = {}
 			for _, k in rec[i].kids do
 				each_part(k, function(part, r)
 					comes(world, part, r)
+					if r.named ~= nil then
+						table.insert(parts, part)
+					end
 				end)
+			end
+			if #parts > 0 then
+				S.together.watched(parts)
 			end
 		end
 	end
@@ -296,18 +444,22 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			end
 			return under(low.x, x0), under(low.y, y0), under(low.z, z0)
 		end
-		local inner, by, after = {}, {}, {}
+		local inner, by, after, of = {}, {}, {}, {}
 		for _, part in found do
 			local e = rec[part].cubes
 			if e == nil then
 				table.insert(after, part)
 				continue
+			elseif of[e] ~= nil then
+				table.insert(of[e], part)
+				continue
 			end
+			of[e] = { part }
 			-- The first cube of its that the search comes to.
 			local a, b, d = from(e.level)
 			local x, y, z = math.max(a, e.low.x), math.max(b, e.low.y), math.max(d, e.low.z)
 			local s = x - e.low.x + e.n.x * (y - e.low.y + e.n.y * (z - e.low.z)) + 1
-			local own = math.min((e.spots[s] or 0) + (if e.r.props.Anchored == true then LOOSE else 0), 65535)
+			local own = math.min((e.spots[s] or 0) + (if e.loose then 0 else LOOSE), 65535)
 			local key
 			if e.level > first then
 				key = (((e.level * 4 + math.clamp(x - a, 0, 3)) * 4 + math.clamp(y - b, 0, 3)) * 4 + math.clamp(z - d, 0, 3)) * 65536 + own
@@ -326,13 +478,24 @@ return function(S, rec, get: (i: any, r: any, prop: string) -> any, half_of: (i:
 			while by[key] ~= nil do
 				key += 1
 			end
-			by[key] = part
+			by[key] = of[e]
 			table.insert(inner, key)
 		end
 		table.sort(inner)
 		local out = {}
 		for _, key in inner do
-			table.insert(out, by[key])
+			-- Of two that hang together the one that leads is first, and more of them come as they were made.
+			local parts = by[key]
+			if #parts > 1 then
+				local e = rec[parts[1]].cubes
+				table.sort(parts, function(a, b)
+					if #e.parts == 2 then
+						return a == e.root
+					end
+					return rec[a].made < rec[b].made
+				end)
+			end
+			table.move(parts, 1, #parts, #out + 1, out)
 		end
 		table.move(after, 1, #after, #out + 1, out)
 		return out

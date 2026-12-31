@@ -193,39 +193,10 @@ return function(S, rec, data, fail, gap, own_sources)
 		if not holds(i, r) then
 			return false
 		end
-		local beside = {}
-		local function node(part)
-			return if fast(part) then "fixed" else part
+		if r.side ~= S.inside.server then
+			gap("can't say which joints hold on a player's side")
 		end
-		local function look(at)
-			for _, k in rec[at].kids do
-				local its = rec[k]
-				local is = its.class.is
-				if k ~= i and (is.JointInstance or is.WeldConstraint or is.RigidConstraint) and holds(k, its) then
-					local a, b = ends(k, its)
-					a, b = node(a), node(b)
-					beside[a], beside[b] = beside[a] or {}, beside[b] or {}
-					table.insert(beside[a], b)
-					table.insert(beside[b], a)
-				end
-				look(k)
-			end
-		end
-		look(S.workspace)
-		local a, b = ends(i, r)
-		local seen, queue = { [node(a)] = true }, { node(a) }
-		while #queue > 0 do
-			for _, one in beside[table.remove(queue) :: any] or {} do
-				if not seen[one] then
-					seen[one] = true
-					table.insert(queue, one)
-				end
-			end
-		end
-		if seen[node(b)] then
-			gap("can't say which of several joints that hold the same parts is the active one")
-		end
-		return true
+		return S.together.holds(i)
 	end
 
 	-- What of a thing grows with its model, and by which power (`compiler/roblox/scales.txt`).
