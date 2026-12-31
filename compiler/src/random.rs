@@ -1132,7 +1132,7 @@ fn playing(task: &str) -> Result<String, String> {
             ),
             (
                 "local function rivet_sync(",
-                "local s = { get = get, all = all, sent = rivet_sync_copy(get()) }",
+                "local s = { get = get, all = all, sent = rivet_sync_copy(get()), due = false }",
                 "rivet_s.synced(s)",
             ),
         ],

@@ -1,0 +1,61 @@
+-- Synced names reach the clients in the order in which they first changed, the same in each run.
+synced var a = 0
+synced var b = 0
+synced var c = 0
+synced var d = 0
+synced var e = 0
+synced var f = 0
+
+var said: [string] = []
+
+server remote fn say(_player: Player, names: string) {
+    said.push(names)
+}
+
+client var came: [string] = []
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    let order = ScreenGui(Name: "Order", Parent: gui) {
+        TextLabel(Name: "a", Text: "{a}")
+        TextLabel(Name: "b", Text: "{b}")
+        TextLabel(Name: "c", Text: "{c}")
+        TextLabel(Name: "d", Text: "{d}")
+        TextLabel(Name: "e", Text: "{e}")
+        TextLabel(Name: "f", Text: "{f}")
+    }
+
+    for label in order.GetChildren() {
+        on label.GetPropertyChangedSignal("Text") {
+            came.push(label.Name)
+        }
+    }
+
+    loop {
+        await task.wait(0.5)
+
+        if came.len() > 0 {
+            say(came.join(" "))
+            came = []
+        }
+    }
+}
+
+test("in the order in which they changed") {
+    let _ana = await join("Ana")
+    await task.wait(2)
+    f += 1
+    b += 1
+    e += 1
+    a += 1
+    b += 1
+    d += 1
+    c += 1
+    await task.wait(2)
+    c += 1
+    a += 1
+    f += 1
+    await task.wait(2)
+    expect(said.join("; ") == "f b e a d c; c a f")
+}

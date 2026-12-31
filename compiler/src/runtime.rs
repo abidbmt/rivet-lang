@@ -2566,7 +2566,7 @@ local rivet_changed = {}
 -- under "-nil", a key no field can have. Nothing goes when nothing differs.
 local function rivet_send()
 	rivet_sending = false
-	for saved in rivet_changed do
+	for _, saved in rivet_changed do
 		local all = saved.changed_all
 		saved.changed_all = false
 		for player, record in saved.saves do
@@ -2605,6 +2605,9 @@ local function rivet_send()
 		end
 		table.clear(saved.changed)
 	end
+	for _, saved in rivet_changed do
+		saved.due = false
+	end
 	table.clear(rivet_changed)
 end
 local function rivet_dirty(saved: any, record: any?)
@@ -2616,7 +2619,10 @@ local function rivet_dirty(saved: any, record: any?)
 	else
 		saved.changed[record] = true
 	end
-	rivet_changed[saved] = true
+	if not saved.due then
+		saved.due = true
+		table.insert(rivet_changed, saved)
+	end
 	if not rivet_sending then
 		rivet_sending = true
 		task.defer(rivet_send)
@@ -2653,8 +2659,9 @@ end"#;
 
 /// `synced var`: each change on the server marks its name, and once the code
 /// running now is done, each marked one goes to every client if it differs
-/// from what was sent last. A player who joins gets what was sent last; a
-/// change still to go reaches them with everyone else.
+/// from what was sent last, in the order in which they first changed. A player
+/// who joins gets what was sent last; a change still to go reaches them with
+/// everyone else.
 pub const SYNC: &str = r#"local rivet_syncs = {}
 local rivet_sync_due = {}
 local rivet_sync_going = false
@@ -2670,12 +2677,15 @@ local function rivet_sync_copy(v: any): any
 end
 local function rivet_sync_send()
 	rivet_sync_going = false
-	for s in rivet_sync_due do
+	for _, s in rivet_sync_due do
 		local v = s.get()
 		if not rivet_same(v, s.sent) then
 			s.sent = rivet_sync_copy(v)
 			s.all(v)
 		end
+	end
+	for _, s in rivet_sync_due do
+		s.due = false
 	end
 	table.clear(rivet_sync_due)
 end
@@ -2684,14 +2694,17 @@ local function rivet_synced(i: number)
 	if s == nil then
 		return
 	end
-	rivet_sync_due[s] = true
+	if not s.due then
+		s.due = true
+		table.insert(rivet_sync_due, s)
+	end
 	if not rivet_sync_going then
 		rivet_sync_going = true
 		task.defer(rivet_sync_send)
 	end
 end
 local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -> ())
-	local s = { get = get, all = all, sent = rivet_sync_copy(get()) }
+	local s = { get = get, all = all, sent = rivet_sync_copy(get()), due = false }
 	local first = rivet_sync_copy(s.sent)
 	game:GetService("Players").PlayerAdded:Connect(function(player)
 		if not rivet_same(s.sent, first) then
