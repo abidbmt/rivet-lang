@@ -2,8 +2,8 @@
 # A line goes in here only if the pattern itself is out of reach, and somebody has shown it. What isn't mended yet stands in `causes.tsv`.
 # Nothing is left out whole: here the mean of each square of 64 dots counts, or of the whole thing, so wrong light and color count still.
 # Which game	whose dots, as a pattern	square or whole	why
-evening	^the sky$	whole	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied.
-road	^the sky$	whole	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied.
-depot	^Block Concrete$	square	The grain of Roblox's own concrete, which may not be copied.
-crypt	^Block Slate$	square	The joints of Roblox's own slate, which may not be copied.
+evening	^the sky$	whole	The clouds of Roblox's own sky, on a machine without that picture (`watch/look.py`, THEIRS). It is Roblox's and stays out of this repository.
+road	^the sky$	whole	The clouds of Roblox's own sky, on a machine without that picture (`watch/look.py`, THEIRS). It is Roblox's and stays out of this repository.
+depot	^Block Concrete$	square	The grain of Roblox's own concrete. Studio and the app lay it differently in one and the same moment (0.02 to 0.05 alike on a bare floor), so no picture can have it at the same place.
+crypt	^Block Slate$	square	The grain of Roblox's own slate in the joints: Studio and the app lay it differently in one and the same moment, while the stones beside it are the same.
 *	^the ground: \w+ (Turf|Hay|Track|TrackSoil|Mud|MudBed|MudLitter)$|CryptEarth$	square	Materials laid in pieces (`MaterialPattern.Organic`). At each corner Roblox begins the picture at one of 99 places, and the rule that picks one isn't known. Those that aren't laid in pieces lie the same in both, 0.92 alike and more, these 0.1 and less.

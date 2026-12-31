@@ -55,10 +55,21 @@ def from_roblox(homes):
                         yield [f"{struct}/{field}", at]
 
 
+# Roblox's own pictures, as the owner brought them: only for laying our drawing beside Roblox's. They belong to Roblox, so they
+# lie outside this repository, which is public, and go into no game and no page.
+THEIRS = os.environ.get("LOOK_THEIRS", "/mnt/project-files/anvil/theirs/drawn")
+
+
+def brought():
+    """Those of Roblox's own pictures that are on this machine, by the address that a game has for them. None on GitHub's machines."""
+    found = sorted(glob.glob(os.path.join(THEIRS, "textures/**/*.png"), recursive=True))
+    return {"rbxasset://" + os.path.relpath(path, THEIRS)[: -len(".png")].replace(os.sep, "/"): path for path in found}
+
+
 def files(homes, models):
     """What `look` has to know of a game before it is played."""
     rows = [["model", name, path] for name, path in {**models, **dict(from_roblox(homes))}.items()]
-    rows += [["picture", id, path] for id, path in pictures(homes).items()]
+    rows += [["picture", id, path] for id, path in {**pictures(homes), **brought()}.items()]
     rows += [["material", *one] for one in materials(homes)]
     return "".join("Q\t" + "\t".join(row) + "\n" for row in rows)
 

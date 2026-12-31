@@ -192,11 +192,22 @@ impl Page {
             words.over(scene, &mut drawn.picture, drawn.far.as_deref())?;
         }
         let light = told(&drawn.picture).0;
-        let path = format!("{out}/{name}.jpg");
-        let mut file = std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?;
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92)
-            .encode_image(&image::DynamicImage::ImageRgba8(drawn.picture).to_rgb8())
-            .map_err(|e| format!("{path}: {e}"))?;
+        // A JPEG is up to 1.2 % off the picture it was made of, where that is grainy. Whoever measures wants each dot as it is.
+        let exact = std::env::var("LOOK_EXACT").is_ok();
+        let path = format!("{out}/{name}.{}", if exact { "png" } else { "jpg" });
+        let mut file = std::io::BufWriter::new(
+            std::fs::File::create(&path).map_err(|e| format!("{path}: {e}"))?,
+        );
+        let picture = image::DynamicImage::ImageRgba8(drawn.picture).to_rgb8();
+        if exact {
+            use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+            let to = PngEncoder::new_with_quality(&mut file, CompressionType::Fast, FilterType::Up);
+            picture.write_with_encoder(to)
+        } else {
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut file, 92).encode_image(&picture)
+        }
+        .map_err(|e| format!("{path}: {e}"))?;
+        drop(file);
         if let Some(light) = &drawn.light {
             let to = format!("{out}/{name}.light");
             std::fs::write(&to, light).map_err(|e| format!("{to}: {e}"))?;

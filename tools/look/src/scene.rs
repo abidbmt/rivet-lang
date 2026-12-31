@@ -553,7 +553,10 @@ fn read_line(line: &str, s: &mut Scene) {
                 if let Some((name, value)) = one.split_once('=') {
                     let n = numbers(value);
                     if let Some(side) = name.strip_prefix("Sky.Skybox") {
-                        s.sky.insert(side.into(), id_in(value));
+                        // Roblox's own sky has no number, only a path among its files.
+                        let own = value.starts_with("rbxasset:");
+                        let named = if own { value.into() } else { id_in(value) };
+                        s.sky.insert(side.into(), named);
                     } else if let Some(what) = name.strip_prefix("ColorCorrectionEffect.") {
                         if what == "Brightness" {
                             s.corrections.push([0., 0., 0., 1., 1., 1.]);

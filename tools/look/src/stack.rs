@@ -1,5 +1,6 @@
 //! Pictures of one size, one behind the other, each with its smaller ones. More may come later.
 
+use glam::Vec3;
 use image::RgbaImage;
 use wgpu::{TextureFormat as Format, TextureUsages as For};
 
@@ -24,6 +25,23 @@ pub struct Worn {
     pub large: Stack,
 }
 
+/// A picture, and its bumps as their file has them where its first two numbers say how they lean.
+pub type Bumped = (RgbaImage, Option<RgbaImage>);
+
+/// What a picture is of, since Roblox makes each kind smaller in its own way, and squeezes it.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Of {
+    /// Something seen that nobody squeezes: a screen, which Roblox draws itself.
+    Screens,
+    Colors,
+    /// The bumps of what is worn.
+    Bumps,
+    /// The bumps of a material, which are the picture itself.
+    Ground,
+    /// How rough or how high something is.
+    Numbers,
+}
+
 impl Worn {
     pub fn new(device: &wgpu::Device, light: bool) -> Worn {
         let [small, large] = [(LONG, 32), (LARGE, 2)]
@@ -31,18 +49,18 @@ impl Worn {
         Worn { small, large }
     }
 
-    /// Takes more pictures in, and says the number of each.
+    /// Takes more pictures in, each with the bumps that lie in it, and says the number of each.
     pub fn add(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        list: Vec<RgbaImage>,
+        list: Vec<Bumped>,
     ) -> Vec<u32> {
         let (mut small, mut large) = (vec![], vec![]);
         let numbers = list
             .into_iter()
             .map(|p| {
-                let (list, first) = match long_of([Some(&p)]) {
+                let (list, first) = match long_of([Some(&p.0)]) {
                     LARGE => (&mut large, LARGES + self.large.count),
                     _ => (&mut small, self.small.count),
                 };
@@ -51,7 +69,8 @@ impl Worn {
             })
             .collect();
         for (to, list) in [(&mut self.small, small), (&mut self.large, large)] {
-            to.add(device, queue, steps(list, to.light, to.long));
+            let of = if to.light { Of::Colors } else { Of::Bumps };
+            to.add(device, queue, steps(list, of, to.long));
         }
         numbers
     }
@@ -138,16 +157,32 @@ fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
 }
 
 /// Each picture and its smaller ones, all at the same time.
-pub fn steps(list: Vec<RgbaImage>, seen: bool, long: u32) -> Vec<Vec<RgbaImage>> {
+pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
     let lights = &lights();
+    let seen = matches!(of, Of::Screens | Of::Colors);
     std::thread::scope(|s| {
         let each: Vec<_> = list
             .into_iter()
-            .map(|p| {
+            .map(|(p, bumps)| {
                 s.spawn(move || {
+                    let own = [p.width(), p.height()];
                     let mut out = vec![sized(p, long)];
                     while out.len() <= long.ilog2() as usize {
                         out.push(halved(&out[out.len() - 1], seen, lights));
+                    }
+                    match of {
+                        Of::Colors => {
+                            for p in &mut out {
+                                one_color(p, own.map(|own| (BLOCK * p.width()).div_ceil(own)));
+                            }
+                        }
+                        Of::Ground => out.iter_mut().for_each(whole),
+                        Of::Bumps => {
+                            if let Some(bumps) = bumps {
+                                lean(&mut out, sized(bumps, long), lights);
+                            }
+                        }
+                        Of::Screens | Of::Numbers => {}
                     }
                     out
                 })
@@ -157,6 +192,114 @@ pub fn steps(list: Vec<RgbaImage>, seen: bool, long: u32) -> Vec<Vec<RgbaImage>>
             .map(|r| r.join().expect("a picture is made smaller"))
             .collect()
     })
+}
+
+/// Roblox squeezes each picture in blocks of so many dots, each of its smaller ones by itself.
+const BLOCK: u32 = 4;
+
+/// All dots of a block share one color, and each keeps its own light. Read off the road's gravel, whose dots are larger than
+/// the screen's: in Roblox the color jumps where one block ends, twice as far as anywhere else, and nothing is left inside of
+/// how it changes in our picture. The light has four steps for each block there. Which ones we don't know, and guessing them
+/// made it worse. A picture that was made larger has larger blocks.
+fn one_color(p: &mut RgbaImage, block: [u32; 2]) {
+    let [wide, high] = block.map(|b| b.max(BLOCK));
+    let (w, h) = p.dimensions();
+    for top in (0..h).step_by(high as usize) {
+        for left in (0..w).step_by(wide as usize) {
+            let dots = || {
+                (top..(top + high).min(h))
+                    .flat_map(move |y| (left..(left + wide).min(w)).map(move |x| (x, y)))
+            };
+            // What is clear counts for next to nothing.
+            let (mut sum, mut shown) = ([0.; 3], 0.);
+            for (x, y) in dots() {
+                let c = p.get_pixel(x, y).0;
+                let a = c[3] as f32 + 0.01;
+                shown += a;
+                for k in 0..3 {
+                    sum[k] += a * c[k] as f32;
+                }
+            }
+            let color = sum.map(|c| c / shown);
+            let light = color.iter().sum::<f32>() / 3.;
+            for (x, y) in dots() {
+                let c = &mut p.get_pixel_mut(x, y).0;
+                let own = c[..3].iter().map(|c| *c as f32).sum::<f32>() / 3.;
+                for k in 0..3 {
+                    c[k] = (color[k] + own - light).round().clamp(0., 255.) as u8;
+                }
+            }
+        }
+    }
+}
+
+/// Every bump's arrow gets as long as one, which makes the steep ones steeper: a file's are between 0.6 and 1.2 long. Read
+/// off the road's gravel, whose dark slits were too light, and off the crypt's floor.
+fn whole(p: &mut RgbaImage) {
+    for c in p.pixels_mut() {
+        let way = [0, 1, 2].map(|k| c[k] as f32 / 127.5 - 1.);
+        let long = way.iter().map(|w| w * w).sum::<f32>().sqrt().max(0.01);
+        for k in 0..3 {
+            c[k] = ((way[k] / long + 1.) * 127.5).round() as u8;
+        }
+    }
+}
+
+/// The bumps of what is worn, in the first two numbers of each step: made smaller, squeezed, and then whole again.
+fn lean(steps: &mut [RgbaImage], mut bumps: RgbaImage, lights: &[u32; 256]) {
+    for to in steps {
+        if bumps.width() > to.width() {
+            bumps = halved(&bumps, false, lights);
+        }
+        let mut own = bumps.clone();
+        one_line(&mut own);
+        whole(&mut own);
+        for (to, own) in to.pixels_mut().zip(own.pixels()) {
+            to[0] = own[0];
+            to[1] = own[1];
+        }
+    }
+}
+
+/// All dots of a block lie on one line between two of its values, at one of sixteen places. With it what things wear came
+/// nearer to Roblox (the road, 1.84 to 1.83 of 100), and a material's bumps went away from it.
+fn one_line(p: &mut RgbaImage) {
+    let (w, h) = p.dimensions();
+    if w < BLOCK || h < BLOCK {
+        return;
+    }
+    for top in (0..h).step_by(BLOCK as usize) {
+        for left in (0..w).step_by(BLOCK as usize) {
+            let at = |i: u32| (left + i % BLOCK, top + i / BLOCK);
+            let dots: [Vec3; 16] = std::array::from_fn(|i| {
+                let c = p.get_pixel(at(i as u32).0, at(i as u32).1).0;
+                Vec3::new(c[0] as f32, c[1] as f32, c[2] as f32)
+            });
+            let mean = dots.iter().sum::<Vec3>() / 16.;
+            // It begins with the dot farthest off, since a line that lies across the start would never be found.
+            let far =
+                |a: &&Vec3, b: &&Vec3| (**a - mean).length().total_cmp(&(**b - mean).length());
+            let mut along = dots.iter().max_by(far).map_or(Vec3::ONE, |d| *d - mean);
+            for _ in 0..12 {
+                let next: Vec3 = dots
+                    .iter()
+                    .map(|d| (*d - mean) * (*d - mean).dot(along))
+                    .sum();
+                along = next.try_normalize().unwrap_or(along);
+            }
+            let places = dots.map(|d| (d - mean).dot(along));
+            let low = places.iter().copied().fold(f32::MAX, f32::min);
+            let high = places.iter().copied().fold(f32::MIN, f32::max);
+            let step = ((high - low) / 15.).max(0.001);
+            for (i, place) in places.iter().enumerate() {
+                let c = mean + along * (low + ((place - low) / step).round() * step);
+                let to = &mut p.get_pixel_mut(at(i as u32).0, at(i as u32).1).0;
+                for k in 0..3 {
+                    to[k] = c[k].round().clamp(0., 255.) as u8;
+                }
+            }
+        }
+    }
 }
 
 /// The same for the sides of a sky. Its smaller ones hold the mean of the light itself, whose root is written: measured on
@@ -288,6 +431,77 @@ impl Stack {
                     depth_or_array_layers: 1,
                 },
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{one_color, one_line, whole};
+    use image::{Rgba, RgbaImage};
+
+    fn dots(of: impl Fn(u32, u32) -> [u8; 4]) -> RgbaImage {
+        RgbaImage::from_fn(8, 4, |x, y| Rgba(of(x, y)))
+    }
+
+    #[test]
+    fn a_block_has_one_color_and_each_dot_its_own_light() {
+        // Red and blue by turns to the left, green to the right, each row lighter than the one above.
+        let mut p = dots(|x, y| {
+            let more = 10 * y as u8;
+            match (x < 4, x % 2) {
+                (true, 0) => [90 + more, 30, 30, 255],
+                (true, _) => [30, 30, 90 + more, 255],
+                _ => [20, 80 + more, 20, 255],
+            }
+        });
+        one_color(&mut p, [4, 4]);
+        let tint = |x, y| {
+            let c = p.get_pixel(x, y).0.map(i32::from);
+            [c[0] - c[1], c[2] - c[1]]
+        };
+        for (x, y) in [(1, 0), (2, 3), (3, 1)] {
+            for k in 0..2 {
+                assert!((tint(0, 0)[k] - tint(x, y)[k]).abs() <= 2);
+            }
+        }
+        assert!(tint(0, 0)[0] > 20 && tint(4, 0)[0] < -20);
+        let light = |y| {
+            p.get_pixel(0, y).0[..3]
+                .iter()
+                .map(|c| *c as i32)
+                .sum::<i32>()
+        };
+        assert!((light(3) - light(0) - 30).abs() <= 4);
+    }
+
+    #[test]
+    fn an_arrow_gets_as_long_as_one_and_keeps_its_way() {
+        let mut p = dots(|x, _| {
+            if x < 4 {
+                [178, 128, 204, 7]
+            } else {
+                [128, 128, 255, 7]
+            }
+        });
+        whole(&mut p);
+        let c = p.get_pixel(0, 0).0;
+        let way = [0, 1, 2].map(|k| c[k] as f32 / 127.5 - 1.);
+        assert!((way.iter().map(|w| w * w).sum::<f32>().sqrt() - 1.).abs() < 0.01);
+        assert!((way[0] / way[2] - 0.66).abs() < 0.02);
+        assert_eq!((c[3], p.get_pixel(5, 0).0), (7, [128, 128, 255, 7]));
+    }
+
+    #[test]
+    fn what_lies_on_one_line_stays_when_it_is_squeezed() {
+        let of = |x: u32, y: u32| {
+            let far = 10 * ((x % 4 + 4 * y) as u8);
+            [40 + far, 200 - far, 128, 255]
+        };
+        let (mut p, before) = (dots(of), dots(of));
+        one_line(&mut p);
+        for (a, b) in p.pixels().zip(before.pixels()) {
+            assert!((0..3).all(|k| a[k].abs_diff(b[k]) <= 1), "{a:?} for {b:?}");
         }
     }
 }

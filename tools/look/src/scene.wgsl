@@ -102,9 +102,9 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
   let q = ones[i];
   // How much of a leaf must be there to hold the sun back, in the near, the middle and the far picture (`SUNS` in `draw.rs`).
   // Read off the shadow of grass on the evening's walls, the farm's hedges, which are dark inside, and the road's far tufts:
-  // at 0.4 the sun shone through the grass, and with a small share everywhere the far tufts grow solid.
+  // at 0.4 the sun shone through the grass and the far tufts, and with 0.1 everywhere the far tufts grow solid.
   let wide = 1.0 / length(vec3f(only[0].x, only[1].x, only[2].x));
-  let least = select(select(0.1, 0.2, wide > 50.0), 0.4, wide > 200.0);
+  let least = select(0.1, 0.2, wide > 50.0);
   return D(only * vec4f(place(p, q), 1.0), uv, i32(q.mat.y), least);
 }
 @fragment fn fs_leaf(d: D) {
@@ -368,6 +368,7 @@ fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
 const PLAIN = vec2f(3000.0, 6000.0);
 const PLAINER = 1.35;
 
+var<private> plain: bool = false; // whether this dot wears a picture, but is too far away for the one of its gloss
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
 const WITH_SKY = vec3f(0.965, 0.96, 0.945); // how much of its light the sun keeps where a game takes all its sky's
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32, sky_share: f32, shines_: f32) -> vec3f {
@@ -422,7 +423,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     // Leaves and grass shine like silver where one looks toward the sun, and little with it behind one: read off the farm's
     // grass and hedges from both sides. What is firm shines the same all around.
     let mirrors = mix(vec3f(0.04), base, metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)));
-    let glints = select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0);
+    let glints = select(select(0.3 + 1.0 - dot(normalize(v + W.way.xyz), v), 1.0, sky_share == 1.0), PLAIN_SHINE.y, plain);
     c += got * (mix(W.sun.rgb, WITH_SKY * white, W.more.z) * matt
       + shines * select(wide_shine(v), sparkle(n, v, W.way.xyz, shine, mirrors), shines_ > 0.5) * W.tune[1].w * glints);
   }
@@ -574,11 +575,15 @@ const BIAS = 0.4;
 // one piece 600 times as wide, and shines sharply from 9,862 studs off: so it goes by how large a thing looks, too.
 // Metal is plain matter there, as well: read off the roofs of its hangars.
 const DULL = 1024.0;
+// So far away, what wears a picture has lost the ones of its bumps and its gloss, and shines like plain matter: read off the road's
+// hedges, whose sunny sides were up to 14 of 100 too dark. They begin to shine between 1,150 and 1,250 studs, in one step. How
+// rough, and how much stronger than plain matter near by.
+const PLAIN_SHINE = vec2f(0.8, 1.6);
 fn shines_at(q: One, kind: i32) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
   let size = vec3f(q.x.w, q.y.w, q.z.w);
   let far = length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * size, vec3f(0.0)));
-  return select(0.0, 1.0, kind != 0 || far < DULL || length(size) > 10.0 * far);
+  return select(0.0, 1.0, (kind != 0 && kind != 2 && kind != 6) || far < DULL || length(size) > 10.0 * far);
 }
 
 // Which kind of thing alone is drawn, or -1 for any (`Pipes::seen` in `draw.rs`). It changes no dot, only how much the driver
@@ -633,7 +638,10 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     // Without a picture of its own for how rough it is, it keeps the gloss of its material.
     if (rough > -1.0 && q.mat.z <= 0.5) { base *= select(GLOSSED, 1.0, kind == 7); }
     rough = -rough;
-    if (q.mat.z > 0.5) {
+    plain = kind != 7 && q.mat.z > 0.5 && far > DULL && shines_at(q, kind) < 0.5; // what one holds is told by its own place, not by its thing's
+    if (plain) {
+      rough = -PLAIN_SHINE.x;
+    } else if (q.mat.z > 0.5) {
       let layer = i32(q.mat.z) - 1;
       var g: vec4f;
       if (layer >= LARGES) {
@@ -664,7 +672,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   n *= side;
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
-  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), shines_at(q, kind));
+  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), select(1.0, shines_at(q, kind), kind == 0));
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 

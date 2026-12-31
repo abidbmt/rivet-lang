@@ -162,6 +162,8 @@ def page(out, *sets):
     said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. Ours were drawn on {time.strftime('%-d %B %Y')}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.2f} % off."
     if len(sources) > 1:
         said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
+    if look.brought():
+        said += " The clouds of the road's and the evening's sky are Roblox's own picture, used for this comparison only."
     with open(os.path.join(out, "pairs.json"), "w") as f:
         json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "games": games, "pairs": pairs}, f, indent=1)
     shutil.copyfile(os.path.join(TOOLS, "watch", "still.html"), os.path.join(out, "index.html"))
@@ -411,7 +413,8 @@ def measure(out, keep=None):
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
         size = (32, 18) if 55 <= n < 100 else (640, 360)
-        real, mine = (Image.open(os.path.join(folder, f"{n}.jpg")).convert("RGB").resize(size, Image.BOX) for folder in (here, out))
+        own = next(os.path.join(out, f"{n}{end}") for end in (".png", ".jpg") if os.path.exists(os.path.join(out, f"{n}{end}")))
+        real, mine = (Image.open(path).convert("RGB").resize(size, Image.BOX) for path in (os.path.join(here, f"{n}.jpg"), own))
         off[str(n)] = round(float(np.abs(np.asarray(real, float) - np.asarray(mine, float)).mean()) / 2.55, 2)
     was = json.load(open(limits)) if os.path.exists(limits) else {}
     print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
@@ -632,6 +635,8 @@ def main():
         page(*rest)
     elif what == "off" and len(rest) == 3:
         import spots
+        # Two numbers are only the same comparison if both were drawn with these or both without.
+        print(f"{'With' if look.brought() else 'Without'} Roblox's own pictures ({look.THEIRS})")
         for name, dots, fair in (told := spots.off(*rest)):
             print(f"{rest[0]} {name}: {dots:.2f} % off, {fair:.2f} % without what only Roblox can have")
         print(f"{rest[0]}: {sum(t[1] for t in told) / len(told):.3f} % and {sum(t[2] for t in told) / len(told):.3f} % in the mean")
