@@ -346,3 +346,31 @@ test("no foot jerks when a runner turns, lets go for a moment, or halts and sets
         }
     }
 }
+
+-- A boot turned by up to 100 degrees from one frame to the next, once in each step to the right with the sight at the eye.
+test("no foot spins, whichever way somebody goes, stops or looks meanwhile") {
+    for walks in [Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0.7, -0.7)] {
+        for (aim, run, crouch) in [(true, false, false), (false, true, false), (false, false, true)] {
+            for (goes, turns) in [(60, 0.0), (0, 1.5)] {
+                let near = Person()
+                near.arms.grip = .Ready
+                near.arms.aims = aim
+                let figure = Drawn()
+                let was = [CFrame(), CFrame()]
+
+                for i in 1..200 {
+                    let is_on = i > 30 and (goes == 0 or i % (2 * goes) < goes)
+                    walk(near.body, ground, WalkHands(there: true, walk: if is_on { walks } else { Vector2.zero }, aim: aim, run: run, crouch: crouch, yaw: math.sin(i / 40) * turns), how.walking, Limits())
+                    let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+                    for (k, ankle) in [16, 20].enumerate() {
+                        let now = pose.joints[ankle].Rotation
+                        let (_, turn) = (was[k].Inverse() * now).ToAxisAngle()
+                        expect(i < 5 or math.deg(turn) < 45)
+                        was[k] = now
+                    }
+                }
+            }
+        }
+    }
+}
