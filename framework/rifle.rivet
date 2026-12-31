@@ -199,6 +199,9 @@ pub struct Handling {
     shooting: Shooting = Shooting()
     gun: Gun = Gun()
     sight: Sight = Sight()
+
+    -- Whether bodies go by the movements of `rivet.by_hand`, wherever there is one for what they do.
+    by_hand: bool = false
 }
 
 -- The gun's own middle, from the one a soldier's hands go by.

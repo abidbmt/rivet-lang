@@ -121,6 +121,7 @@ pub struct Numbers {
 pub synced var numbers = Numbers(
     -- The library's own numbers, written here because the panel turns only what a game writes (rivet.toml, `[sliders]`).
     man: Handling(
+        by_hand: true,
         walking: Walking(
             run_speed: 4.8,
 

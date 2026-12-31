@@ -180,6 +180,14 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/boxes.rivet"),
     ),
     (
+        "rivet/by_hand.rivet",
+        include_str!("../../framework/by_hand.rivet"),
+    ),
+    (
+        "rivet/by_hand_moves.rivet",
+        include_str!("../../framework/by_hand_moves.rivet"),
+    ),
+    (
         "rivet/bullet.rivet",
         include_str!("../../framework/bullet.rivet"),
     ),
