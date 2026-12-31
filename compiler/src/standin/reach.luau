@@ -29,6 +29,17 @@ return function(S)
 		local dx, dy = x - by[1], y - by[2]
 		return by[1] + dx * c - dy * s, by[2] + dx * s + dy * c
 	end
+	-- Where Roblox says that an object stands whose parents are turned: its middle goes with them, and the corner that it
+	-- names lies up and left of that by half its size (0.753, 2026-12-31, `tests/cases/test-turned.rivet` has its numbers). Where no screen is
+	-- the outermost, `loose`, turns nothing.
+	function S.goes_with(node, loose): (number, number)
+		local x, y = node.x + node.w / 2, node.y + node.h / 2
+		local all = turns(node.up)
+		for n = #all, if loose ~= nil and loose.Rotation % 360 ~= 0 then 2 else 1, -1 do
+			x, y = turned(all[n], x, y, 1)
+		end
+		return x - node.w / 2, y - node.h / 2
+	end
 	-- Whether a point of the screen lies on it, where it shows.
 	local function holds(node, x: number, y: number): boolean
 		local cut = node.up.cut

@@ -3388,6 +3388,18 @@ function S.laid_in(i, from: any): any
 	end
 	return top
 end
+-- Of two layouts in one object only the one that came first lays out (0.753, 2026-12-31, `tests/screens/ordered.luau`).
+function S.lays_out(i, r): boolean
+	if not is_a(r.class, "UILayout") then
+		return true
+	end
+	for _, k in if r.parent == nil then {} else rec[r.parent].kids do
+		if is_a(rec[k].class, "UILayout") then
+			return k == i
+		end
+	end
+	return false
+end
 local function laid(i, r, key: string)
 	local none = if S.NOT_LAID[key] ~= nil then S.NOT_LAID[key] else Vector2.zero
 	if key == "AbsoluteCellSize" then
@@ -3397,7 +3409,12 @@ local function laid(i, r, key: string)
 	local root = i
 	if not is_a(r.class, "LayerCollector") then
 		root = S.laid_in(i)
-		if not is_a(rec[root].class, "GuiBase2d") then
+		if not S.lays_out(i, r) then
+			return none
+		elseif not is_a(rec[root].class, "GuiBase2d") then
+			if is_a(r.class, "UILayout") then
+				gap(`can't say what a \`{r.class.name}\` lays out that is on no screen`)
+			end
 			return none
 		end
 	end
@@ -3434,7 +3451,11 @@ local function laid(i, r, key: string)
 				gap("can't say where an object stands that was taken off its screen")
 			end
 		end
-		return Vector2.new(at.x - all.zero.X, at.y - all.zero.Y)
+		local x, y = at.x, at.y
+		if at.up ~= nil and at.up.turned then
+			x, y = S.goes_with(at, if is_a(rec[root].class, "GuiObject") then root else nil)
+		end
+		return Vector2.new(x - all.zero.X, y - all.zero.Y)
 	elseif key == "AbsoluteRotation" then
 		return if is_a(rec[root].class, "GuiObject") then at.turn - get(root, rec[root], "Rotation") else at.turn or 0
 	elseif key == "AbsoluteCanvasSize" then
@@ -3448,6 +3469,9 @@ local function laid(i, r, key: string)
 		elseif lost and key == "TextFits" then
 			return false
 		elseif key == "TextBounds" then
+			if at.said.cut then
+				gap("can't say the `TextBounds` of a text that its `TextTruncate` cuts off")
+			end
 			return Vector2.new(at.said.wide, at.said.high)
 		end
 		return at.said.wide <= at.said.room_w + 0.5 and at.said.high <= at.said.room_h + 0.5 and (at.said.left_out or 0) == 0

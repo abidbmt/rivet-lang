@@ -22,7 +22,16 @@ ran = subprocess.run(
     [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), os.path.join(HERE, "letters.luau")],
     capture_output=True, text=True,
 )
-fonts, sizes, more = [], [], None
+fonts, sizes, beside, more = [], [], [], None
+
+
+def quoted(text):
+    """A text as Luau writes it between quotes."""
+    for sign, written in ("\\", "\\\\"), ('"', '\\"'), ("\t", "\\t"), ("\n", "\\n"):
+        text = text.replace(sign, written)
+    return text
+
+
 for line in ran.stdout.splitlines():
     what, _, rest = line.partition(" ")
     if what == "font":
@@ -32,8 +41,11 @@ for line in ran.stdout.splitlines():
         name, _, off = rest.partition(" ")
         # The old font is Arial, half as large again: screen.luau asks for that.
         if name != "Legacy":
-            text = "\n".join("\t".join(pair) for pair in json.loads(off))
-            sizes.append((name, text.replace("\\", "\\\\").replace('"', '\\"').replace("\t", "\\t").replace("\n", "\\n")))
+            sizes.append((name, quoted("\n".join("\t".join(pair) for pair in json.loads(off)))))
+    elif what == "beside":
+        name, _, lines = rest.partition(" ")
+        if name != "Legacy" and json.loads(lines):
+            beside.append((name, quoted("\n".join(json.loads(lines)))))
     elif what == "more":
         more = rest
 if ran.returncode != 0 or not fonts or not sizes or more is None:
@@ -51,5 +63,8 @@ with open(os.path.join(ROOT, "compiler", "src", "standin", "letters.luau"), "w")
     f.write("\t},\n\t-- At each size from 5 to 60 the letters that are a pixel narrower than that, and those that are one wider.\n\tsizes = {\n")
     for name, off in sizes:
         f.write(f'\t\t{name} = "{off}",\n')
+    f.write("\t},\n\t-- What is added to a letter's share where it stands before certain others: the number, then each letter and those.\n\tbeside = {\n")
+    for name, lines in beside:
+        f.write(f'\t\t{name} = "{lines}",\n')
     f.write(f'\t}},\n\tmore = "{more}",\n\tlacks = "{lacks}",\n}}\n')
 print(f"{len(fonts)} fonts")

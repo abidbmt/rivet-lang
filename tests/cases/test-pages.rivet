@@ -1,0 +1,66 @@
+-- A book with pages: a press finds what lies on the page that shows, and what lies beside the book, but not what is on
+-- the next page. While the pages slide nobody can say where a button is, so the test says so.
+
+var bought = 0
+var sold = 0
+
+client remote fn show(slides: bool) {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    let g = ScreenGui(Name: "book", Parent: gui)
+    let f = Frame(Size: UDim2.fromScale(0.6, 0.6), ClipsDescendants: true, Parent: g)
+    let pages = UIPageLayout(SortOrder: .LayoutOrder, Animated: slides, Parent: f)
+
+    for (order, name) in ["Buy", "Sell"].enumerate() {
+        let page = Frame(Name: name, LayoutOrder: order, Size: UDim2.fromScale(1, 1), Parent: f)
+        let b = TextButton(Text: name, Size: UDim2.fromOffset(100, 40), Parent: page)
+        on b.Activated { did(name) }
+    }
+
+    let next = TextButton(Text: "Next", Position: UDim2.fromScale(0.8, 0.8), Size: UDim2.fromOffset(100, 40), Parent: g)
+    on next.Activated { pages.Next() }
+}
+
+server remote fn did(from: Player, what: string) {
+    if what == "Buy" { bought += 1 } else { sold += 1 }
+}
+
+test("one page after the other") {
+    let ana = await join("Ana")
+    show(ana, false)
+    await task.wait(0.5)
+    press(ana, "Buy")
+    press(ana, "Next")
+    await task.wait(0.1)
+    press(ana, "Sell")
+    await task.wait(0.2)
+    expect(bought == 1)
+    expect(sold == 1)
+}
+
+test("not the next page's") {
+    let ana = await join("Ana")
+    show(ana, false)
+    await task.wait(0.5)
+    press(ana, "Sell")
+}
+
+test("pages that slide, once they lie still") {
+    let ana = await join("Ana")
+    show(ana, true)
+    await task.wait(0.5)
+    press(ana, "Next")
+    await task.wait(1.2)
+    press(ana, "Sell")
+    await task.wait(0.2)
+    expect(sold == 1)
+}
+
+test("while they slide") {
+    let ana = await join("Ana")
+    show(ana, true)
+    await task.wait(0.5)
+    press(ana, "Next")
+    await task.wait(0.2)
+    press(ana, "Sell")
+}

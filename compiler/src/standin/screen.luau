@@ -83,17 +83,45 @@ return function(S, letters)
 		end
 		return off
 	end
-	local function letter_wide(font, code: number, size: number): number
+	-- What is added to a letter's share before a certain other one ("Ty", "ke"), as `letters.beside` has it: before it is
+	-- rounded up, and what the size alone does to the letter counts no more then.
+	local function added(font, code: number, next: number?): number?
+		local beside = font.beside
+		if beside == nil then
+			beside = {}
+			for _, line in string.split(letters.beside[font.name] or "", "\n") do
+				local groups = string.split(line, "\t")
+				local by = tonumber(groups[1])
+				for i = 2, #groups do
+					local first = string.byte(groups[i])
+					for j = 2, #groups[i] do
+						beside[first * 128 + string.byte(groups[i], j)] = by
+					end
+				end
+			end
+			font.beside = beside
+		end
+		return if next ~= nil and code < 128 and next < 128 then beside[code * 128 + next] else nil
+	end
+	local function letter_wide(font, code: number, size: number, next: number?): number
+		local by = added(font, code, next)
+		if by ~= nil then
+			return math.ceil((font.shares[code - 31] + by) * size / 10000 - 0.1)
+		end
 		local share = if code >= 32 and code <= 126 then font.shares[code - 31] else (others[code] or if lacks(code) then 4750 elseif code > 0x2E80 then 10000 else 5600)
 		return math.ceil(share * size / 10000 - 0.1) + (sized(font, size)[code] or 0)
 	end
 
-	local function wide_of(text: string, font, size: number): number
-		local wide = 0
+	-- `after`: the letter that follows the text.
+	local function wide_of(text: string, font, size: number, after: number?): number
+		local wide, last = 0, nil
 		for _, code in utf8.codes(text) do
-			wide += letter_wide(font, code, size)
+			if last ~= nil then
+				wide += letter_wide(font, last, size, code)
+			end
+			last = code
 		end
-		return wide
+		return if last ~= nil then wide + letter_wide(font, last, size, after) else 0
 	end
 	M.wide_of = function(text: string, font: string, size: number): number
 		return wide_of(text, font_of(font), size)
@@ -126,14 +154,16 @@ return function(S, letters)
 
 	-- The text of runs broken into lines no wider than `room`: at spaces, and inside a word only when it alone is wider.
 	-- Each line is a list of pieces with their looks.
-	local function broken(runs, font_name: string, size: number, room: number?)
+	-- `box`: how wide the label is, where nothing breaks its text.
+	local function broken(runs, font_name: string, size: number, rich: boolean, room: number?, box: number?)
 		local plain_font = font_of(font_name)
 		local bold_font = font_of(if letters.fonts[font_name .. "Bold"] then font_name .. "Bold" else font_name)
 		local lines = {}
 		local line = { wide = 0, pieces = {} }
 		local widest = 0
 		local cut = false
-		local gap = 0 -- the spaces at the end of the line so far
+		local gap, spaces = 0, 0 -- how wide the spaces at the end of the line so far are, and how many
+		local begins = true -- whether this line begins a paragraph
 		local function put(run, text: string, wide: number)
 			local last = line.pieces[#line.pieces]
 			if last ~= nil and last.run == run then
@@ -144,45 +174,61 @@ return function(S, letters)
 			end
 			line.wide += wide
 		end
-		local function finish()
+		-- The spaces where Roblox breaks a line count for nothing. Those before a new line do, and those at the text's end
+		-- where all of them find room or not even the letters do. Of a rich text's as many count as find room, on every line,
+		-- but one goes where it is broken (0.753, 2026-12-31).
+		local function finish(ends: string?)
+			local wall = room or box or math.huge
+			local counts = ends == "\n" or ends ~= nil and (line.wide <= wall + 0.01 or line.wide - gap > wall + 0.01)
 			line.ink = line.wide - gap
+			if rich and gap > 0 and room ~= nil then
+				local one = gap / spaces
+				line.ink += one * math.clamp((wall - line.ink + 0.01) // one, 0, if ends then spaces else spaces - 1)
+			elseif rich or counts then
+				line.ink = line.wide
+			end
 			widest = math.max(widest, line.ink)
 			table.insert(lines, line)
 			line = { wide = 0, pieces = {} }
-			gap = 0
+			gap, spaces = 0, 0
+			begins = ends ~= nil
 		end
 		for _, run in runs do
 			local font = if run.bold then bold_font else plain_font
-			for part, space in string.gmatch(run.text .. "\0", "([^%s%z]*)([%s%z]?)") do
+			for part, space, next in string.gmatch(run.text .. "\0", "([^%s%z]*)([%s%z]?)()") do
 				if part ~= "" then
-					local wide = wide_of(part, font, size)
-					if room ~= nil and line.wide > 0 and line.wide + wide > room + 0.5 then
+					local wide = wide_of(part, font, size, if space ~= "" and space ~= "\n" and space ~= "\0" then 32 else nil)
+					if room ~= nil and line.wide > (if begins and not rich then gap else 0) and line.wide + wide > room + 0.01 then
 						finish()
 					end
-					if room ~= nil and wide > room + 0.5 then
+					if room ~= nil and wide > room + 0.01 then
 						cut = true
-						for _, code in utf8.codes(part) do
-							local one = letter_wide(font, code, size)
-							if line.wide > 0 and line.wide + one > room + 0.5 then
+						local codes = { utf8.codepoint(part, 1, -1) }
+						for i, code in codes do
+							local one = letter_wide(font, code, size, codes[i + 1])
+							-- Where a paragraph's first letter is wider than the room, an empty line comes before it.
+							if (line.wide > 0 or begins) and line.wide + one > room + 0.01 then
 								finish()
 							end
 							put(run, utf8.char(code), one)
+							gap, spaces = 0, 0
 						end
 					else
 						put(run, part, wide)
 					end
-					gap = 0
+					gap, spaces = 0, 0
 				end
 				if space == "\n" then
-					finish()
+					finish("\n")
 				elseif space ~= "" and space ~= "\0" then
-					local wide = letter_wide(font, 32, size)
+					local wide = if space == "\t" then 4 * letter_wide(font, 32, size) else letter_wide(font, 32, size, string.byte(run.text, next))
 					put(run, " ", wide)
 					gap += wide
+					spaces += 1
 				end
 			end
 		end
-		finish()
+		finish("")
 		return lines, widest, cut
 	end
 
@@ -250,12 +296,18 @@ return function(S, letters)
 					if name == "UIStroke" and not k.Enabled then
 						continue
 					end
+					-- Of two of a kind the one that came first counts, and any two layouts are of a kind.
 					if k:IsA("UILayout") then
-						if name ~= "UIListLayout" and name ~= "UIGridLayout" then
+						if p.ruled then
+							continue
+						end
+						p.ruled = true
+						if name == "UIListLayout" or name == "UIGridLayout" or name == "UIPageLayout" then
+							p.layout = k
+						else
 							table.insert(unsure, `can't lay out a {name}`)
 						end
-						p.layout = k
-					else
+					elseif p[name] == nil then
 						p[name] = k
 					end
 				end
@@ -341,7 +393,7 @@ return function(S, letters)
 			-- A wrapped text's lines past its box's end aren't drawn.
 			local function cut_off(lines, size: number): (number, number)
 				local left_out, high = 0, high_of(lines, size)
-				while #lines > 1 and high > h + 0.5 do
+				while #lines > 1 and high > h + 0.5 and not x.RichText do
 					table.remove(lines)
 					left_out += 1
 					high = high_of(lines, size)
@@ -349,13 +401,15 @@ return function(S, letters)
 				return high, left_out
 			end
 			if x.TextScaled then
-				local high = math.max(1, math.floor(math.min(100, most * larger)))
+				-- A rich text grows past 100, which holds another one.
+				local high = math.max(1, math.floor(if x.RichText then math.min(h, if bound then most * larger else math.huge) else math.min(100, most * larger)))
 				local low = math.clamp(math.floor(least * larger), 1, high)
 				local best, best_lines, best_wide = low, nil, 0
 				while low <= high do
 					local size = (low + high) // 2
-					local lines, wide, cut = broken(runs, font, size, w)
-					if not cut and wide <= w + 0.5 and high_of(lines, size) <= h + 0.5 then
+					local lines, wide, cut = broken(runs, font, size, x.RichText, w)
+					-- A rich text may be broken inside its words, another one stays as small as its longest word needs.
+					if (if x.RichText then wide <= w + 0.01 else not cut) and high_of(lines, size) <= h + 0.01 then
 						best, best_lines, best_wide, low = size, lines, wide, size + 1
 					else
 						high = size - 1
@@ -363,14 +417,14 @@ return function(S, letters)
 				end
 				local left_out = 0
 				if best_lines == nil then
-					best_lines, best_wide = broken(runs, font, best, w)
+					best_lines, best_wide = broken(runs, font, best, x.RichText, w)
 					_, left_out = cut_off(best_lines, best)
 				end
 				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, left_out = left_out, boxes = boxes }
 			end
 			local size = math.clamp(math.floor((x.TextSize + more_text) * scale + 0.01), least, math.max(least, most))
 			size = math.max(1, math.floor(size * larger))
-			local lines, wide = broken(runs, font, size, if x.TextWrapped and w < math.huge then w else nil)
+			local lines, wide = broken(runs, font, size, x.RichText, if x.TextWrapped and w < math.huge then w else nil, w)
 			local high, left_out = high_of(lines, size), 0
 			if x.TextWrapped then
 				high, left_out = cut_off(lines, size)
@@ -380,21 +434,47 @@ return function(S, letters)
 
 		local content_of, size_of
 
+		-- How many cells of a grid find room side by side: Roblox lets a thousandth of a cell stick out. In a list that wraps
+		-- nothing may, and it counts in 32 bits: three that are each a third as wide as it don't always find room in one row
+		-- (0.753, 2026-12-31, `tests/screens/grown.luau`).
+		local function f32(n: number): number
+			return vector.create(n, 0, 0).x
+		end
+		local function fitting(room: number, cell: number, gap: number): number
+			return math.floor((room + gap) / (cell + gap) + 0.001)
+		end
+
 		-- Whether nothing is in it that it could grow with.
 		local function bare(x): boolean
 			local p = parts_of(x)
 			return #p.objects == 0 and #p.folders == 0 and not (TEXT[x.ClassName] and x.Text ~= "")
 		end
+		-- Whether it is as large as its parent lets it be, in its own shape, and whether something in it is.
+		local function keeps_shape(x): boolean
+			local ratio = parts_of(x).UIAspectRatioConstraint
+			return ratio ~= nil and ratio.AspectType == Enum.AspectType.ScaleWithParentSize
+		end
+		local function holds_shape(x): boolean
+			for _, k in parts_of(x).objects do
+				if k.Visible and keeps_shape(k) then
+					return true
+				end
+			end
+			return false
+		end
 		-- Whether what is in it takes its size or place from it, on the side on which it grows, so that Roblox goes round in
-		-- a circle: 1, or 2 when something in it grows by a share of it as well, wraps or fills.
+		-- a circle: 1, or 2 when something in it grows by a share of it as well, wraps or fills, or 3 when nothing is in that,
+		-- or what is in it is placed or sized by a share of that again.
 		local function circles(x, side: string): number
 			local p = parts_of(x)
-			local layout, round = p.layout, 0
+			local layout, round, along = p.layout, 0, false
 			if layout ~= nil then
 				if layout.ClassName == "UIGridLayout" then
 					return if layout.CellSize[side].Scale ~= 0 or layout.CellPadding[side].Scale ~= 0 then 1 else 0
+				elseif layout.ClassName == "UIPageLayout" then
+					return 0
 				end
-				local along = (layout.FillDirection == Enum.FillDirection.Horizontal) == (side == "X")
+				along = (layout.FillDirection == Enum.FillDirection.Horizontal) == (side == "X")
 				if along and layout.Wraps then
 					return 2
 				end
@@ -404,14 +484,16 @@ return function(S, letters)
 				local flex = parts_of(k).UIFlexItem
 				if not k.Visible then
 					continue
-				elseif flex ~= nil and flex.FlexMode ~= Enum.UIFlexMode.None then
+				elseif along and flex ~= nil and flex.FlexMode ~= Enum.UIFlexMode.None then
 					return 2
 				end
 				local share, auto = k.Size[side].Scale ~= 0, k.AutomaticSize
-				if (auto == Enum.AutomaticSize.XY or auto == Enum.AutomaticSize[side]) and (share or circles(k, side) > 0) then
-					return 2
-				elseif share or layout == nil and k.Position[side].Scale ~= 0 then
-					round = 1
+				if auto == Enum.AutomaticSize.XY or auto == Enum.AutomaticSize[side] then
+					local own = circles(k, side)
+					local again = own == 1 and (parts_of(k).layout == nil or holds_shape(k))
+					round = math.max(round, if share and bare(k) or again then 3 elseif share then 2 else own)
+				elseif share or keeps_shape(k) or layout == nil and k.Position[side].Scale ~= 0 then
+					round = math.max(round, 1)
 				end
 			end
 			for _, f in p.folders do
@@ -421,16 +503,16 @@ return function(S, letters)
 		end
 		-- Where Roblox stops in a circle isn't known when a limit cuts into it, or a padding by shares, or when it lies beyond
 		-- the wall it grows to (0.753, 2026-12-30, `tests/screens/grown.luau`: 1 in 8 of these came out otherwise).
-		local function ends_well(x, side: string, began: number, size: number, least: number, most: number, room: number)
+		local function ends_well(x, side: string, size: number, most: number, room: number, in_cell: boolean?)
 			local round, pad = circles(x, side), parts_of(x).UIPadding
 			local first, last = if side == "X" then "PaddingLeft" else "PaddingTop", if side == "X" then "PaddingRight" else "PaddingBottom"
 			local shares = pad ~= nil and (pad[first].Scale ~= 0 or pad[last].Scale ~= 0)
 			if round > 0 and (
-				size >= most and (pad ~= nil or round == 2)
-				or least > 0 and began <= least
+				size >= most and (pad ~= nil or round >= 2)
 				or room <= 0
-				or pad ~= nil and round == 2
+				or pad ~= nil and round == 3
 				or shares and x.Size[side].Offset < 0
+				or in_cell and (shares or size >= most or pad ~= nil and round >= 2)
 			) then
 				table.insert(
 					unsure,
@@ -464,7 +546,44 @@ return function(S, letters)
 		-- One that grows (`AutomaticSize`) is measured twice, as Roblox does (0.753, `tests/screens/grown.luau`): first by the
 		-- size it would have alone, in which a share of a place counts nothing, then by what that gave. So a share of itself
 		-- grows it once more and no further, and what is in it is laid out by the first measure, not by its size.
-		size_of = function(x, w: number, h: number, scale: number, room_w: number, room_h: number)
+		-- `flexed_w` is how wide a list made it, in place of its own width. `shape_w` and `shape_h` are how large its parent is
+		-- so far, where that grows: no larger is what keeps its shape by its parent's size. In a grid (`in_cell`) `w` and `h`
+		-- are its cell, which it fills and can grow past, its padding not counted.
+		-- What stands in a list that wraps or shares its room is measured only once, and what is in it too (`once`: along
+		-- which way the list goes, X or Y), and its own size counts without the share. Along the list it is then laid out as if
+		-- that had been its size from the start (0.753, 2026-12-31, `tests/screens/grown.luau`).
+		local once: string? = nil
+		-- Whether that isn't known, on one side of it.
+		local function flex_ends(x, side: string, flex: string): boolean
+			local p, share, pad = parts_of(x), x.Size[side].Scale ~= 0, parts_of(x).UIPadding
+			local round, layout = circles(x, side), p.layout
+			local padded = pad ~= nil and (pad[if side == "X" then "PaddingLeft" else "PaddingTop"].Scale ~= 0 or pad[if side == "X" then "PaddingRight" else "PaddingBottom"].Scale ~= 0)
+			local bound = parts_of(x).UISizeConstraint
+			if round > 0 and (padded or parts_of(x).UIScale ~= nil and (side == flex or layout ~= nil and layout.ClassName == "UIGridLayout")) or share and bound ~= nil and bare(x) then
+				return true
+			elseif side ~= flex then
+				return share and (round == 3 or round > 0 and parts_of(x).UIScale ~= nil and holds_shape(x))
+			end
+			local gap = layout ~= nil and layout.ClassName == "UIListLayout" and layout.Padding.Scale ~= 0
+			if round > 0 and (layout ~= nil and (round >= 2 or layout.ClassName == "UIGridLayout") or share and gap) then
+				return true
+			end
+			local function odd(k): boolean
+				if keeps_shape(k) or k ~= x and (round > 0 and parts_of(k).UIScale ~= nil or gap and parts_of(k).UIAspectRatioConstraint ~= nil) then
+					return true
+				end
+				for _, of in { parts_of(k).objects, parts_of(k).folders } do
+					for _, j in of do
+						if odd(j) then
+							return true
+						end
+					end
+				end
+				return false
+			end
+			return odd(x)
+		end
+		size_of = function(x, w: number, h: number, scale: number, room_w: number, room_h: number, flexed_w: number?, shape_w: number?, shape_h: number?, in_cell: boolean?, flex: string?)
 			local p = parts_of(x)
 			local size, by = x.Size, x.SizeConstraint
 			local from_w = if by == Enum.SizeConstraint.RelativeYY then h else w
@@ -473,6 +592,21 @@ return function(S, letters)
 			local wide = udim(size.X, from_w, scale) * own
 			local high = udim(size.Y, from_h, scale) * own
 			local inner = scale * own
+			wide = flexed_w or wide
+			if in_cell then
+				wide, high = w * own, h * own
+			end
+			local single = once ~= nil
+			local once_w, once_h = flex ~= nil or once == "X", flex ~= nil or once == "Y"
+			if flex ~= nil and x.AutomaticSize ~= Enum.AutomaticSize.None and bare(x) then
+				-- One that nothing is in takes across the list its share of what its own padding leaves of the room.
+				local left, top, right, bottom = padding(x, w, h, inner)
+				wide = if flex == "Y" and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then udim(size.X, from_w - left - right, scale) * own else wide
+				high = if flex == "X" and x.AutomaticSize ~= Enum.AutomaticSize.X then udim(size.Y, from_h - top - bottom, scale) * own else high
+			elseif (once_w or once_h) and x.AutomaticSize ~= Enum.AutomaticSize.None and not bare(x) then
+				wide = if once_w and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then size.X.Offset * inner else wide
+				high = if once_h and x.AutomaticSize ~= Enum.AutomaticSize.X then size.Y.Offset * inner else high
+			end
 			local bound = bound_of(x)
 			local low_w, low_h, top_w, top_h = 0, 0, math.huge, math.huge
 			if bound ~= nil then
@@ -483,23 +617,26 @@ return function(S, letters)
 			end
 			local auto = x.AutomaticSize
 			if auto ~= Enum.AutomaticSize.None then
-				local auto_w = auto ~= Enum.AutomaticSize.Y
+				local auto_w = auto ~= Enum.AutomaticSize.Y and flexed_w == nil
 				local auto_h = auto ~= Enum.AutomaticSize.X
 				-- What would make it smaller than its share does nothing.
-				if auto_w and size.X.Offset < 0 then
+				local whole = in_cell or flex ~= nil and bare(x)
+				if auto_w and size.X.Offset < 0 and not whole then
 					size = UDim2.new(size.X.Scale, 0, size.Y.Scale, size.Y.Offset)
-					wide = math.max(low_w, math.min(udim(size.X, from_w, scale) * own, top_w))
+					wide = math.max(low_w, math.min(if once_w then 0 else udim(size.X, from_w, scale) * own, top_w))
 				end
-				if auto_h and size.Y.Offset < 0 then
+				if auto_h and size.Y.Offset < 0 and not whole then
 					size = UDim2.new(size.X.Scale, size.X.Offset, size.Y.Scale, 0)
-					high = math.max(low_h, math.min(udim(size.Y, from_h, scale) * own, top_h))
+					high = math.max(low_h, math.min(if once_h then 0 else udim(size.Y, from_h, scale) * own, top_h))
 				end
-				-- It has room from its place to the wall it grows to, also in a list, which gives it another place.
-				local pos, anchor = x.Position, x.AnchorPoint
-				local px, py = udim(pos.X, room_w, scale), udim(pos.Y, room_h, scale)
-				room_w = (1 - anchor.X) * (room_w - px) + anchor.X * px
-				room_h = (1 - anchor.Y) * (room_h - py) + anchor.Y * py
-				local began_w, began_h = wide, high
+				-- It has room from its place to the wall it grows to, also in a list, which gives it another place. In a list that
+				-- wraps or shares its room it has all of that.
+				if not in_cell and flex == nil then
+					local pos, anchor = x.Position, x.AnchorPoint
+					local px, py = udim(pos.X, room_w, scale), udim(pos.Y, room_h, scale)
+					room_w = (1 - anchor.X) * (room_w - px) + anchor.X * px
+					room_h = (1 - anchor.Y) * (room_h - py) + anchor.Y * py
+				end
 				local left, top, right, bottom = padding(x, wide, high, inner)
 				local pad_w, pad_h = left + right, top + bottom
 				local far_w = (if auto_w then math.min(top_w, room_w * own) else wide) - pad_w
@@ -507,11 +644,13 @@ return function(S, letters)
 				-- What a share in it is a share of, at first: for sizes and gaps its own size as a share of the room, for a
 				-- list's items and a grid's cells the room, for places nothing, or a canvas.
 				local by = {
-					w = if auto_w then math.max(low_w, math.min(udim(x.Size.X, far_w, inner), top_w)) else far_w,
-					h = if auto_h then math.max(low_h, math.min(udim(x.Size.Y, far_h, inner), top_h)) else far_h,
+					w = if auto_w then math.min(udim(x.Size.X, far_w, inner), top_w) else far_w,
+					h = if auto_h then math.min(udim(x.Size.Y, far_h, inner), top_h) else far_h,
 					at_w = if auto_w then 0 else far_w, at_h = if auto_h then 0 else far_h,
 					grow_w = if auto_w then 0 else far_w, grow_h = if auto_h then 0 else far_h,
 				}
+				-- What keeps its shape by its size goes at first by all of it on the side on which it doesn't grow.
+				by.shape_w, by.shape_h = if auto_w then by.w else wide, if auto_h then by.h else high
 				local scrolls = x.ClassName == "ScrollingFrame"
 				if scrolls and auto_w then
 					by.at_w = udim(x.CanvasSize.X, w * own, inner)
@@ -524,49 +663,73 @@ return function(S, letters)
 				by.item_w, by.item_h, by.room_w, by.room_h = far_w, far_h, far_w, far_h
 				-- Of the padding only what is no share counts for its size.
 				local least_l, least_t, least_r, least_b = padding(x, 0, 0, inner)
+				-- One that nothing is in doesn't grow by its padding either, unless it scrolls.
+				if bare(x) and p.layout == nil and not TEXT[x.ClassName] and not scrolls then
+					least_l, least_t, least_r, least_b = 0, 0, 0, 0
+				end
 				local base_w, base_h = wide, high
+				local was_once = once
+				once = flex or once
 				if auto_w then
-					local need = content_of(x, inner, by)
-					base_w = math.min(top_w, math.max(wide, need + least_l + least_r))
+					-- A `MinSize` holds for what is inside the padding.
+					local need = math.max(low_w, (content_of(x, inner, by)))
+					base_w = if in_cell then wide else math.min(top_w, math.max(wide, need + least_l + least_r))
 					left, _, right = padding(x, base_w, high, inner)
 					-- What a `MaxSize` cuts off is cut from the padding first.
 					local inside = if need + least_l + least_r > top_w then math.min(need, top_w) + left + right else base_w
 					inside = if scrolls then inside else math.abs(inside - left - right)
+					inside = if in_cell then math.max(inside, need) else inside
 					by.w, by.at_w, by.item_w, by.grow_w = inside, inside, inside, inside
-					wide = math.max(base_w, (content_of(x, inner, by)))
+					by.shape_w, by.shape_h = nil, nil
+					wide = if once_w or single then base_w else math.max(base_w, (content_of(x, inner, by)))
 				end
 				if auto_h then
 					local _, need = content_of(x, inner, by)
-					base_h = math.min(top_h, math.max(high, need + least_t + least_b))
+					need = math.max(low_h, need)
+					base_h = if in_cell then high else math.min(top_h, math.max(high, need + least_t + least_b))
 					_, top, _, bottom = padding(x, base_w, base_h, inner)
 					local inside = if need + least_t + least_b > top_h then math.min(need, top_h) + top + bottom else base_h
 					inside = if scrolls then inside else math.abs(inside - top - bottom)
+					inside = if in_cell then math.max(inside, need) else inside
 					by.h, by.at_h, by.item_h, by.grow_h = inside, inside, inside, inside
-					_, need = content_of(x, inner, by)
-					high = math.max(base_h, need)
+					by.shape_w, by.shape_h = nil, nil
+					if not (once_h or single) then
+						_, need = content_of(x, inner, by)
+					end
+					high = if once_h or single then base_h else math.max(base_h, need)
 				end
+				once = was_once
 				if auto_w then
-					ends_well(x, "X", began_w, wide, low_w, top_w, room_w * own)
+					ends_well(x, "X", wide, top_w, room_w * own, in_cell)
+				end
+				-- How thick the list takes it for leaves its own scale out.
+				wide = if flex == "Y" and auto_w then wide / own else wide
+				high = if flex == "X" and auto_h then high / own else high
+				if flex ~= nil and (auto_w and flex_ends(x, "X", flex) or auto_h and flex_ends(x, "Y", flex)) then
+					table.insert(unsure, "can't say how large something with an `AutomaticSize` becomes in a list that wraps or shares its room, when what is in it takes its size from it")
 				end
 				if auto_h then
-					ends_well(x, "Y", began_h, high, low_h, top_h, room_h * own)
+					ends_well(x, "Y", high, top_h, room_h * own, in_cell)
 				end
 				grown[x] = {
-					wide = wide, high = high, w = base_w, h = base_h, room_w = far_w, room_h = far_h,
-					in_w = if auto_w then by.w else nil, in_h = if auto_h then by.h else nil,
+					wide = if flexed_w ~= nil and flex == "X" then -1 else wide, high = high, w = base_w, h = base_h,
+					room_w = if flex == "X" then nil else far_w, room_h = if flex == "Y" then nil else far_h,
+					in_w = if auto_w and flex ~= "X" then by.w else nil, in_h = if auto_h and flex ~= "Y" then by.h else nil,
+					needs_w = if auto_w then by.w else nil, needs_h = if auto_h then by.h else nil, flex = flex,
 				}
 			end
 			local ratio = p.UIAspectRatioConstraint
 			if ratio ~= nil then
-				wide, high = shaped(ratio, wide, high, w, h)
+				wide, high = shaped(ratio, wide, high, shape_w or w, shape_h or h)
 			end
 			return wide, high, inner
 		end
 
-		-- A text that grows by itself takes its share of the room without what the padding takes off, unless its offset is below
-		-- 0: what lies in no list, and on a canvas what lies in one (0.753, 2026-12-30, `tests/screens/texts.luau`).
+		-- A text that grows by itself, and what grows and has nothing in it, takes its share of the room without what the padding
+		-- takes off, unless its offset is below 0: what lies in no list, and on a canvas what lies in one (0.753, 2026-12-30,
+		-- `tests/screens/texts.luau`, `grown.luau`).
 		local function unpadded(k, off_w: number, off_h: number): (number, number)
-			if not TEXT[k.ClassName] then
+			if not TEXT[k.ClassName] and not bare(k) then
 				return 0, 0
 			end
 			local auto, size = k.AutomaticSize, k.Size
@@ -574,20 +737,55 @@ return function(S, letters)
 				if (auto == Enum.AutomaticSize.Y or auto == Enum.AutomaticSize.XY) and size.Y.Offset >= 0 then off_h else 0
 		end
 
+		-- Whether a list lays out as CSS's flexible boxes do.
+		local function flexes(x, layout): boolean
+			if layout.Wraps or layout.HorizontalFlex ~= Enum.UIFlexAlignment.None or layout.VerticalFlex ~= Enum.UIFlexAlignment.None
+				or layout.ItemLineAlignment ~= Enum.ItemLineAlignment.Automatic then
+				return true
+			end
+			for _, k in parts_of(x).objects do
+				if parts_of(k).UIFlexItem ~= nil then
+					return true
+				end
+			end
+			return false
+		end
+		-- Where a line leans something, and whether it makes it as thick as itself.
+		local function leaning(layout, flex, cross): (any, boolean)
+			local lean = layout.ItemLineAlignment
+			if flex ~= nil and flex.ItemLineAlignment ~= Enum.ItemLineAlignment.Automatic then
+				lean = flex.ItemLineAlignment
+			end
+			return lean, lean == Enum.ItemLineAlignment.Stretch or lean == Enum.ItemLineAlignment.Automatic and cross == Enum.UIFlexAlignment.Fill
+		end
+		local flexed
+
 		-- The sizes of what a list shows and where each goes, for a list whose inside is `w` by `h`.
 		-- `whole` is how long a line may be, and what the gaps are a share of `by_w` or `by_h`.
 		local function listed(
 			x, layout, w: number, h: number, scale: number, room_w: number, room_h: number, by_w: number?, by_h: number?,
-			off_w: number?, off_h: number?
+			off_w: number?, off_h: number?, shape_w: number?, shape_h: number?
 		)
 			local across = layout.FillDirection == Enum.FillDirection.Horizontal
 			local whole = if by_w == nil then (if across then w else h) else if across then room_w else room_h
-			local gap = udim(layout.Padding, if across then by_w or w else by_h or h, scale)
+			local gap = udim(layout.Padding, if once == (if across then "X" else "Y") then whole elseif across then by_w or w else by_h or h, scale)
 			local lines = {}
 			local line = nil
+			-- What grows down is as high as it needs to be at the width that the list gives it (0.753, 2026-12-31, `written.luau`).
+			local gives = flexes(x, layout)
+				and (by_w == nil or x.ClassName ~= "Folder" and x.AutomaticSize ~= Enum.AutomaticSize.X and x.AutomaticSize ~= Enum.AutomaticSize.XY)
+			local function down(k): boolean
+				return k.AutomaticSize == Enum.AutomaticSize.Y or k.AutomaticSize == Enum.AutomaticSize.XY
+			end
+			local wraps = layout.Wraps and once ~= (if across then "X" else "Y")
+			local flex = if flexes(x, layout) then if across then "X" else "Y" else nil
 			for _, k in parts_of(x).shown do
 				local more_w, more_h = unpadded(k, off_w or 0, off_h or 0)
-				local kw, kh = size_of(k, w + more_w, h + more_h, scale, room_w, room_h)
+				local kw, kh = size_of(k, w + more_w, h + more_h, scale, room_w, room_h, nil, shape_w or by_w, shape_h or by_h, nil, flex)
+				if gives and not across and down(k) and select(2, leaning(layout, parts_of(k).UIFlexItem, layout.HorizontalFlex)) then
+					local _, high = size_of(k, w + more_w, h + more_h, scale, room_w, room_h, w, shape_w or by_w, shape_h or by_h, nil, flex)
+					kh = high
+				end
 				-- One that could grow and has nothing in it stays as large as its share of the room was.
 				local auto = k.AutomaticSize
 				if auto ~= Enum.AutomaticSize.None and (room_w > w or room_h > h) and bare(k) then
@@ -595,15 +793,42 @@ return function(S, letters)
 					kw = if auto == Enum.AutomaticSize.Y then kw else math.max(kw, far_w)
 					kh = if auto == Enum.AutomaticSize.X then kh else math.max(kh, far_h)
 				end
+				-- One that grew past its `MaxSize` counts in the list as large as that.
+				local bound, past_w, past_h = if flex == nil and auto ~= Enum.AutomaticSize.None then bound_of(k) else nil, 0, 0
+				if bound ~= nil then
+					local inner = scale * (if parts_of(k).UIScale then parts_of(k).UIScale.Scale else 1)
+					past_w, past_h = math.max(0, kw - bound.MaxSize.X * inner), math.max(0, kh - bound.MaxSize.Y * inner)
+				end
+				kw, kh = kw - past_w, kh - past_h
 				local long, thick = if across then kw else kh, if across then kh else kw
 				local flex = parts_of(k).UIFlexItem
-				if line == nil or (layout.Wraps and #line > 0 and line.long + gap + long > whole + 0.5) then
-					line = { long = 0, thick = 0 }
+				if line == nil or wraps and #line > 0 and f32(f32(line.sizes + f32(long)) + f32(f32(gap) * #line)) > f32(whole) then
+					line = { long = 0, thick = 0, sizes = 0 }
 					table.insert(lines, line)
 				end
 				line.long += long + if #line > 0 then gap else 0
+				line.sizes = f32(line.sizes + f32(long))
 				line.thick = math.max(line.thick, thick)
-				table.insert(line, { x = k, long = long, thick = thick, flex = flex })
+				table.insert(line, { x = k, long = long, thick = thick, flex = flex, past_w = past_w, past_h = past_h })
+			end
+			if gives and across then
+				for _, l in lines do
+					l.flexed = true
+					l.long, l.thick = gap * (#l - 1), 0
+					local was = {}
+					for i, item in ipairs(l) do
+						was[i] = item.long
+					end
+					flexed(l, if by_w == nil then w else room_w, gap, layout.HorizontalFlex, scale, true)
+					for i, item in ipairs(l) do
+						if math.abs(item.long - was[i]) > 0.01 and down(item.x) then
+							local _, high = size_of(item.x, w, h, scale, room_w, room_h, item.long, shape_w or by_w, shape_h or by_h, nil, flex)
+							item.thick = high
+						end
+						l.long += item.long
+						l.thick = math.max(l.thick, item.thick)
+					end
+				end
 			end
 			local all_thick, all_long = 0, 0
 			for i, l in lines do
@@ -626,9 +851,11 @@ return function(S, letters)
 			end
 			local layout = p.layout
 			if layout ~= nil and layout.ClassName == "UIListLayout" then
-				local _, long, thick, _, across = listed(x, layout, by.item_w, by.item_h, scale, by.room_w, by.room_h, by.w, by.h)
+				local _, long, thick, _, across = listed(x, layout, by.item_w, by.item_h, scale, by.room_w, by.room_h, by.w, by.h, nil, nil, by.shape_w, by.shape_h)
 				need_w = math.max(need_w, if across then long else thick)
 				need_h = math.max(need_h, if across then thick else long)
+			elseif layout ~= nil and layout.ClassName == "UIPageLayout" then
+				table.insert(unsure, "can't say how large something with an `AutomaticSize` becomes that a `UIPageLayout` turns the pages of")
 			elseif layout ~= nil then
 				local in_w, in_h = by.item_w, by.item_h
 				local cell, pad = layout.CellSize, layout.CellPadding
@@ -640,7 +867,7 @@ return function(S, letters)
 				local gw, gh = udim(pad.X, in_w, scale), udim(pad.Y, in_h, scale)
 				local n = #p.shown
 				local most = layout.FillDirectionMaxCells
-				local row = math.max(1, math.floor((in_w + gw + 0.5) / (cw + gw)))
+				local row = math.max(1, fitting(in_w, cw, gw))
 				if most > 0 then
 					row = math.min(row, most)
 				end
@@ -654,7 +881,7 @@ return function(S, letters)
 						local kw, kh = size_of(
 							k, if auto == Enum.AutomaticSize.X or auto == Enum.AutomaticSize.XY then by.grow_w else by.w,
 							if auto == Enum.AutomaticSize.Y or auto == Enum.AutomaticSize.XY then by.grow_h else by.h,
-							scale, by.room_w, by.room_h
+							scale, by.room_w, by.room_h, nil, by.shape_w, by.shape_h
 						)
 						local pos, anchor = k.Position, k.AnchorPoint
 						need_w = math.max(need_w, udim(pos.X, by.at_w, scale) + kw * (1 - anchor.X))
@@ -693,7 +920,23 @@ return function(S, letters)
 			at[x] = here
 			local grew = grown[x]
 			if grew ~= nil and (math.abs(grew.wide - w) > 0.01 or math.abs(grew.high - h) > 0.01) then
-				grew = nil -- a list made it larger than it would be
+				-- A list gave it another size. What grows in it has the same room, and shares are of what it needs at least.
+				-- Along a list that shared its room they are of what it needs in the room that it was given.
+				local left, top, right, bottom = padding(x, w, h, scale)
+				if grew.flex ~= nil and math.abs(if grew.flex == "X" then grew.wide - w else grew.high - h) > 0.01 then
+					size_of(x, w / larger, h / larger, scale / larger, w / larger, h / larger, nil, nil, nil, true)
+					local again = grown[x]
+					grew = {
+						room_w = grew.room_w, room_h = grew.room_h,
+						needs_w = if grew.flex == "X" then again.needs_w else grew.needs_w,
+						needs_h = if grew.flex == "Y" then again.needs_h else grew.needs_h,
+					}
+				end
+				grew = {
+					wide = w, high = h, w = w, h = h, room_w = grew.room_w, room_h = grew.room_h,
+					in_w = if grew.needs_w then math.max(math.abs(w - left - right), grew.needs_w) else nil,
+					in_h = if grew.needs_h then math.max(math.abs(h - top - bottom), grew.needs_h) else nil,
+				}
 			end
 			here.grew = grew
 			table.insert(up.kids, here)
@@ -709,12 +952,25 @@ return function(S, letters)
 				local left, top, right, bottom = padding(x, w, h, scale)
 				local said = text_in(x, w - left - right, h - top - bottom, scale)
 				here.said = said
+				-- Of nothing but spaces Roblox says no size, unless the label grows (0.753, 2026-12-31).
+				if x.AutomaticSize == Enum.AutomaticSize.None and not x.RichText and not x.TextScaled and x.Text ~= "" and not string.find(x.Text, "[^ \t]") then
+					said.wide, said.high = 0, 0
+				end
 				local side, down = x.TextXAlignment, x.TextYAlignment
 				local free_w, free_h = w - left - right - said.wide, h - top - bottom - said.high
 				said.x = px + left + if side == Enum.TextXAlignment.Left then 0 elseif side == Enum.TextXAlignment.Right then free_w else free_w / 2
 				said.y = py + top + if down == Enum.TextYAlignment.Top then 0 elseif down == Enum.TextYAlignment.Bottom then free_h else free_h / 2
 				said.side = if side == Enum.TextXAlignment.Left then 0 elseif side == Enum.TextXAlignment.Right then 1 else 0.5
-				said.room_w, said.room_h = w - left - right, h - top - bottom
+				said.box_w, said.box_h = w - left - right, h - top - bottom
+				said.room_w, said.room_h = said.box_w, said.box_h
+				said.cut = x.TextTruncate ~= Enum.TextTruncate.None and not x.TextScaled and (said.left_out > 0 or said.wide > said.room_w + 0.01)
+				-- For `TextFits` one that grew has room up to the wall it grows to, or to its `MinSize`, though it may be larger.
+				if grew ~= nil then
+					local bound = parts_of(x).UISizeConstraint
+					local by = if bound == nil then Vector2.zero else bound.MinSize * scale
+					said.room_w = if grew.in_w ~= nil then math.max(grew.room_w or said.room_w, by.X) else said.room_w
+					said.room_h = if grew.in_h ~= nil then math.max(grew.room_h or said.room_h, by.Y) else said.room_h
+				end
 			end
 			if x.ClassName == "ScrollingFrame" then
 				local size, auto = x.CanvasSize, x.AutomaticCanvasSize
@@ -726,6 +982,8 @@ return function(S, letters)
 						w = in_w, h = in_h, at_w = in_w, at_h = in_h, item_w = in_w, item_h = in_h, room_w = in_w, room_h = in_h,
 						grow_w = in_w, grow_h = in_h,
 					})
+					-- A share in the padding takes room and doesn't count for the canvas, of which it then is a share.
+					left, top, right, bottom = padding(x, 0, 0, scale)
 					need_w += left + right
 					need_h += top + bottom
 					if auto ~= Enum.AutomaticSize.Y then
@@ -759,10 +1017,10 @@ return function(S, letters)
 				-- Where the canvas or the list itself grows, its padding takes nothing from what shares are shares of. And one that
 				-- grows itself takes shares of itself, not of its canvas.
 				if grows_w then
-					here.in_w = room_w
+					here.in_w, here.pad_w = room_w, cw
 				end
 				if grows_h then
-					here.in_h = room_h
+					here.in_h, here.pad_h = room_h, ch
 				end
 				if grows_w or grows_h then
 					here.share_w, here.share_h = w, h -- of the sizes on its other axis too, if nothing there puts it in order
@@ -800,7 +1058,7 @@ return function(S, letters)
 			return (left - between * (n - 1)) / 2, between
 		end
 		-- A line's items, grown or shrunk into `whole`, each within its limits: what one can't take the others share.
-		local function flexed(line, whole: number, gap: number, how, scale: number, across: boolean)
+		flexed = function(line, whole: number, gap: number, how, scale: number, across: boolean)
 			local n = #line
 			local grow, shrink, least, most, open = {}, {}, {}, {}, {}
 			local long = 0
@@ -871,11 +1129,12 @@ return function(S, letters)
 			put_own(x, px, py, w, h, scale, here)
 			local folders = parts_of(x).folders
 			if #folders > 0 then
-				local left, top, right, bottom = padding(x, w, h, scale)
+				local left, top, right, bottom = padding(x, here.pad_w or w, here.pad_h or h, scale)
 				local in_w, in_h = here.in_w or math.abs(w - left - right), here.in_h or math.abs(h - top - bottom)
 				for _, f in folders do
 					local inside = table.clone(here)
 					inside.of, inside.content, inside.in_w, inside.in_h = here.of or here, nil, nil, nil
+					inside.pad_w, inside.pad_h = nil, nil
 					folds[f] = inside
 					put_children(f, px + math.min(left, w - right), py + math.min(top, h - bottom), in_w, in_h, scale, inside)
 				end
@@ -884,7 +1143,7 @@ return function(S, letters)
 		put_own = function(x, px: number, py: number, w: number, h: number, scale: number, here)
 			local p = parts_of(x)
 			local outer_w, outer_h = w, h
-			local left, top, right, bottom = padding(x, w, h, scale)
+			local left, top, right, bottom = padding(x, here.pad_w or w, here.pad_h or h, scale)
 			-- Padding that is larger than what it pads turns the inside over.
 			px += math.min(left, w - right)
 			py += math.min(top, h - bottom)
@@ -892,7 +1151,7 @@ return function(S, letters)
 			local grew = here.grew
 			local far_w, far_h = w, h -- how large what grows in it may become
 			if grew ~= nil then
-				far_w, far_h = grew.room_w, grew.room_h
+				far_w, far_h = grew.room_w or w, grew.room_h or h
 			elseif here.canvas ~= nil then
 				-- What grows goes to the end of a canvas that doesn't, and in one that does to the end of its window.
 				far_w = if here.rolls_w then outer_w elseif here.in_w ~= nil then here.in_w - left - right else far_w
@@ -936,7 +1195,7 @@ return function(S, letters)
 				end
 				local n = #p.shown
 				local across = layout.FillDirection == Enum.FillDirection.Horizontal
-				local line = math.max(1, if across then math.floor((w + gw + 0.5) / (cw + gw)) else math.floor((h + gh + 0.5) / (ch + gh)))
+				local line = math.max(1, if across then fitting(w, cw, gw) else fitting(h, ch, gh))
 				if layout.FillDirectionMaxCells > 0 then
 					line = math.min(line, layout.FillDirectionMaxCells)
 				end
@@ -948,10 +1207,36 @@ return function(S, letters)
 				local from_bottom = corner == Enum.StartCorner.BottomLeft or corner == Enum.StartCorner.BottomRight
 				here.content = Vector2.new(math.max(wide, 0), math.max(high, 0))
 				here.cell, here.cells = Vector2.new(cw / scale, ch / scale), if across then Vector2.new(long, lines) else Vector2.new(lines, long)
-				for i, k in p.shown do
-					-- An object with a scale of its own grows from the middle of its cell.
+				-- What is in a cell is as large as that, times its own scale, within its limits and in its shape. What keeps
+				-- its shape by its parent's size goes by the grid's whole room.
+				local function celled(k): (number, number, number, boolean)
 					local own = parts_of(k).UIScale
 					local by = if own then own.Scale else 1
+					local kw, kh = cw, ch
+					local bound, ratio = parts_of(k).UISizeConstraint, parts_of(k).UIAspectRatioConstraint
+					if bound ~= nil and bound_of(k) == nil then
+						table.insert(unsure, "can't say how large a `UIGridLayout` makes what has a `MinSize` above its `MaxSize`")
+					elseif bound ~= nil then
+						local low, top = bound.MinSize, bound.MaxSize
+						kw = math.max(low.X * scale, math.min(cw, top.X * scale))
+						kh = math.max(low.Y * scale, math.min(ch, top.Y * scale))
+						-- One that is hidden has its smallest size on both sides when its cell is too small on one.
+						if not k.Visible and (cw < low.X * scale or ch < low.Y * scale) then
+							kw, kh = low.X * scale, low.Y * scale
+						end
+					end
+					if ratio ~= nil then
+						kw, kh = shaped(ratio, kw, kh, w, h)
+					end
+					local over_w, over_h = kw - cw, kh - ch
+					local over = over_w ~= 0 and over_w > -0.001 or over_h ~= 0 and over_h > -0.001
+					if k.AutomaticSize ~= Enum.AutomaticSize.None then
+						kw, kh = size_of(k, cw, ch, scale, cw, ch, nil, w * by, h * by, true)
+						return kw, kh, by, over
+					end
+					return kw * by, kh * by, by, over
+				end
+				for i, k in p.shown do
 					local column, row = (i - 1) % line, (i - 1) // line
 					if not across then
 						column, row = row, column
@@ -963,18 +1248,10 @@ return function(S, letters)
 					if from_bottom then
 						down = high - ch - down
 					end
-					-- One with a limit or a shape of its own stands in the middle of its cell too (`gui_grid_constraints`).
-					local kw, kh = cw * by, ch * by
-					local bound, ratio = bound_of(k), parts_of(k).UIAspectRatioConstraint
-					if bound ~= nil then
-						local low, top, inner = bound.MinSize, bound.MaxSize, scale * by
-						kw = math.max(low.X * inner, math.min(kw, top.X * inner))
-						kh = math.max(low.Y * inner, math.min(kh, top.Y * inner))
-					end
-					if ratio ~= nil then
-						kw, kh = shaped(ratio, kw, kh, cw * by, ch * by)
-					end
-					if (bound ~= nil or ratio ~= nil) and (kw > cw * by + 0.01 or kh > ch * by + 0.01) then
+					-- It stands in the middle of its cell, also when it grew past that. One that a limit or its shape makes
+					-- larger takes several cells, and moves those behind it.
+					local kw, kh, by, over = celled(k)
+					if over then
 						table.insert(unsure, "can't say how a `UIGridLayout` places what its constraint makes larger than its cell")
 					end
 					put(
@@ -986,7 +1263,33 @@ return function(S, letters)
 				end
 				for _, k in p.objects do
 					if not k.Visible then
-						leave_out(k, false, cw, ch, scale, here)
+						local kw, kh, by = celled(k)
+						local bound = bound_of(k)
+						local both = bound ~= nil and parts_of(k).UIAspectRatioConstraint ~= nil and (cw < bound.MinSize.X * scale or ch < bound.MinSize.Y * scale)
+						leave_out(k, both, kw, kh, scale * by, here)
+					end
+				end
+				return
+			elseif layout.ClassName == "UIPageLayout" then
+				-- Each page has the whole room, and they stand in a row behind and before the one that shows. While one that
+				-- shows is hidden the first stands there (0.753, 2026-12-31, `tests/screens/ordered.luau`).
+				local across = layout.FillDirection == Enum.FillDirection.Horizontal
+				local step = if across then w + udim(layout.Padding, w, scale) else h + udim(layout.Padding, h, scale)
+				local shows = table.find(p.shown, layout.CurrentPage) or 1
+				local long = math.max(0, #p.shown * step - udim(layout.Padding, if across then w else h, scale))
+				here.content = if across then Vector2.new(long, h) else Vector2.new(w, long)
+				if S.slides ~= nil and S.slides(layout) then
+					table.insert(unsure, "can't say where the pages of a `UIPageLayout` lie while they slide: wait for its `TweenTime`, or switch `Animated` off")
+				end
+				for i, k in p.shown do
+					local kw, kh, inner = size_of(k, w, h, scale, far_w, far_h)
+					local off = (i - shows) * step
+					put(k, px + (w - kw) * side_x + (if across then off else 0), py + (h - kh) * side_y + (if across then 0 else off), kw, kh, inner, here)
+				end
+				for _, k in p.objects do
+					if not k.Visible then
+						local kw, kh, inner = size_of(k, w, h, scale, far_w, far_h)
+						leave_out(k, false, kw, kh, inner, here)
 					end
 				end
 				return
@@ -999,15 +1302,11 @@ return function(S, letters)
 			local along, aside = if across then side_x else side_y, if across then side_y else side_x
 			local how = if across then layout.HorizontalFlex else layout.VerticalFlex
 			local cross = if across then layout.VerticalFlex else layout.HorizontalFlex
-			local flexes = layout.Wraps or how ~= Enum.UIFlexAlignment.None or cross ~= Enum.UIFlexAlignment.None
-				or layout.ItemLineAlignment ~= Enum.ItemLineAlignment.Automatic
-			for _, k in p.objects do
-				flexes = flexes or parts_of(k).UIFlexItem ~= nil
-			end
+			local flexes = flexes(x, layout)
 			local thick_all, long_all = 0, 0
 			local limited = false
 			for _, line in lines do
-				if flexes then
+				if flexes and not line.flexed then
 					flexed(line, whole, gap, how, scale, across)
 				end
 				thick_all += line.thick
@@ -1041,11 +1340,8 @@ return function(S, letters)
 			end
 			for _, line in lines do
 				for _, item in ipairs(line) do
-					local lean, thick, to = layout.ItemLineAlignment, item.thick, aside
-					if item.flex ~= nil and item.flex.ItemLineAlignment ~= Enum.ItemLineAlignment.Automatic then
-						lean = item.flex.ItemLineAlignment
-					end
-					local fills = lean == Enum.ItemLineAlignment.Stretch or lean == Enum.ItemLineAlignment.Automatic and cross == Enum.UIFlexAlignment.Fill
+					local thick, to = item.thick, aside
+					local lean, fills = leaning(layout, item.flex, cross)
 					if fills then
 						thick, to = line.thick, 0
 					elseif lean == Enum.ItemLineAlignment.Start then
@@ -1057,11 +1353,11 @@ return function(S, letters)
 					end
 					local bound, ratio = parts_of(item.x).UISizeConstraint, parts_of(item.x).UIAspectRatioConstraint
 					local low, top = if bound then bound.MinSize * scale else Vector2.zero, if bound then bound.MaxSize * scale else Vector2.new(math.huge, math.huge)
+					if fills and ratio ~= nil then
+						table.insert(unsure, SHAPED)
+					end
 					if thick ~= item.thick then
 						thick = if across then math.min(math.max(low.Y, thick), top.Y) else math.min(math.max(low.X, thick), top.X)
-						if ratio ~= nil then
-							table.insert(unsure, SHAPED)
-						end
 						to = if thick < line.thick then aside else to
 					end
 					item.thick, item.to = thick, to
@@ -1081,9 +1377,9 @@ return function(S, letters)
 					local own = parts_of(k).UIScale
 					local inner = scale * (if own then own.Scale else 1)
 					if across then
-						put(k, px + start, py + off, item.long, item.thick, inner, here)
+						put(k, px + start, py + off, item.long + item.past_w, item.thick + item.past_h, inner, here)
 					else
-						put(k, px + off, py + start, item.thick, item.long, inner, here)
+						put(k, px + off, py + start, item.thick + item.past_w, item.long + item.past_h, inner, here)
 					end
 					start += item.long + step
 				end
