@@ -636,6 +636,13 @@ fn way_of_sun(scene: &Scene) -> Vec3 {
 /// the racer's sea gets too bright, and why the two differ nobody knows.
 const GLARE: f32 = 0.2;
 
+/// How much of its light a low sun keeps, by how high it stands (1 is straight above), beside one at 0.62, where the known cards
+/// stand. Read off plain things in full sun: 0.92 at 0.133 (the evening), 0.977 at 0.227 (card 103), 0.98 at 0.25 (the racer),
+/// and 1.00 at 0.44 (card 170). One curve goes through all four. Lower than 0.129 nobody has measured it.
+fn of_low_sun(high: f32) -> f32 {
+    (high.max(0.) / high.hypot(0.0555) * 1.004).min(1.)
+}
+
 /// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
 /// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
 /// Between the two nobody has measured, so it fades from the horizon down to 12 degrees below, where a real sky is dark.
@@ -1582,7 +1589,7 @@ impl Drawer {
         let sun = Vec3::new(1., tune.sun_green, tune.sun_blue) * (Vec3::ONE + shift);
         let sun = sun * 3. / (Vec3::ONE + shift).element_sum();
         let bright = if ready.world.way.y > 0. {
-            scene.number("Brightness", 1.)
+            scene.number("Brightness", 1.) * of_low_sun(ready.world.way.y)
         } else {
             0.
         };
