@@ -203,3 +203,40 @@ test("who gets up comes to the knee over his hand and foot, which stay where the
     -- As long as he comes off how the rules have him lie: later it is a hand's breadth at most.
     expect(math.max(far[1], far[2]) < 0.25)
 }
+
+test("who starts leans into it, who halts leans back over the foot ahead of him, and both come to rest") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let leans = [0.0, 0.0, 0.0]
+    var ahead = 0.0
+    var rests = 0.0
+    var before: [CFrame] = []
+
+    for i in 1..300 {
+        walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, if i > 60 and i < 180 { 1 } else { 0 })), Walking(stop_in: 0.3, full_speed_in: 0.38), Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        let trunk = pose.joints[4].Position - pose.joints[1].Position
+        let lean = math.deg(math.atan2(-trunk.Z, trunk.Y))
+
+        if i == 60 {
+            leans[1] = lean
+        } else if i > 60 and i < 90 {
+            leans[2] = math.max(leans[2], lean - leans[1])
+        } else if i > 180 and i < 215 {
+            leans[3] = math.min(leans[3], lean - leans[1])
+            ahead = math.max(ahead, (pose.joints[1].Position.Z - math.min(pose.joints[17].Position.Z, pose.joints[21].Position.Z)) / METRE)
+        } else if i == 270 {
+            before = pose.joints
+        }
+    }
+
+    for (i, joint) in figure.pose.joints.enumerate() {
+        rests = math.max(rests, (joint.Position - before[i].Position).Magnitude / METRE)
+    }
+
+    expect(leans[2] > 15 and leans[2] < 35)
+    expect(leans[3] < -8 and leans[3] > -25)
+    expect(ahead > 0.15)
+    expect(rests < 0.03)
+}
