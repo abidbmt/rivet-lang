@@ -374,3 +374,35 @@ test("no foot spins, whichever way somebody goes, stops or looks meanwhile") {
         }
     }
 }
+
+test("a shooter who steps aside or back, turns round or kneels has a foot on the ground") {
+    for (name, walks, turns, kneels) in [
+        ("back", Vector2(0, -1), 0.0, false),
+        ("left", Vector2(-1, 0), 0.0, false),
+        ("right", Vector2(1, 0), 0.0, false),
+        ("round", Vector2.zero, math.pi / 2, false),
+        ("onto the knee", Vector2.zero, 0.0, true),
+    ] {
+        let near = Person()
+        near.arms.grip = .Ready
+        near.arms.aims = true
+        let figure = Drawn()
+        var hops = 0
+
+        for i in 1..180 {
+            let is_on = i > 30
+            walk(near.body, ground, WalkHands(there: true, walk: if is_on { walks } else { Vector2.zero }, aim: true, crouch: is_on and kneels, yaw: turns * math.clamp((i - 30) / 15, 0, 1)), how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+            -- The ball of a boot or its heel, whichever is lower.
+            let low = |ball: int| math.min(pose.joints[ball].Position.Y, pose.joints[ball - 1].Position.Y - 0.07 * METRE)
+
+            if i > 5 and math.min(low(BALLS[1]), low(BALLS[2])) > 0.03 * METRE {
+                hops += 1
+            }
+        }
+
+        print("{name}: both feet off the ground in {hops} of 180 frames")
+        expect(hops <= 3)
+    }
+}
