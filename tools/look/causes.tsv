@@ -30,7 +30,6 @@ farm	Hedge|Sward|Nettles	dark	Leaves and grass between us and the sun. In Roblox
 farm	^Shapes/kit\|(Wall1|Wall2)	light	Stones close to the eye are a little too light where a shadow lies on them.
 farm	^Shapes/kit\|(Wall1|Wall2)	*	Stone. Its bumps catch the light a little otherwise.
 farm	Kit/man	light	The gap between a soldier's arm and his pouches. Less light gets in there in Roblox.
-farm	Kit/man	shape	A soldier. The straps and seams on his vest are a little sharper in Roblox.
 farm	MeshGun	light	The rifle in the shade is a little too light in ours.
 farm	HouseFront|House	*	The ivy and the hedge before the house are a little thinner, and the stones a little darker in ours.
 farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
