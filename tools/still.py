@@ -162,6 +162,8 @@ def page(out, *sets):
     said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. Ours were drawn on {time.strftime('%-d %B %Y')}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.2f} % off."
     if len(sources) > 1:
         said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
+    if look.brought():
+        said += " The clouds of the road's and the evening's sky are Roblox's own picture, used for this comparison only."
     with open(os.path.join(out, "pairs.json"), "w") as f:
         json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "games": games, "pairs": pairs}, f, indent=1)
     shutil.copyfile(os.path.join(TOOLS, "watch", "still.html"), os.path.join(out, "index.html"))
