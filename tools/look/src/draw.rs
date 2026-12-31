@@ -243,6 +243,8 @@ pub struct Ready {
 #[derive(Default)]
 struct Calls {
     seen: Vec<Call>,
+    /// The leaves that throw a shadow: they darken what is beside them, too, and grass that throws none doesn't.
+    dims: Vec<Call>,
     clear: Vec<Call>,
     suns: [Vec<Call>; 3],
     /// Whether something that throws a shadow moved in what each of the sun's pictures sees: Roblox draws a picture of
@@ -1660,6 +1662,9 @@ impl Drawer {
                 if !part.casts || part.clear > 0.5 || stain {
                     continue;
                 }
+                if shape.holed && leaves && sees(&seen, at, far) {
+                    call(&mut calls.dims, lies, n, true, 0);
+                }
                 for (k, sun) in suns.iter().enumerate() {
                     // From far away only what is large still throws a shadow that one sees.
                     if sees(sun, at, far) && far > [0., 0.6, 2.5][k] {
@@ -1981,8 +1986,9 @@ impl Drawer {
             shadows.push((layer(&lamp_t, k), &faces[k], list, false, "lamp"));
         }
         shadows.push((layer(&roof_t, 0), &world.above, &calls.above, true, "roof"));
-        // Leaves and grass darken nothing beside them: seen in the evening's grass.
-        shadows.push((layer(&first_t, 0), shut, &calls.seen, true, "first"));
+        // Leaves darken each other and what they stand on, like all else: read off the farm's hedges and card 52.
+        let first: Vec<Call> = calls.seen.iter().chain(&calls.dims).cloned().collect();
+        shadows.push((layer(&first_t, 0), shut, &first, true, "first"));
         for (target, from, list, soil, what) in &shadows {
             let from = self.buffer(bytemuck::bytes_of(*from), Use::UNIFORM);
             let only = self.bind(&self.pipes.one, &[from.as_entire_binding()]);

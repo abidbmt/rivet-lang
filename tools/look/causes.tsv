@@ -68,3 +68,5 @@ road	^made	*	Road and meadow. Their light is right to 2 of 255, but single stone
 farm	Sward|Grass|Nettles	*	Grass. Each blade stands where it stands in Roblox, only its light is off by a hair.
 farm	FarGreen|Hill	*	The haze before the far hills is off by a hair.
 farm	^$	*	Many small things, each off by a hair: nothing one would notice.
+farm 4	LogCaps	light	The ends of the logs, a tenth too light in ours. Nobody knows why yet.
+evening 6	Kit/man	shape	The soldiers and the hills behind them: a hair softer in ours at each edge.

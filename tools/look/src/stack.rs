@@ -116,8 +116,8 @@ fn written(light: u32, lights: &[u32; 256]) -> u8 {
     }
 }
 
-/// Half as long and high. In a picture that is seen it is light that is added up, and what shows weighs more than what is
-/// clear, so that no leaf gets a rim.
+/// Half as long and high. In a picture that is seen it is light that is added up, and what is clear counts as much as what
+/// shows: Roblox's far hedges have the color of the clear dots between their leaves in them, too.
 fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
     let (w, h) = ((from.width() / 2).max(1), (from.height() / 2).max(1));
     let (long, high) = (from.width() as usize, from.height() as usize);
@@ -125,25 +125,20 @@ fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
     let mut out = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h as usize {
         for x in 0..w as usize {
-            let (mut sum, mut shown, mut plain) = ([0u64; 3], 0u64, [0u64; 3]);
+            let (mut sum, mut shown) = ([0u64; 3], 0u64);
             for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                 let i = ((y * 2 + dy).min(high - 1) * long + (x * 2 + dx).min(long - 1)) * 4;
-                let a = raw[i + 3] as u64;
-                shown += a;
+                shown += raw[i + 3] as u64;
                 for k in 0..3 {
                     let v = raw[i + k];
-                    let v = if seen {
+                    sum[k] += if seen {
                         lights[v as usize] as u64
                     } else {
                         v as u64
                     };
-                    sum[k] += v * a;
-                    plain[k] += v;
                 }
             }
-            for k in 0..3 {
-                let by = sum[k].checked_div(shown).filter(|_| seen);
-                let by = by.unwrap_or(plain[k] / 4);
+            for by in sum.map(|s| s / 4) {
                 out.push(if seen {
                     written(by as u32, lights)
                 } else {

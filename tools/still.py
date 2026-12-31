@@ -236,7 +236,7 @@ def cards(out, which=None):
     turf = open(os.path.join(kit, "Turf.rbxmx")).read()
     stone = re.search(r'<Content name="ColorMap">.*?</Content>', open(os.path.join(kit, "Stone.rbxmx")).read())[0]
     squares = f'<Content name="ColorMap"><url>rbxasset://{MARKS}</url></Content>'
-    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0)):
+    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0), ("StoneRegular", stone, 0)):
         text = re.sub(r'\s*<Content name="(Normal|Roughness)Map">.*?</Content>', "", turf)
         text = re.sub(r'<Content name="ColorMap">.*?</Content>', picture, text)
         text = re.sub(r'(name="MaterialPattern">)\d', rf"\g<1>{pattern}", text)
@@ -258,7 +258,7 @@ def cards(out, which=None):
 def round_of(place, only, known):
     """The list for whoever sits at the PC."""
     marks = set(only) & {104, 105, 106, 107}
-    waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5}
+    waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5, 110: 5, 112: 6, 113: 6, 114: 6, 115: 6, 116: 6, 117: 5, 118: 5, 119: 5}
     # Two seconds for a picture beside the card's own wait: 34 cards took 124 s on 30 December 2026, by the times in their files.
     takes = sum(waits.get(n, 1.8) + 2 for n in only) / 60
     copy = f"""5. Copy `marks.png`, which lies beside the place, to `content\\{MARKS.replace("/", chr(92))}` in the folder of the Studio that runs. It is a picture that `watch/corners.py` makes, 8 x 8 numbered squares. Nothing is uploaded.
