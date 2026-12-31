@@ -251,6 +251,9 @@ test("a player who stands in a gap keeps nobody from going through it") {
     let me = who_is(ana)!
     let mate = evening.of_squad(1).find(|man| man.player == nil and man.role == .Rifleman)!
 
+    -- Of no squad, so that no leader calls him elsewhere twice a second: each time he would work out a new way.
+    mate.squad = 0
+
     for stands in [metres(-237.2, 18), metres(-237.6, 16), metres(-238, 16.2), metres(-237, 14.5)] {
         for from in [metres(-237, 14), metres(-237, 19), metres(-237, 23)] {
             puts(mate, from)
