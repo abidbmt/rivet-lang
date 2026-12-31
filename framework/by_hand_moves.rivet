@@ -1,16 +1,17 @@
 -- The movements that `rivet.by_hand` plays, made by hand: key poses said in words, and the weight of the body between them.
 -- Nobody was recorded for them. Thirty pictures for a second, 66 numbers in each, two characters for a number.
 
--- `stride` is the ground for two steps, in metres, `speed` metres a second, and `eye` where the head is over the hips, ahead.
+-- `stride` is the ground for two steps, in metres, `speed` metres a second, and `down` the share of it that a foot stands.
 pub struct Written {
     name: string
     speed: number
     stride: number
+    down: number
     rows: [string]
 }
 
 pub let WRITTEN = [
-    Written(name: "walk", speed: 1.7, stride: 1.55, rows: [
+    Written(name: "walk", speed: 1.7, stride: 1.55, down: 0.57, rows: [
         "PIYSPwNtM}P$Q-QCQaNTQZO5P@OXOVP8OXOZO)L>M6]cS'RtUIaMPWKwbmXBNMP7SuTzV*T(eUI/OIJr;VPgUcOzP$MhPGO~PJQZP;Q]P0P2M,PSPgLAR.OYONOCNfT_PFO^",
         "PHY]P|NrN8OzPzQGQgNPQMOCPEOUOSP;OUOVOJLDMP]QRkRwTtaKPWKob^XSN[P>SiTWUsT&eSISOIJy;GPRU6OgP=MiPFP$OAQ`O~QxP7P:MmP]PdJ[Q}OdMcOiNmS^P>Od",
         "PFYgQ%NzNIP0PdQCQTNFQ@ODPKOVOVPAOUOWOrLFMs]2RURuTRaJPWKkbPXhNlPBSbT?UhT#eKIyOJK';=P8TMOVPAMxPHOzN`QZOpR1P@PAO$PSPQI)QXOrLmOzO$RdP4Ok",
@@ -39,7 +40,7 @@ pub let WRITTEN = [
         "PJYwQ3N|NHO,PcQ,RLN9QKOEPLO`OaPJO^O`NeKxLu]kS@RHVJaOPWKyc-WnN8O}SbUzV^T#e;HSOMJn;qQ*V4P/P+K4P/P.QMQ#PIQ0P'O~MgPhQ2MtRAOeP'NNN;TMPFO[",
         "PIYkQ*NuN1ORPpQ<R+NEQVO@PHO[O^PBOZO_NqL,M$]mS4R]UvaMPWKwb}X&NAP.SmUJV@T$eJHlOKJo;cP|V)P*P%LcP=P*Q/QBPGQDP*P*MEPbP}MBR=O`ObNtNHTePFO[",
     ]),
-    Written(name: "jog", speed: 2.8, stride: 2.04, rows: [
+    Written(name: "jog", speed: 2.8, stride: 2.04, down: 0.38, rows: [
         "P#Y]QxNQN4P|O~Q>O1MpQ<PgQ@OOOhQ8OOOiQ2KPLkVtJ,OJ_'_8PWY0j/ULOCQ.R[Q,UFT'dKOAOIRM;eNWVGOFO@L=PKPNPeP`OjQ_P9P8OaQ,PbEBPJOVKyP1OLPQP0P$",
         "OyYiR#NTNOP^OpQ+O<MbQ$PmQCO_OrQ<O^OlQ1KLLmVwJ3OG^n_6PWY2j;UNODQ3RXQ3UDT%d:O?OIRO;^NPU*OGOuLcPXPTP:PXOCQqPAP@PdQ3Q(C;PPO`LMP1O]PRP,P&",
         "OsYiR%NUNoP0OsPkOUM^P`PzQ;OpOvQ7OmOlQ.KRLnVvJ=OF^f_+PWY2jIUOOKQ;R[Q<UJSyd,ODOIRR;VNST'O@PYLNP`P_PAPPO?Q}PEPGQfQ?QfA9PNOsM+P-OgPYP)P'",
@@ -63,7 +64,7 @@ pub let WRITTEN = [
         "P,Z,R5N0NZPEOiQBOaMkQ:PzQTO@OhQHOAOjQ8KHLxVqJ0O9^p_,PVY,jRUWOSQ>R_Q'UVSxd;OIOKRL;cO*X<O2NUGFP)P@Q;POP2Q4P,P)NrQ3P)J(P=OHL;P3O(Q&P>Ou",
         "P(YxR+N@NGPcOmQEOEMjQ?PrQMOEOkQBOFOkQ7KGLsVtJ-O@^t_6PVY*jAUROIQ5RZQ'ULS~dDOCOKRJ;cNnWPO?NqJ2P;PIQ0PZP&QGP2P0O4Q0PBGiPEONKtP3O<P`P6O|",
     ]),
-    Written(name: "run", speed: 4.8, stride: 3.0, rows: [
+    Written(name: "run", speed: 4.8, stride: 3.0, down: 0.28, rows: [
         "OoYNRbM=MpPVR.RFMeJCP5RYREO.O[R?O)OXOlK<K@V'LPOYeWZePWWOewRyOPQ4RMQKTPSwe_QmOIUJ:ILlX>OKO_K`Q)PIP*PMOrQcPAP@Q/PXQ<?-PTOpLGPMOsPhP*P&",
         "OhYZRoM9NZP*QyQsMlJ5OURbRDOIOhR?O@O`OdK7K@V(LfOPeQZmPUWNf&S$OOQ+RMQmTgSreIQYOJU>:NLbVxOOPUJ~PqP`P5PEOMR*PFPFRtPiQ%<sPMOnL|P7OsPjP&P'",
         "ObY_R}LvOZOdR%Q6MuJNN`RQRKOgOnRBO[OcOeK9K@UxLyOFebZrPWWUf-S.OJP}RVR8T~SdeCQLOKU*:gLTUHO7Q@JdPAPYQsP>O<RLPEPFUDPbPq;>PHOZM^P*OnPlP#P'",
@@ -84,7 +85,7 @@ pub let WRITTEN = [
         "OzZ/RwLsN'P$QjRoNKJ2PNRjR^NgOSRZNjOWPFK0KeUXL5ONe4ZbPJW_fDS:ONQaRYQ(T%Sfe[QzOTUE:hM#[3O.NZFxPaP5P9PFP7Q3P2P0PQPBQ7DtPUOkKrPyOzPuP5O}",
         "OvYqRnM.MuP@QrReN(J4PJReRQNvOXRMNuOXP(K3KNUvLAOUe@ZePPWUf0S*OPQIRQQ4T9Sqe]QsOOUI:RLvYpO?N|IwP}P<P1PNP*QGP:P8PXPQQ:AvPTOoK~P`OyPjP/P$",
     ]),
-    Written(name: "crouch", speed: 1.4, stride: 1.12, rows: [
+    Written(name: "crouch", speed: 1.4, stride: 1.12, down: 0.6, rows: [
         "PlWkSMKcNqQ1R?OqRmK#RgN#RxOjOaRoO[OUPAM0MK^7K*S9^L`WPWQKfrSFNrOATrQ3TBWTk_J|OINk:AS|_yOiP,@eP<PAUaOgO6RBP)P+V@O~NW@rQyODU}O6P7U#P4O[",
         "PgWeSOK_NkPqR=OwRtK)RiNAS#OjOeRnOWOOPOM6MM^.K8SH^J`IPWQ:fmSGO*OETjQ4TGW]k`K3OINa:&S}_TOxPE@7P>PNV.P)NwRCP4P7VTO}O,?iQQOLTOOjP)T[P<O`",
         "PcWcSQK[NmPXR>OrRwK,RgNZS%OkOiRmOTOMP_M8MQ]yKGSR^D`>PWQ)fjSJO8OITcQ8TKW`k[KCOINS9iSw^~P&Pd?|P5PVVCPNNeRBP>PAVtOzOS>rQ.OURJP2OrSgP=Og",

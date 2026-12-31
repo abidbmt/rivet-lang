@@ -99,6 +99,9 @@ let MOVES = WRITTEN.map(|one| read(one.rows))
 pub struct Made {
     numbers: [number]
 
+    -- For which share of a stride each foot is on the ground.
+    down: number
+
     -- Its joints in the order of `rivet.figure`, for a body that stands at `place`.
     fn placed(self, place: CFrame) -> [CFrame] {
         let all = self.numbers
@@ -128,12 +131,14 @@ pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
     let runs = run_share(speed)
     let fast = math.clamp((speed - WRITTEN[2].speed) / (WRITTEN[3].speed - WRITTEN[2].speed), 0, 1)
     let all: [number] = table.create(WIDE, 0)
+    var down = 0.0
 
     for (i, much) in [(1 - runs) * (1 - crouch), runs * (1 - fast) * (1 - crouch), runs * fast * (1 - crouch), crouch].enumerate() {
         if much > 0.001 {
             MOVES[i].add(all, stride, much)
+            down += WRITTEN[i].down * much
         }
     }
 
-    Made(numbers: all)
+    Made(numbers: all, down: down)
 }

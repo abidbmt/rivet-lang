@@ -1101,6 +1101,18 @@ struct ByHand {
     legs: number = 0
     arms: number = 0
     off: Vector3 = Vector3.zero
+
+    -- The speed that says which movement it is, in metres a second: from one to another it takes a moment.
+    speed: number = 0
+
+    -- Of each foot: where it stands, and how far that is from where the movement has it.
+    left: Stood = Stood()
+    right: Stood = Stood()
+}
+
+struct Stood {
+    at: Vector3? = nil
+    off: Vector3 = Vector3.zero
 }
 
 -- A soldier's body on one screen.
@@ -1690,6 +1702,14 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
 let BY_HAND_IN = 0.25
 let ARMS_IN = 0.3
 
+-- How fast the speed goes along that picks the movement, in metres a second in a second. Who stops is still a runner for a
+-- moment, and doesn't pass through the walk's arms.
+let GOES_ALONG = 5
+
+-- How far a foot stands from where the movement has it, in studs, before it is let go; and how fast it comes back to it.
+let STANDS_OFF = 0.7
+let COMES_BACK = 12
+
 -- Steps that were made by hand, over the pose that the rules gave. Those rules go on beneath, in the same step, and have the
 -- body back whenever there is no such movement: to a side, backwards, on stairs, turning, with the sight at the eye.
 fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
@@ -1712,10 +1732,13 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
         return
     }
 
+    mine.speed = if first or mine.legs <= dt / BY_HAND_IN { speed } else { mine.speed + math.clamp(speed - mine.speed, -GOES_ALONG * dt, GOES_ALONG * dt) }
     let pose = figure.pose
     let was = pose.joints
+    let stride = near.body.stride + feet.ahead
+    let moment = pose_at(mine.speed, near.body.crouch, stride)
     let place = hips + Vector3(body.feet.X, figure.height, body.feet.Z)
-    let made = pose_at(speed, near.body.crouch, near.body.stride + feet.ahead).placed(place)
+    let made = moment.placed(place)
 
     -- The head stays over the same place on the ground.
     let gap = hips.VectorToObjectSpace((was[5].Position - made[5].Position) * Vector3(1, 0, 1))
@@ -1736,12 +1759,30 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
         })
     }
 
-    -- A leg ends where its foot is, on this ground.
-    for (at, foot) in [(14, feet.left), (18, feet.right)] {
+    -- A leg ends where its foot is, on this ground. While it carries, that stays the same place.
+    for (at, foot, stood, begins) in [(14, feet.left, mine.left, 0.0), (18, feet.right, mine.right, 0.5)] {
         let hip = joints[at].Position
         let knee = joints[at + 1]
-        let rises = Vector3(0, foot.print.Y - place.Y, 0)
-        let ankle = was[at + 2].Position.Lerp(made[at + 2].Position + off + rises, share)
+        let by = off + Vector3(0, foot.print.Y - place.Y, 0)
+        let ball = made[at + 3].Position + by
+        let t = (stride - begins) % 1 / moment.down
+
+        if t > 0.12 and t < 0.9 {
+            let there = stood.at ?? (ball + stood.off)
+            let gap = (there - ball) * Vector3(1, 0, 1)
+            stood.off = if gap.Magnitude > STANDS_OFF { gap.Unit * STANDS_OFF } else { gap }
+            stood.at = ball + stood.off
+
+            -- And the rules go on from there, when they have him back.
+            if foot.step < 0 and share > 0.5 {
+                foot.print += (ball + stood.off - foot.print.Position) * Vector3(1, 0, 1)
+            }
+        } else {
+            stood.at = nil
+            stood.off *= math.exp(-dt * COMES_BACK)
+        }
+
+        let ankle = was[at + 2].Position.Lerp(made[at + 2].Position + by + stood.off, share)
         let right = joints[at].RightVector + knee.RightVector
         let (bends, ends) = bent(hip, ankle, THIGH, SHIN, right.Cross(ankle - hip))
         let toe = joints[at + 2].PointToObjectSpace(joints[at + 3].Position)
