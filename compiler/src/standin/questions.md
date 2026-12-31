@@ -36,11 +36,10 @@
 | Where does the default camera stand behind a character who hasn't moved the mouse? | 12.5 studs behind the root and 4 above it, looking at the head |
 | How high is the top bar, and what is `ViewportDisplaySize`, on a computer's 1280 by 720 window? | 58 pixels, and `Medium` |
 | And on a whole screen of 2560 by 1440? | `Large`: a screen that `fit()`s is drawn half as large again (the app, 2026-12-29) |
-| `CFrame:Lerp` between two CFrames that face apart, half a turn: which way round? | A gap: the side stops |
 
 Asked already, of a real client (Studio 0.752, 1 and 105 ms ping, 2026-12-24): **an Instance sent by a remote in the moment it was made arrives as `nil`**, 100 times of 100, and so does one too far away to be streamed in. Sent as an `InstanceHandle`, alone or in a table beside a buffer, `Get()` had it as the handler ran, 300 times of 300; `Wait` gave one put into the Workspace a second later. One in ServerStorage, one destroyed at once and one 6,000 studs away never came. A handle takes the bytes of a plain Instance: 163 of either fit in one unreliable call.
 
-Asked already, of Roblox 0.751 on a server (2026-12-24, `tests/standin/probe.luau`): `CFrame:Lerp` turns about one axis at an even speed, and the answers are in `probe.roblox`.
+Asked already, of Roblox 0.751 on a server (2026-12-24, `tests/standin/probe.luau`): `CFrame:Lerp` turns about one axis at an even speed, and the answers are in `probe.roblox`. Between two that face apart by half a turn, `learned.roblox` has which way round it goes.
 
 Asked too, of Roblox 0.751.0.7511604 on a server of the test place (2026-12-24): **an event runs its handlers newest first**, the last one connected before the others. It is so for every event that could be asked about there:
 

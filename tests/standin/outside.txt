@@ -4,7 +4,6 @@ Before a line is added: which fault of ours could this difference hide?
 "OURS, TO MEND" is a fault of the test server that a real server showed, and "TO ASK" one that no real server was asked about yet: they go once they are mended.
 
 audio_mixer :: moves within a frame :: sound comes in whole blocks in Roblox, here it moves on with each frame
-audio_player :: .* => \(1 answers missing, and ours ends with: .*`AudioPlayer:Cancel`\) :: OURS, TO MEND: an `AudioPlayer` that starts to play doesn't fire `Changed` for `IsPlaying`. Roblox's server does, at the start and the end (asked 2026-12-31)
 block_negative_growing :: past the top size 1, 2, 1 gradient 1 Slab :: a growing box that only just comes to lie on the whole of a face: which of its points Roblox names is a matter of the last digit
 bulk_move_args :: bulk  :: Studio on Windows looks at the last argument first, the server at the first (`reset` asks the server)
 capability_property_names :: LoadDefaultChat table :: a task has the rights of Open Cloud, a script in a game hasn't
@@ -13,7 +12,6 @@ chunk_sharing :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./t
 chunknames :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't
 core_services :: (\w+) get .* => \1 get-error '\w+' is not a valid Service name :: Studio has this service, Roblox's server hasn't (`named` asks the server for every name)
 core_services :: \(nothing\) => \w+ find error '\w+' is not a valid Service name :: Studio has these three, a game's server hasn't: the line above it in the file already says so
-cstack_limit :: \(nothing\) => \./server\.luau:\d+: too many results to unpack :: OURS, TO MEND: `task.delay` and `task.defer` with 7,999 more arguments end the whole test server. Roblox's server passes them on (asked 2026-12-31)
 data_model_write_price :: (.*) by .* quiet writes? (true|false) => \1 by .* quiet writes? (?!\2)(true|false) :: now and then: how long one write takes beside another, measured on the machine that runs it
 datatype_errors :: (method (Vector2|CFrame|UDim2)[.:](Cross|Lerp) \| )none error Argument [23] missing or nil .* => \1none error Argument [12] missing or nil .* :: Studio on Windows looks at the last argument first, the server at the first (`miscalled` asks the server)
 description_children :: .*new: AccessoryDescription\[Unknown 0 false 0 1 .* => .*new: AccessoryDescription\[Unknown 0 false 0 \? .* :: `AccessoryDescription.Puffiness`, which the stand-in says it lacks, and the file writes a question mark
@@ -25,7 +23,6 @@ docs_lighting_conflict :: default-Ambient :: the place's own setting: ours are t
 docs_lighting_conflict :: default-GlobalShadows :: the place's own setting: ours are those that Rivet writes into a game's place
 docs_lighting_conflict :: default-OutdoorAmbient :: the place's own setting: ours are those that Rivet writes into a game's place
 docs_lighting_conflict :: default-ShadowSoftness :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
-docs_random :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./server\.luau:\d+: attempt to call a nil value\) :: OURS, TO MEND: `Random.new` with a seed beyond 2^53 fails. Roblox's server takes 0 for it and warns (asked 2026-12-31)
 docs_sound_service_conflict :: respectfiltering-default :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 docs_starter_player :: use-jump-power :: the place's own setting: the one that was asked is an old one, ours is a new one (`begins` asks a new one)
 engine_functions_require :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which a task and the stand-in haven't

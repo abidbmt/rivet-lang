@@ -234,7 +234,7 @@ def change():
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {\n", HEARD + "class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {\n")
-    plays = '\t\t\tif name == "Play" then\n\t\t\t\tr.props.IsPlaying, r.starts, r.stops = true, at, nil\n'
+    plays = '\t\t\tif name == "Play" then\n\t\t\t\tr.starts, r.stops = at, nil\n'
     put("server.luau", plays, NOTED + plays)
     put("server.luau", "methods.Emit = nothing\n", FUMES)
     put("server.luau", "\tif parent ~= nil then\n\t\tset_parent(i, parent)\n\tend\n\treturn i\n", TRAILS)
