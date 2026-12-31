@@ -388,13 +388,15 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves and grass take no part in it: the evening's grass is as light at its foot as above.
   let near = touched(w, up, sky_share == 1.0);
   light *= near;
-  var c = matt * light;
 
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
   let mirrored = mix(vec3f(0.04), base, metals) * share.x + share.y;
-  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z * near;
+  // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
+  // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
+  var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
+  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
@@ -483,11 +485,11 @@ const GLOSSED = 1.25;
 // it finds out itself how far apart two dots lie, and smeared slanted floors sideways here.
 const ALONG = 8.0;
 struct Slant { way: vec2f, many: i32, level: f32 };
-fn slant(dx: vec2f, dy: vec2f) -> Slant {
+fn slant(dx: vec2f, dy: vec2f, most: f32) -> Slant {
   let long = select(dy, dx, length(dx) > length(dy));
   let much = max(length(long), 0.0000001);
   let wide = abs(dx.x * dy.y - dx.y * dy.x) / much;
-  let many = clamp(ceil(much / max(wide, 0.0000001) - 0.1), 1.0, ALONG);
+  let many = clamp(ceil(much / max(wide, 0.0000001) - 0.1), 1.0, most);
   return Slant(long / many, i32(many), log2(max(much / many, wide) * 1024.0));
 }
 fn read(from_: texture_2d_array<f32>, uv: vec2f, layer: i32, s: Slant) -> vec4f {
@@ -499,7 +501,7 @@ fn read(from_: texture_2d_array<f32>, uv: vec2f, layer: i32, s: Slant) -> vec4f 
 }
 
 fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
-  let s = slant(dx, dy);
+  let s = slant(dx, dy, ALONG);
   let soft = Slant(s.way, s.many, s.level + BIAS * clamp(s.level - 0.5, 0.0, 1.0));
   if (!pieces) {
     return Grain(
@@ -555,8 +557,11 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   return leaned(up, t * k, -s * k, bump);
 }
 
-// What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
+// What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm, as long as it is
+// near: from 300 studs on it gets all of it but a thousandth, by which `lit` still knows it. Read off the farm's and the road's
+// hedges, grass and fields, which were right 40 studs off and 5 to 10 % too dark far away.
 const SOFT_SKY = 0.75;
+fn sky_of_soft(far: f32) -> f32 { return mix(SOFT_SKY, 0.999, smoothstep(30.0, 300.0, far)); }
 // Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
 // through, and is drawn after the sky.
 const FIRM = 0.8;
@@ -672,7 +677,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   n *= side;
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
-  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), select(1.0, shines_at(q, kind), kind == 0));
+  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, sky_of_soft(far), kind == 6), select(1.0, shines_at(q, kind), kind == 0));
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 
@@ -741,8 +746,13 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
 // How sharp the ground's borders are, and how many steps the usual height of a spot has (`height.rs`).
 const NEARER = 8.0;
 const STEPS = 32.0;
-// The ground's pictures are never seen finer than 512 dots for a tile.
-const COARSE = 1.0 / 512.0;
+// The ground's pictures are never seen finer than 512 dots for a tile, which is their first smaller step.
+const COARSE = 1.0;
+// Where one looks along the ground, its pictures are read at up to four spots, like a floor's at eight, and a little softer. Read
+// off the evening's turf, which lies in the same places here and there: 120 studs away it was 0.71 alike and is 0.85, and its
+// finest grain was 0.59 as strong as Roblox's and is 0.98. The driver's own way smeared it sideways.
+const GROUND = 4;
+const SOFTER = 0.8;
 // The ground, whose corners are each of a material of their own.
 struct G {
   @builtin(position) at: vec4f, @location(0) @interpolate(perspective, centroid) w: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) share: vec3f,
@@ -778,20 +788,30 @@ struct G {
   let alike = all(f.layer == f.layer.xxx) && all(f.a == f.b) && all(f.a == f.c);
   var g = Grain(vec3f(0.0), vec3f(0.0), 0.0);
   var sum = 0.0;
+  let along = slant(ux, uy, f32(GROUND));
+  // So many spots each time: a number that differs from dot to dot stops the driver here.
+  let apart = along.way * f32(along.many - 1) / f32(GROUND - 1);
   for (var k = 0; k < 3; k++) {
     let near = NEARER * log(max(f.share[k], 0.0001) / most);
     if (near < -12.0 && !alike) { continue; }
     let s = 1.0 / f.studs[k];
     let at = uv * s - spots[k];
     let layer = f.layer[k] - 1;
-    let wide = max(COARSE / max(max(length(ux), length(uy)) * s, 0.000001), 1.0);
-    let x = ux * s * wide; let y = uy * s * wide;
-    let bump = textureSampleGrad(bumps, smooth_, at, layer, x, y);
+    let level = max(along.level + log2(s) + SOFTER, COARSE);
+    var bump = vec4f(0.0);
+    var color = vec3f(0.0);
+    var rough = 0.0;
+    for (var i = 0; i < GROUND; i++) {
+      let on = at + apart * s * (f32(i) - 0.5 * f32(GROUND - 1));
+      bump += textureSampleLevel(bumps, smooth_, on, layer, level) / f32(GROUND);
+      color += textureSampleLevel(colors, smooth_, on, layer, level).rgb / f32(GROUND);
+      rough += textureSampleLevel(roughs, smooth_, on, layer, level).r / f32(GROUND);
+    }
     let high = (bump.w * 255.0 - 128.0) / STEPS;
     let share = select(exp(near + rises[k].x * high + rises[k].y), f.share[k], alike);
-    g.color += share * WORN * textureSampleGrad(colors, smooth_, at, layer, x, y).rgb * tints[k];
+    g.color += share * WORN * color * tints[k];
     g.bump += share * (bump.xyz * 2.0 - 1.0);
-    g.rough += share * textureSampleGrad(roughs, smooth_, at, layer, x, y).r;
+    g.rough += share * rough;
     sum += share;
   }
   let base = g.color / sum * W.tune[1].y;
