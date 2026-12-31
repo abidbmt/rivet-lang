@@ -1187,12 +1187,6 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             return Ok(stories.iter().all(|o| o.passed));
         };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
-        // What a player's side lacks here is said first: one that stops there
-        // could leave every test passing.
-        if let Some((module, _)) = &plan.roblox {
-            let lacks = rivet::standin::lacks(&plan.program, module, &f, &luau_binary())?;
-            eprint!("{lacks}");
-        }
         // What the game keeps of its place is in the world its tests on
         // Roblox start in, as in the place it builds.
         if path.is_dir() {
@@ -1243,7 +1237,14 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     .collect();
                 // Roblox plays its tests while the stand-in plays its own.
                 let real_place = if roblox { Some(place()?) } else { None };
-                let (stand_in, real) = std::thread::scope(|s| {
+                let (stand_in, real, lacks) = std::thread::scope(|s| {
+                    // What a player's side lacks here is said before any
+                    // outcome: one that stops there could leave every test
+                    // passing.
+                    let lacks = s.spawn(|| {
+                        rivet::standin::lacks(&plan.program, module, &f, &luau_binary())
+                            .map(|lacks| eprint!("{lacks}"))
+                    });
                     let real = real_place.filter(|_| !run.next && !run.switches).map(|at| {
                         let (picks, asks) = (&picks, &asks);
                         s.spawn(move || {
@@ -1253,8 +1254,10 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                     let stand_in =
                         rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
                     let real = real.map(|r| r.join().expect("the run on Roblox doesn't panic"));
-                    (stand_in, real)
+                    let lacks = lacks.join().expect("asking the stand-in doesn't panic");
+                    (stand_in, real, lacks)
                 });
+                lacks?;
                 let (stand_in, counted) = stand_in?;
                 side_lines = counted.client.zip(plan.client.as_ref().map(|c| &c.map));
                 // Lines are the program's in both, so they are one count.
