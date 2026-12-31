@@ -321,3 +321,28 @@ test("one's own legs take the steps that others see, and the hands stay on the r
         }
     }
 }
+
+-- A runner's foot swings with 11 metres a second at most. Legs that lose their step and catch up go with 15 and more.
+test("no foot jerks when a runner turns, lets go for a moment, or halts and sets off again") {
+    for (lets_go, turns) in [(0, 0.6), (0, -0.6), (9, 0.0), (18, 0.0), (30, 0.0), (45, 0.0)] {
+        for at in [120, 126, 132, 138, 144, 150] {
+            let near = Person()
+            near.arms.grip = .Ready
+            let figure = Drawn()
+            let was = [Vector3.zero, Vector3.zero]
+
+            for i in 1..260 {
+                let goes = i < at or i >= at + lets_go
+                let yaw = math.clamp((i - at) / 20, 0, 1) * turns
+                walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, if goes { 1 } else { 0 }), run: true, yaw: yaw), how.walking, Limits())
+                let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+                for (k, ball) in BALLS.enumerate() {
+                    let here = pose.joints[ball].Position / METRE
+                    expect(i < 100 or (here - was[k]).Magnitude * 60 < 13.5)
+                    was[k] = here
+                }
+            }
+        }
+    }
+}
