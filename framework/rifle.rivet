@@ -469,7 +469,9 @@ pub struct Rifle {
 let LEVEL_FOR = 1.6
 let LEVEL = 0.9
 
--- One step, after the body's own. `seed` is the thing's id, and `tick` the step's.
+-- One step, after the body's own. `seed` is the thing's id, and `tick` the step's. The arms and the gun in them, the dearest
+-- part of it, move on in every step, or only in each second one with `every: 2`: for a computer's soldier, whose sight nobody
+-- looks through.
 pub fn handle[G: Walls](
     rifle: Rifle,
     ground: G,
@@ -481,6 +483,7 @@ pub fn handle[G: Walls](
     limits: Limits,
     seed: int,
     tick: int,
+    every: int = 1,
 ) -> Did {
     let Limits(may) = limits
     let Handling(walking, aiming, gun) = how
@@ -501,7 +504,9 @@ pub fn handle[G: Walls](
         rifle.hold.stays_level = LEVEL_FOR
     }
 
-    rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
+    if (tick + seed) % every == 0 {
+        rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT * every, step: true)
+    }
 
     -- The body behind the gun is pushed round and up, and the look with it.
     if walk.there {

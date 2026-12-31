@@ -93,6 +93,9 @@ pub struct Kept {
 
     -- Nothing hurts them: whoever tries things out typed "safe".
     safe: bool = false
+
+    -- The arms with the rifle in them move on in each so-manieth step.
+    arms_every: int = 1
 }
 
 -- What a player, or a bot, wants.

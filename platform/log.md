@@ -19,6 +19,16 @@ The lines at the top are the bookmarks. `checked` is the day every source was la
 
 ## Entries, newest first
 
+### 2026-12-31, later: native code is off on Roblox since 8 December
+
+Found by measuring, not by the watch: the farm's server ran no faster with its busiest functions marked `@native`.
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-08, 2026-12-12 | ["Native code gen disabled?"](https://devforum.roblox.com/t/5023237), two answers by an engineer of Roblox | "Native code generation has been disabled because important issues with it have been found and require a fix." The new date is the release of 5 January. | **Slower**: every server runs our games as bytecode until then. A row in the [finds](finds.md) wakes on 6 January. |
+
+Measured on a live server with a player, Roblox 0.753.0.7530003: six scripts of 90 to 1,800 functions, all marked, 0.25 to 4.7 MB of native code by Luau's own count. In each a marked loop took 2.3 to 2.5 ms, and the same loop without the mark 2.3 to 2.6. So how much room Roblox gives a script can't be measured before it is back. The watch reads engineers' answers from now on ([watch.md](watch.md)).
+
 ### 2026-12-31: daily run, nothing new from Roblox, and two tests of the farm that only fail there
 
 One day since the run of 2026-12-30. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens, shows or speeds up anything.** Roblox still says nothing of the hole that players report in its Windows app, so the advice of 2026-12-30 stands. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751, the compiler on Rust 1.101.0 and `api.txt` at `0.751.0.7511605`. No line of the reference is wrong, and no date moved. **Of our own work three things came out on today's server:** a change of ours of the evening before stopped the tests in which a player leaves, mended here; a new test of the farm asked what a test server can't answer, mended here; and two new tests of the farm's bots fail there each time and never off Roblox. The cause of that isn't known, and the thread that leads has it.

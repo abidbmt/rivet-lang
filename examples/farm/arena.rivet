@@ -44,7 +44,7 @@ fn act(man: Soldier, at: Now) {
     let hands = man.hands
     let rifle = man.own().rifle
 
-    match handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, limits(near, man.own().tired), man.id, at.tick) {
+    match handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, limits(near, man.own().tired), man.id, at.tick, every: if at.server { man.kept().arms_every } else { 1 }) {
         Fired(from, way) => {
             at.tell(.Shot(man.id, rifle.shots, from, way))
 
