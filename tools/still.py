@@ -470,11 +470,18 @@ def measure(out, keep=None):
     if waits := [n for n, (day, _, _) in known_cards().items() if day and n not in cards]:
         print(f"Taken in Studio and not held against ours here: cards {', '.join(map(str, waits))}")
     was = json.load(open(limits)) if os.path.exists(limits) else {}
+    # Cards 50 and 51 show materials that lie scattered. Without Roblox's small picture of dice, which isn't in this repository, ours
+    # let them repeat, so a machine without it (GitHub's) has a limit of its own for these two.
+    without = was.pop("without dice", {})
+    if not look.has_dice():
+        was.update(without)
     print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
     print(f"In the mean {sum(off.values()) / len(off):.2f} % off, before {sum(was.values()) / max(len(was), 1):.2f} %")
+    if keep and not look.has_dice():
+        sys.exit("Not kept: this machine has no pictures of Roblox's own")
     if keep:
         with open(limits, "w") as f:
-            json.dump(off, f, indent=0)
+            json.dump({**off, "without dice": without}, f, indent=0)
             f.write("\n")
     elif worse := [f"card {n}: {v:.2f} %, before {was[n]:.2f} %" for n, v in off.items() if v > was.get(n, 100) + 0.1]:
         sys.exit("Further from Studio than before:\n" + "\n".join(worse))
