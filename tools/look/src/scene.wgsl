@@ -79,7 +79,7 @@ fn place(p: vec3f, q: One) -> vec3f {
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   o.shine = 0.0;
-  if (off_whole(q) > DULL) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
+  if (whole_beyond(q, o.w, DULL)) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
   return o;
 }
 
@@ -631,6 +631,9 @@ fn off_whole(q: One) -> f32 {
   let to = W.eye.xyz - q.p.xyz;
   return length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * vec3f(q.x.w, q.y.w, q.z.w), vec3f(0.0)));
 }
+// Whether all of a thing lies farther off than that. The corners of a skin are laid out beforehand and its box stays at the middle
+// of the world, so a place on the thing is asked, too: the rifle in one's own hands was a far thing without.
+fn whole_beyond(q: One, w: vec3f, studs: f32) -> bool { return off_whole(q) > studs && length(W.eye.xyz - w) > studs; }
 
 // Which kind of thing alone is drawn, or -1 for any (`Pipes::seen` in `draw.rs`). It changes no dot, only how much the driver
 // has to work out for each: leaves took half again as long while their dots could have been anything.
@@ -639,7 +642,7 @@ override KIND: i32 = -1;
 fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
-  if (off_whole(q) > DULL) { cornered = f.shine; }
+  if (whole_beyond(q, f.w, DULL)) { cornered = f.shine; }
   let far = length(to_eye);
   let v = to_eye / far;
   long = min(length(f.n), 1.0);
@@ -648,7 +651,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
   let kind = select(i32(q.mat.x), KIND, KIND >= 0);
-  behind = select(0.0, BEHIND, off_whole(q) > 604.0);
+  behind = select(0.0, BEHIND, whole_beyond(q, f.w, 604.0));
   var side = 1.0;
   var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }
@@ -739,7 +742,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
 @fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
-  if (off_whole(q) > DULL) { cornered = f.shine; }
+  if (whole_beyond(q, f.w, DULL)) { cornered = f.shine; }
   let far = length(to_eye);
   let v = to_eye / far;
   let n = normalize(f.n);
