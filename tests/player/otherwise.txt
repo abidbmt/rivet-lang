@@ -55,3 +55,9 @@ What only Studio may read: ours says that it lacks it
 	classes: Players\.(BanningEnabled|UseStrafingAnimations)|StarterGui\.(InteractionMode|ProcessUserInput|VirtualCursorMode)|StarterPlayer\.CreateDefaultPlayerModule|SoundService\.DefaultListenerLocation|RunService\.RunState
 How large things on a screen are: a server of the app says it as the screen does, ours says that it can't
 	classes: properties of new things that are the same on both sides
+What hangs together on a player's side isn't built yet: a loose part there says that it needs physics
+	welds: .*
+Our place doesn't stream until a game needs it
+	comes: .*
+A CFrame that is no turn comes out of a remote as another one. No game sends one
+	values: a (CFrame of 1e18|leaning CFrame|mirrored CFrame), .*
