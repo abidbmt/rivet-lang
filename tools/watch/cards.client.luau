@@ -255,28 +255,30 @@ local function plates()
 end
 -- Pieces of the farm, on their own.
 local THINGS = { "HedgeB", "SwardB", "TreeLeaves", "Mark_dirtA", "HouseFront", "FarGreen2", "FarStone0", "BaleRound0" }
-local function things()
-	local n = 0
-	for _, name in THINGS do
-		for _, one in game:GetService("ReplicatedStorage"):QueryDescendants("MeshPart") do
-			if one.Name:sub(1, #name) == name then
-				local copy = one:Clone()
-				copy:ClearAllChildren()
-				for _, child in one:GetChildren() do
-					if child:IsA("SurfaceAppearance") then
-						child:Clone().Parent = copy
-					end
+local function thing(name: string, long: number, where: CFrame): any
+	for _, one in game:GetService("ReplicatedStorage"):QueryDescendants("MeshPart") do
+		if one.Name:sub(1, #name) == name then
+			local copy = one:Clone()
+			copy:ClearAllChildren()
+			for _, child in one:GetChildren() do
+				if child:IsA("SurfaceAppearance") then
+					child:Clone().Parent = copy
 				end
-				copy.Anchored, copy.CastShadow = true, false
-				copy.Size *= 5 / math.max(copy.Size.X, copy.Size.Y, copy.Size.Z)
-				local x, y = n % 4 - 1.5, 0.5 - n // 4
-				copy.CFrame = at * CFrame.new(x * 5.6, y * 5.8, -10) * CFrame.Angles(math.rad(30), 0.5, 0)
-				copy.Parent = shown
-				ask(copy.Position, 2.5, "thing " .. name)
-				n += 1
-				break
 			end
+			copy.Anchored, copy.CastShadow = true, false
+			copy.Size *= long / math.max(copy.Size.X, copy.Size.Y, copy.Size.Z)
+			copy.CFrame = where
+			copy.Parent = shown
+			return copy
 		end
+	end
+	error(`no {name} is here`)
+end
+local function things()
+	for n, name in THINGS do
+		local x, y = (n - 1) % 4 - 1.5, 0.5 - (n - 1) // 4
+		local copy = thing(name, 5, at * CFrame.new(x * 5.6, y * 5.8, -10) * CFrame.Angles(math.rad(30), 0.5, 0))
+		ask(copy.Position, 2.5, "thing " .. name)
 	end
 end
 
@@ -730,6 +732,62 @@ for _, one in { { "toward the sun", 0 }, { "away from it", 180 } } :: { { any } 
 					ask(level * Vector3.new(x, -deep, -deep / math.tan(math.rad(down))), strip * 0.4, `floor {material.Name} {deep} below, {down} degrees down`)
 				end
 			end
+		end
+	end)
+end
+
+-- What a part's own color does to a picture that lies on it, with holes and without: four things in three colors, all in even light.
+local WORN = { "HedgeB", "TreeLeaves", "StackCaps", "Sacks" }
+picture("things in three colors", 5, function()
+	light(EVEN)
+	for i, name in WORN do
+		for k, color in { white, grey(0.64), rgb(205, 180, 140) } do
+			local copy = thing(name, 4, at * CFrame.new((i - 2.5) * 5, (2 - k) * 4.4, -10) * CFrame.Angles(math.rad(30), 0.5, 0))
+			copy.Color = color
+			ask(copy.Position, 2, `thing {name} {told(color)}`)
+		end
+	end
+end)
+-- What a `Highlight` does: how wide its line is, and how its two colors are mixed with what they lie on.
+picture("a glow around things", 2, function()
+	light(EVEN)
+	for i, clear in { 0, 0.5, 1 } do
+		for k, line in { 0, 0.5 } do
+			local one = part({ Size = Vector3.one * 3, CFrame = at * CFrame.new((i - 2) * 6, 3 - (k - 1) * 6, -12), Color = grey(0.5) })
+			make("Highlight", { Parent = one, FillColor = rgb(255, 60, 60), OutlineColor = rgb(60, 60, 255), FillTransparency = clear, OutlineTransparency = line })
+			ask(one.Position, 1, `glow fill {clear} line {line}`)
+		end
+	end
+end)
+-- The farm's stone laid as its ground is, over the whole picture: which part of it lies at each corner. The numbered squares never
+-- came, since Studio shows no file of its own computer on the ground, and the stone can be told dot by dot as well.
+for _, one in { { "the world's middle", Vector3.zero }, { "128 aside", Vector3.new(128, 0, 0) }, { "512 and 256 aside", Vector3.new(-512, 0, 256) }, { "an odd place, 64 up", Vector3.new(-388, 64, 420) }, { "laid plainly", Vector3.new(0, 0, 192) } } :: { { any } } do
+	picture(`stone on the ground, {one[1]}`, 6, function()
+		corners(one[2], 26, "flat")
+	end)
+end
+-- Leaves got a fifth less of the sky's light than solid things in the farm and the road. Has their own shadow a part in it?
+picture("things that throw a shadow, and don't", 5, function()
+	light({ OutdoorAmbient = grey(0.5), EnvironmentDiffuseScale = 1 })
+	for i, name in WORN do
+		for k, casts in { true, false } do
+			local copy = thing(name, 6, at * CFrame.new((i - 2.5) * 7, (1.5 - k) * 8, -16) * CFrame.Angles(math.rad(30), 0.5, 0))
+			copy.CastShadow = casts
+			ask(copy.Position, 2.5, `thing {name} casts {casts}`)
+		end
+	end
+end)
+
+-- How Roblox lays its own concrete and slate, seen straight from above in even light. Two floors of two sizes, one of them moved
+-- by an odd way: whether the picture begins at the block or in the world, and which pieces of it lie where.
+for _, material in { Enum.Material.Concrete, Enum.Material.Slate } do
+	picture(`a floor of {material.Name} from above`, 5, function()
+		light(EVEN)
+		at = MIDDLE * CFrame.new(0, 26, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		hold()
+		for _, one in { { Vector3.new(32, 1, 40), Vector3.new(-16, -0.5, 0) }, { Vector3.new(30, 1, 37), Vector3.new(15.6, -0.5, 1.3) } } do
+			local floor = part({ Size = one[1], CFrame = MIDDLE * CFrame.new(one[2]), Material = material })
+			ask(floor.Position + Vector3.yAxis / 2, 14, `floor {material.Name} {floor.Size}`)
 		end
 	end)
 end

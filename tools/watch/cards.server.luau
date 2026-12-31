@@ -63,8 +63,8 @@ end
 -- Ground whose material's picture is known dot by dot: where does it begin at each corner of the ground, and is it turned there?
 -- Three materials: numbered squares, laid as the farm's ground is (`Organic`); the farm's stone, laid the same, for a Studio
 -- that doesn't show the squares, since their file lies only on this computer; and the squares laid plainly (`Regular`).
-for k, name in { "MarksOrganic", "StoneOrganic", "MarksRegular" } do
-	if ONLY[104] or ONLY[105] or ONLY[106] or ONLY[107] then
+for k, name in { "MarksOrganic", "StoneOrganic", "MarksRegular", "StoneRegular" } do
+	if ONLY[104] or ONLY[105] or ONLY[106] or ONLY[107] or ONLY[112] or ONLY[113] or ONLY[114] or ONLY[115] or ONLY[116] then
 		terrain:SetMaterialSlot(51 + k, Enum.Material.LeafyGrass, name, rgb(255, 255, 255))
 	end
 end
@@ -98,6 +98,16 @@ for n, middle in { [104] = Vector3.new(0, 0, 0), [105] = Vector3.new(-512, 0, 25
 		ground(middle, 24, 16, 4, function()
 			return 0
 		end, stripes)
+	end
+end
+-- The stone alone, over the whole picture, and once laid plainly.
+for n, middle in { [112] = Vector3.new(0, 0, 0), [113] = Vector3.new(128, 0, 0), [114] = Vector3.new(-512, 0, 256), [115] = Vector3.new(-388, 64, 420), [116] = Vector3.new(0, 0, 192) } do
+	if ONLY[n] then
+		ground(middle, 24, 16, 4, function()
+			return 0
+		end, function()
+			return if n == 116 then 55 else 53
+		end)
 	end
 end
 -- A hill, its west half of the squares and its east half of the stone: flat at the top, then 27 degrees, then 63.
