@@ -194,21 +194,31 @@ return function(S, options)
 	-- A copy of a value as it leaves, or of a buffer or table as it lands.
 	-- A table goes as it goes through a BindableEvent, whose rules the page on remotes names too: a list keeps nothing
 	-- else, other keys become text, and none holds itself.
-	local UNSURE = { TweenInfo = true, RaycastParams = true, OverlapParams = true, Random = true, RBXScriptSignal = true, RBXScriptConnection = true }
+	-- What comes as nil there, asked of the app on 31 December (`tests/player/`, "values"). A `TweenInfo` comes whole.
+	local NOTHING = { RaycastParams = true, OverlapParams = true, RBXScriptSignal = true, RBXScriptConnection = true }
+	-- A frame that stretches comes with sides of one. One whose sides lean was never asked about, and comes as it is
+	-- (`questions.md`).
+	local function straight(v)
+		local x, y, z = v.XVector, v.YVector, v.ZVector
+		if math.max(math.abs(vector.dot(x, y)), math.abs(vector.dot(y, z)), math.abs(vector.dot(z, x))) > 1e-4 then
+			return v
+		end
+		local off = math.max(math.abs(vector.magnitude(x) - 1), math.abs(vector.magnitude(y) - 1), math.abs(vector.magnitude(z) - 1))
+		return if off > 1e-4 then v:Orthonormalize() else v
+	end
 	local function carry(v, within: { [any]: true }?)
 		local t = type(v)
 		if t == "userdata" then
 			if rec[v] ~= nil then
 				return setmetatable({ to = v, new = calling and not known[v] }, AWAY)
 			end
-			return if S.typeof(v) == "CFrame" then v else nil
+			return if S.typeof(v) == "CFrame" then straight(v) else nil
 		elseif t ~= "table" and t ~= "buffer" and t ~= "function" and t ~= "thread" then
 			return v
-		elseif S.NOWHERE[S.typeof(v)] then
+		elseif S.NOWHERE[S.typeof(v)] or NOTHING[S.typeof(v)] then
 			return nil
-		elseif UNSURE[S.typeof(v)] then
-			-- Makers wrote in 2023 that these come as nil, and in 2026 that one of them comes whole.
-			gap(`can't say whether a {S.typeof(v)} comes through a remote`)
+		elseif S.typeof(v) == "Random" then
+			gap("can't say with which numbers a Random goes on that came through a remote")
 		elseif t == "table" then
 			local meta = getmetatable(v)
 			if meta == I.handle_meta then
@@ -220,10 +230,10 @@ return function(S, options)
 			end
 			local above: { [any]: true } = within or {}
 			if above[v] then
-				fail("tables cannot be cyclic")
+				I.fail("tables cannot be cyclic")
 			end
 			above[v] = true
-			local out = {}
+			local out = table.create(rawlen(v)) -- a hole in a list stays one, there and back
 			if rawlen(v) > 0 then
 				for k = 1, rawlen(v) do
 					out[k] = carry(v[k], above)
@@ -258,7 +268,7 @@ return function(S, options)
 			elseif meta ~= nil then
 				return v
 			end
-			local out = {}
+			local out = table.create(rawlen(v))
 			for k, x in v do
 				out[k] = land(x, find)
 			end
@@ -292,7 +302,7 @@ return function(S, options)
 	local dirty = {} -- what changed since the last frame, in order
 	local shown = {} -- what holds them: the services shown, and each player
 	-- What a test player's own fields say to every client.
-	local FIELDS = { "Character", "Team", "Neutral", "DisplayName", "Presence" }
+	local FIELDS = { "Character", "Team", "TeamColor", "Neutral", "DisplayName", "Presence", "GameplayPaused", "FrustumStreaming" }
 	table.move(S.AS_ALL, 1, #S.AS_ALL, #FIELDS + 1, FIELDS)
 	local people = {} -- each player the sides know, with what they were sent
 
@@ -544,8 +554,28 @@ return function(S, options)
 		if parent == nil or side.twin[op.i] ~= nil or rec[parent].locked and rec[parent].parent == nil then
 			return
 		end
-		local i = make(op.class, nil, true)
+		-- One that was away and comes back is the same as before, and as the server has it: what this side had set of it is
+		-- gone (the app, 31 December, `tests/player/`, "things").
+		local again = side.away[op.i]
+		side.away[op.i] = nil
+		if again ~= nil and rec[again].locked then
+			again = nil
+		end
+		local i = again or make(op.class, nil, true)
 		local r = rec[i]
+		if again ~= nil then
+			table.clear(r.props)
+			for name in table.clone(r.attrs) do
+				if op.attrs[name] == nil then
+					methods.SetAttribute(i, name, nil)
+				end
+			end
+			for _, tag in methods.GetTags(i) do
+				if table.find(op.tags, tag) == nil then
+					I.remove_tag(i, tag)
+				end
+			end
+		end
 		for key, v in op.props do
 			r.props[key] = v
 		end
@@ -646,6 +676,7 @@ return function(S, options)
 			if server_i ~= nil then
 				side.twin[server_i] = nil
 				side.origin[copy] = nil
+				side.away[server_i] = if destroyed then nil else copy
 			end
 		end
 	end
@@ -1309,7 +1340,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		local side = {
 			name = p.Name, p = p, number = joined, services = rivet_native.for_the_world({}), tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
-			twin = {}, origin = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
+			twin = {}, origin = {}, away = S.by_instance(), unmet = {}, early = {}, meshes = {}, began = I.frame(),
 			shown = lane("shown", joined, true, through), down = lane("down", joined, true, through),
 			down_quick = lane("down", joined, false, through), up = lane("up", joined, true, through),
 			up_quick = lane("up", joined, false, through), heard = 0, sent = 0, lost = 0,
@@ -1462,19 +1493,6 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			return
 		end
 		S.early = true
-		local early = side.early
-		side.early = {}
-		for _, item in early do
-			hear(side, item)
-		end
-		for _, item in arrived(side.down) do
-			side.heard += 1
-			hear(side, item)
-		end
-		for _, item in arrived(side.down_quick) do
-			side.heard += 1
-			hear(side, item)
-		end
 		side.before_physics = true
 		run_deferred()
 		S.wake(side)
@@ -1500,6 +1518,22 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		if not stopped(side) then
 			S.both_now(signals.RenderStepped, signals.PreRender, dt)
 			side.pictures = (side.pictures or 0) + 1
+		end
+		run_deferred()
+		-- Calls come in once the picture is on its way, before what moves by itself (the app, 31 December, `tests/player/`,
+		-- "frame"): what a handler sets shows in the next one.
+		local early = side.early
+		side.early = {}
+		for _, item in early do
+			hear(side, item)
+		end
+		for _, item in arrived(side.down) do
+			side.heard += 1
+			hear(side, item)
+		end
+		for _, item in arrived(side.down_quick) do
+			side.heard += 1
+			hear(side, item)
 		end
 		run_deferred()
 		side.mouse_went = nil
@@ -1990,9 +2024,13 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 					tell(button, "MouseEnter", at.X, at.Y)
 				end
 				tell(button, "MouseButton1Down", at.X, at.Y)
-				tell(button, "MouseButton1Up", at.X, at.Y)
+				-- `Click` comes before `Up`, and the first of several clicks is number 0 (the app, 31 December, `tests/player/`,
+				-- "keys"). There the second came 0.15 s after the first. How long Roblox counts on is as on Windows here.
+				side.clicks = if side.clicked == button and I.frame() - side.clicked_at < 0.5 / FRAME then side.clicks + 1 else 0
+				side.clicked, side.clicked_at = button, I.frame()
 				tell(button, "MouseButton1Click")
-				tell(button, "Activated", click(at), 1)
+				tell(button, "MouseButton1Up", at.X, at.Y)
+				tell(button, "Activated", click(at), side.clicks)
 			end)
 			return
 		end

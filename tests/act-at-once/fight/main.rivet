@@ -584,7 +584,9 @@ test("17. shields") {
 
     await go(again, 10)
     cast_shield(all.bo, id("Ana"))
-    await go(again, 325)
+
+    -- Between the burn at step 320 and the one at 350, also when the line loses the cast twice.
+    await go(again, 322)
     cast_shield(all.bo, id("Ana"))
     await go(again, 350)
     expect(near(again.pace("Ana"), 14.4))

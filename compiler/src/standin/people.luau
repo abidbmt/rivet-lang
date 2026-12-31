@@ -27,10 +27,11 @@ return function(S)
 		local props = props_of(p)
 		props.Name, props.DisplayName, props.UserId, props.LocaleId = name, name, id, locale or "en-us"
 		props.AccountAge, props.Neutral, props.FollowUserId = 0, true, 0
-		props.HasVerifiedBadge, props.CharacterAppearanceId, props.CanLoadCharacterAppearance = false, id, true
+		props.HasVerifiedBadge, props.CharacterAppearanceId = false, id
+		props.GameplayPaused, props.FrustumStreaming, props.TeamColor = false, Enum.FrustumStreamingMode.Default, S.BrickColor.new("White")
 		local starter = methods.GetService(S.game, "StarterPlayer")
 		for _, key in S.AS_ALL do
-			props[key] = get(starter, rec[starter], key)
+			props[key] = get(starter, rec[starter], S.THERE[key] or key)
 		end
 		props.Presence, props.MembershipType = Enum.PlayerPresence.Loading, Enum.MembershipType.None
 		make("Backpack", p, true)

@@ -135,6 +135,26 @@ fn without_the_mistake_it_passes() {
     }
 }
 
+/// What the real app answered on 31 December 2026 (`tests/player/`), our own player's side answers too, but for what
+/// `otherwise.txt` names with its reason.
+#[cfg(unix)]
+#[test]
+fn a_players_side_answers_as_the_app_did() {
+    let out = Command::new("python3")
+        .args(["tests/player/ask.py", "held"])
+        .current_dir(repo())
+        .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .expect("python3 runs it");
+    assert!(
+        out.status.success(),
+        "`python3 tests/player/ask.py held` asks it alone:\n{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 /// `coin-field`'s players' sides hold what Roblox shows them and play what
 /// they are told; Fray's draw its fights. `--verbose` counts
 /// what crossed the network, so a run that went another way would show.

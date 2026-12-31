@@ -6416,6 +6416,9 @@ local function rivet_play_body(p, at)
 		humanoid = rivet_real_instance.new("Humanoid")
 		humanoid.RequiresNeck = false
 		humanoid.BreakJointsOnDeath = false
+		humanoid.UseJumpPower, humanoid.WalkSpeed = starts.CharacterUseJumpPower, starts.CharacterWalkSpeed
+		humanoid.JumpHeight, humanoid.JumpPower = starts.CharacterJumpHeight, starts.CharacterJumpPower
+		humanoid.MaxSlopeAngle = starts.CharacterMaxSlopeAngle
 		humanoid.Parent = body
 		body.PrimaryPart = root
 		if rivet_here ~= nil then

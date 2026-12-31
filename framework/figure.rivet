@@ -1406,9 +1406,9 @@ let SINKS_DOWN = 0.5
 let TIPS_DOWN = 13
 
 -- Bent over a wound, with the knees giving and the gun hanging low. Who lies can't bend: the elbows give, and the face goes
--- down behind the gun. Who fires is over it.
+-- down behind the gun.
 fn doubled(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
-    figure.hurts_for = if figure.shot == nil { math.max(figure.hurts_for - dt, 0) } else { 0 }
+    figure.hurts_for = math.max(figure.hurts_for - dt, 0)
     let hurts = figure.hurts_for > 0
     figure.bends = settled(figure.bends, if hurts { DOUBLES } else { RISES_UP }, 0.9, Vector3(if hurts { 1 } else { 0 }, 0, 0), dt)
     let much = figure.bends.at.X
@@ -1523,6 +1523,9 @@ fn shaken(figure: Drawn, goals: Goals, down: number, lies: number, dt: number) {
 -- A bullet left this one's gun, along `way`.
 pub fn shot_by(figure: Drawn, way: Vector3) {
     figure.shot = way.Unit
+
+    -- Who fires is over the hit before. One that comes after, also before the next picture, bends him.
+    figure.hurts_for = 0
 }
 
 -- A bullet that flew along `way` struck this one, `ago` seconds before now.

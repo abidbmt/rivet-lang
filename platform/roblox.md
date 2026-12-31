@@ -37,6 +37,17 @@ Each release-note line is quoted from `create.roblox.com/docs/release-notes/rele
 
 - A ModuleScript that errors while it first runs loses every connection it made: a handler connected before a top-level `error` never runs (tried on a server of 0.750, 2026-12-14).
 
+- **Between a server and a player's screen,** asked of the real app on a computer (0.751, 2026-12-31, `tests/player/real.txt`):
+  - A property or an attribute that is set right before `FireClient` may arrive after the call: 15 times of 60. So what a handler needs goes in the call itself.
+  - A call is heard after `PreRender` and before `PreAnimation`, so what its handler moves shows in the next picture.
+  - A frame of a screen with 240 pictures a second may have no step of physics in it: then `PreAnimation`, `PreSimulation` and `PostSimulation` don't fire in it, and `Heartbeat` does.
+  - Through a remote come as nil: `RaycastParams`, `OverlapParams`, a signal, a connection, a `SharedTable`, a `FloatCurveKey`, an `Enum`, a function, a thread, a destroyed Instance and one that only that side has. `TweenInfo` and `PathWaypoint` come whole. A `CFrame` that stretches comes with sides of one. A list with a hole keeps it.
+  - What the server takes out of the players' sight and puts back later is the same Instance on the screen, without anything the screen had set of it.
+  - **A key that is held as the Roblox menu opens never ends:** `InputEnded` doesn't come, though `IsKeyDown` says no from then on. When the window goes to the back instead, `InputEnded` comes. Whoever counts keys by `InputBegan` and `InputEnded` alone runs on.
+  - A click tells in this order: `MouseButton1Down`, `InputBegan` (taken by the screen), `MouseButton1Click`, `MouseButton1Up`, `Activated`, `InputEnded`. The first click's number is 0.
+- **Live servers may run an older Roblox than a Luau execution task:** on 2026-12-31 the live ones and the app 0.751, a task 0.753. And they differ in speed: the same work took 2.2 times as long on the slowest of eight as on the fastest.
+- **SLIM's far copies in a place that a program published** (2026-12-31; seen twice by whoever tried the forest, checked by nobody else): they never come until somebody opened the place in Studio. Only then does Roblox write `Model.SlimHash`, into a version of its own that isn't published. Fetching that version and publishing it brings them.
+
 ## Structuring a game: modules, instances, libraries
 
 - **A `ModuleScript` after `Destroy`** (626, Live): its result can be collected; it can be required again only if it was never required or a script still holds its result.
