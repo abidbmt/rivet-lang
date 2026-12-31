@@ -720,14 +720,20 @@ impl Drawer {
             }
         }
         let stack = |list: Vec<RgbaImage>, of, cube| {
-            let mut to = Stack::new(&device, of == Of::Colors, cube, list.len() as u32, LONG);
+            let mut to = Stack::new(
+                &device,
+                matches!(of, Of::Colors | Of::Laid),
+                cube,
+                list.len() as u32,
+                LONG,
+            );
             let list = list.into_iter().map(|p| (p, None)).collect();
             to.add(&device, &queue, steps(list, of, LONG));
             to
         };
         let [colors, bumps, roughs_] = three;
         let grains = [
-            stack(colors, Of::Colors, false),
+            stack(colors, Of::Laid, false),
             stack(bumps, Of::Ground, false),
             stack(roughs_, Of::Numbers, false),
         ];

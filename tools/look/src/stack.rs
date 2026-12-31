@@ -39,6 +39,8 @@ pub enum Of {
     /// Something seen that nobody squeezes: a screen, which Roblox draws itself.
     Screens,
     Colors,
+    /// The colors of a material.
+    Laid,
     /// The bumps of what is worn.
     Bumps,
     /// The bumps of a material, which are the picture itself.
@@ -168,10 +170,38 @@ fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
     RgbaImage::from_raw(w, h, out).expect("as many as its size says")
 }
 
+/// Half as long and high, each dot out of four by four, the inner ones counting three times as much, and light added up. So Roblox
+/// makes the half size of a material's color, and only that one. Read off the finest grain of the ground in two games (of what
+/// was off there, a sixth went on the evening's track and a fourteenth on the farm's grass), and then no material of the farm, the road or the crypt got worse by it. What else was tried:
+/// `platform/tried.md`.
+fn softly(from: &RgbaImage, lights: &[u32; 256]) -> RgbaImage {
+    let (w, h) = from.dimensions();
+    let raw = from.as_raw();
+    let mut out = Vec::with_capacity((w * h) as usize);
+    for y in 0..h / 2 {
+        for x in 0..w / 2 {
+            let mut sum = [0u64; 4];
+            for (dy, much) in [(h - 1, 1), (0, 3), (1, 3), (2, 1)] {
+                for (dx, more) in [(w - 1, 1), (0, 3), (1, 3), (2, 1)] {
+                    let i = (((y * 2 + dy) % h * w + (x * 2 + dx) % w) * 4) as usize;
+                    for k in 0..3 {
+                        sum[k] += much * more * lights[raw[i + k] as usize] as u64;
+                    }
+                    sum[3] += much * more * raw[i + 3] as u64;
+                }
+            }
+            let [r, g, b, there] = sum.map(|s| (s + 32) / 64);
+            out.extend([r, g, b].map(|s| written(s as u32, lights)));
+            out.push(there as u8);
+        }
+    }
+    RgbaImage::from_raw(w / 2, h / 2, out).expect("as many as its size says")
+}
+
 /// Each picture and its smaller ones, all at the same time.
 pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
     let lights = &lights();
-    let seen = matches!(of, Of::Screens | Of::Colors);
+    let seen = matches!(of, Of::Screens | Of::Colors | Of::Laid);
     std::thread::scope(|s| {
         let each: Vec<_> = list
             .into_iter()
@@ -180,10 +210,17 @@ pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
                     let own = [p.width(), p.height()];
                     let mut out = vec![sized(p, long)];
                     while out.len() <= long.ilog2() as usize {
-                        out.push(halved(&out[out.len() - 1], seen, lights));
+                        let last = &out[out.len() - 1];
+                        // A picture that was smaller has been made larger here, and has nothing finer to lose.
+                        let soft = of == Of::Laid && out.len() == 1 && own[0].min(own[1]) >= long;
+                        out.push(if soft {
+                            softly(last, lights)
+                        } else {
+                            halved(last, seen, lights)
+                        });
                     }
                     match of {
-                        Of::Colors => {
+                        Of::Colors | Of::Laid => {
                             dense(&mut out);
                             for p in &mut out {
                                 one_color(p, own.map(|own| (BLOCK * p.width()).div_ceil(own)));
