@@ -316,9 +316,14 @@ def tries():
     """`--tries`: a small game with one of each kind of thing, played for two seconds in each way of watching. `--fits`
     sees only whether the texts are there: on 30 December 2026 two changes that fitted broke every picture together."""
     global CACHE
-    import lives
+    try:
+        import lives
 
-    wrong = lives.tries()
+        wrong = lives.tries()
+    except ModuleNotFoundError as why:
+        # GitHub's machines have no numpy here. Whoever changes the record has it.
+        print(f"The watch over a while (watch/lives.py) wasn't tried: {why}")
+        wrong = []
     for way in WAYS:
         with tempfile.TemporaryDirectory() as CACHE:
             hands = None
