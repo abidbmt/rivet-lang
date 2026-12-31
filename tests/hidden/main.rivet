@@ -162,6 +162,11 @@ client remote fn opened_late() -> bool {
     }
 
     on RunService.PreSimulation until life {
+        -- This call is heard after its frame's `PreRender`: the window opens in the next one.
+        if not window.Enabled {
+            return
+        }
+
         is_right = raw.text(window, "Time") == "{seconds()}"
         life.end()
     }
