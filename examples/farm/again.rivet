@@ -1263,7 +1263,7 @@ client fn time_on(now: Showing, take: Take, dt: number) -> Seen? {
             take.held += dt / now.speed
         }
 
-        for noise in heard_then(before, take.clock) {
+        for noise in heard_then(now.own, before, take.clock) {
             show_noise(take, noise, death.victim)
         }
 

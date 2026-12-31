@@ -201,8 +201,9 @@ test("who kneels behind a wall holds the muzzle up or down and clear of it, and 
     expect(open.LookVector.Y < 0 and math.abs(aimed.LookVector.Y) < 0.05)
 }
 
--- How high his head is, in metres, so many frames after a bullet from the front struck him. In `fires` he shoots.
-fn heads(fires: int?) -> [number] {
+-- How high his head is, in metres, so many frames after a bullet from the front struck him. In `fires` he shoots, and
+-- with `before` just before he is struck.
+fn heads(fires: int?, before: bool = false) -> [number] {
     let near = Person()
     near.arms.grip = .Ready
     let figure = Drawn()
@@ -210,6 +211,10 @@ fn heads(fires: int?) -> [number] {
 
     for i in 0..240 {
         if i == 60 {
+            if before {
+                shot_by(figure, -Vector3.zAxis)
+            }
+
             struck_by(figure, Vector3.zAxis, 1)
         }
 
@@ -240,6 +245,14 @@ test("a wounded one who fires is up again") {
     let after_shot = heads(30)
     expect(after_shot[30] < after_shot[1] - 0.25)
     expect(after_shot[90] > after_shot[1] - 0.12)
+}
+
+-- Both may be heard between two pictures.
+test("of a shot and a hit in the same picture the later one counts") {
+    let hit_last = heads(nil, before: true)
+    expect(hit_last[30] < hit_last[1] - 0.25)
+    let shot_last = heads(0)
+    expect(shot_last[30] > shot_last[1] - 0.12)
 }
 
 -- Somebody goes down, crawls, looks aside, aims and gets up again, in ten seconds of 60 frames.

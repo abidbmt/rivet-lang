@@ -6,12 +6,15 @@
     python3 tests/player/ask.py go <out folder>        puts it into the private place, waits until everything is written down
                                                        there, and writes real.txt
     python3 tests/player/ask.py beside                 what differs, group by group
+    python3 tests/player/ask.py held                   asks our side and stops when it answers anything otherwise than the app
+                                                       that otherwise.txt doesn't name (3 seconds; the tests run it)
     python3 tests/player/ask.py told <answers> ...     joins the rounds that were asked and leaves out what is about whoever played
 
 README.md says what is asked. `go` needs somebody who opens the app at the private place, and **that is the owner's PC and
 account: it waits for their yes, each time.** The place asks once in each server, begins by itself and needs nobody but for
 the group `keys`, whose steps stand in keys.txt.
 """
+import collections
 import json
 import os
 import re
@@ -330,11 +333,50 @@ def same(a, b):
                       and all(abs(float(x) - float(y)) <= max(1e-3, abs(float(x)) * 1e-6) for x, y in zip(NUMBER.findall(a), NUMBER.findall(b))))
 
 
-def beside():
-    real, ours = groups(read("real.txt")), groups(read("ours.txt"))
+def otherwise(ours):
+    """Each group with what the app said, what our side says, and the questions that both answer otherwise."""
+    real, ours = groups(read("real.txt")), groups(ours)
     for name in GROUPS:
         a, b = (dict(line.partition(": ")[::2] for line in all_.get(name, [])) for all_ in (real, ours))
-        other = [k for k in {**a, **b} if not same(a.get(k), b.get(k))]
+        yield name, a, b, [k for k in {**a, **b} if not same(a.get(k), b.get(k))]
+
+
+def twice(ours):
+    """What our side answers another number of times than the app: one that comes doubled is a fault as well."""
+    counts = [{name: collections.Counter(line.partition(": ")[0] for line in lines) for name, lines in groups(text).items()}
+              for text in (read("real.txt"), ours)]
+    return [f"{name}: {k}, answered {counts[1][name][k]} times" for name, real in counts[0].items() if name in counts[1]
+            for k, n in real.items() if counts[1][name][k] > n]
+
+
+def held():
+    ours = here([])
+    # A fault is planted first: a check that doesn't find it would let every other one through too.
+    planted = ours.replace("handlers 1 to 4 (3 is a Once) of Heartbeat: 4 3 2 1", "handlers 1 to 4 (3 is a Once) of Heartbeat: 1 2 3 4")
+    assert planted != ours and sum(len(other) for *_, other in otherwise(planted)) == sum(len(other) for *_, other in otherwise(ours)) + 1
+    assert len(twice(ours + "\nhandlers :: handlers 1 to 4 (3 is a Once) of Heartbeat: 4 3 2 1")) == len(twice(ours)) + 1
+    known, fits, wrong, asked = [], set(), twice(ours), 0
+    for line in read("otherwise.txt").split("\n"):
+        if line.startswith("\t"):
+            known.append(line.strip().split(": ", 1))
+    for name, a, _, other in otherwise(ours):
+        if name in LONG or not a:
+            continue
+        asked += len(a)
+        for k in other:
+            if k not in a:
+                continue  # the app was never asked that
+            of = [i for i, (group, what) in enumerate(known) if re.fullmatch(group, name) and re.fullmatch(what, k)]
+            fits |= set(of)
+            if not of:
+                wrong.append(f"{name}: {k}")
+    wrong += [f"no longer otherwise, take it out of otherwise.txt: {': '.join(line)}" for i, line in enumerate(known) if i not in fits]
+    print("\n".join(wrong) or f"{asked} answers of the app: ours are the same but for what otherwise.txt names")
+    return bool(wrong)
+
+
+def beside():
+    for name, a, b, other in otherwise(read("ours.txt")):
         print(f"\n## {name}: {len(a)} answers, {len(other)} otherwise")
         for k in other:
             print(f"{k}\n    Roblox: {a.get(k, '(nothing)')[:600]}\n    ours:   {b.get(k, '(nothing)')[:600]}")
@@ -359,5 +401,7 @@ if __name__ == "__main__":
             to.write(told(more))
     elif what == "beside":
         beside()
+    elif what == "held":
+        sys.exit(held())
     else:
         sys.exit(__doc__)

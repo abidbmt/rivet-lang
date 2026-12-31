@@ -66,9 +66,11 @@ client {
     })
 }
 
--- What was heard after one moment, up to another.
-pub client fn heard_then(from: number, till: number) -> [Noise] {
-    noises.filter(|one| one.clock > from and one.clock <= till).map(|one| one.noise)
+-- What the pictures after one moment, up to another, showed first. What is heard after a picture was drawn shows in the
+-- next one, so it goes by the pictures: a shot and the hit after it may not come together where they came apart.
+pub client fn heard_then(all: [Seen], from: number, till: number) -> [Noise] {
+    let (after, up_to) = (all[picture_at(all, from)].clock, all[picture_at(all, till)].clock)
+    noises.filter(|one| one.clock > after and one.clock <= up_to).map(|one| one.noise)
 }
 
 -- Who had been hit shortly before a moment, and how many seconds before it: they are still bent over it then.
@@ -134,8 +136,8 @@ pub client fn last_seconds() -> [Seen] {
     seen.copy()
 }
 
--- What was on the screen at a moment: between two frames, the way from the one to the next.
-pub client fn seen_at(all: [Seen], clock: number) -> Seen {
+-- The last picture that was drawn by a moment, or the first.
+client fn picture_at(all: [Seen], clock: number) -> int {
     var low = 1
     var high = all.len()
 
@@ -149,6 +151,12 @@ pub client fn seen_at(all: [Seen], clock: number) -> Seen {
         }
     }
 
+    low
+}
+
+-- What was on the screen at a moment: between two frames, the way from the one to the next.
+pub client fn seen_at(all: [Seen], clock: number) -> Seen {
+    let low = picture_at(all, clock)
     let was = all[low]
     let next = all[math.min(low + 1, all.len())]
 

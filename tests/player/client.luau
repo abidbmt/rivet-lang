@@ -355,6 +355,9 @@ local function values(): { [string]: () -> any }
 		["Vector2int16"] = function() return Vector2int16.new(1, 2) end,
 		["a turned CFrame"] = function() return CFrame.new(1, 2, 3) * CFrame.Angles(0.3, 0.2, 0.1) end,
 		["a skewed CFrame"] = function() return CFrame.new(1, 2, 3, 2, 0, 0, 0, 1, 0, 0, 0, 1) end,
+		["a leaning CFrame"] = function() return CFrame.new(1, 2, 3, 1, 1, 0, 0, 1, 0, 0, 0, 1) end,
+		["a CFrame of 1e18"] = function() return CFrame.fromMatrix(Vector3.zero, Vector3.new(1e18, 1e18, 0), Vector3.yAxis, Vector3.zAxis) end,
+		["a mirrored CFrame"] = function() return CFrame.new(1, 2, 3, -1, 0, 0, 0, 1, 0, 0, 0, 1) end,
 		["CFrame of nan"] = function() return CFrame.new(0 / 0, 0, 0) end,
 		["Color3 over 1"] = function() return Color3.new(2, -1, 0.3) end,
 		["Color3"] = function() return Color3.new(0.1, 0.2, 0.3) end,
@@ -895,6 +898,8 @@ ask("keys", function()
 	local action = made("InputAction", "Uses", context)
 	action.Type = Enum.InputActionType.Bool
 	made("InputBinding", "ByE", action).KeyCode = Enum.KeyCode.E
+	-- What it hears of a key that is held while the menu opens or the window goes.
+	made("InputBinding", "ByG", action).KeyCode = Enum.KeyCode.G
 	on("InputAction Pressed", action.Pressed)
 	on("InputAction Released", action.Released)
 	on("InputAction StateChanged", action.StateChanged, tostring)

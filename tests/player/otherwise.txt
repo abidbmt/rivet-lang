@@ -1,0 +1,57 @@
+# What our own test player's side still answers otherwise than the app did, and why. `ask.py held` stops when anything else
+# is otherwise, and when a line here fits nothing any more: then it is the same now, and the line goes.
+#
+# why
+#	group: questions (a pattern)
+
+The app's line and the app's machine: 54 ms one way, 240 pictures a second, a place with more in it. Ours has what a test asks for (`--ping`)
+	begins: in the first line of a program|things in the Workspace
+	frame: a frame, cut at PostSimulation|a frame in which a remote came
+	delays: .*
+	pictures: .*
+	classes: Workspace\.DistributedGameTime
+	screen: GuiService\.TopbarInset|ScreenInsets TopbarSafeInsets
+	classes: GuiService\.TopbarInset
+Without a ping a change always comes before the call after it. With one either comes first, as in the app
+	races: property first|event first|attribute first
+In the app a new Folder in ReplicatedStorage came with the call that named it, with streaming off. In Studio a new thing came as nil 100 times of 100, with streaming on. Until the app was asked with streaming on, nil: who can bear that is right either way
+	races: a new thing first
+Kinds that no game of ours uses. Whoever does hears that they are missing
+	values: (Axes|DockWidgetPluginGuiInfo|Faces|FloatCurveKey|PathWaypoint|Region3int16|SharedTable|Vector2int16|Vector3int16)(, sent|, and back| can't be made)
+	stops: .*
+	pages: .*
+	threads: .*
+	keys: .*
+That a Random comes through is known now, not with which numbers it goes on
+	values: Random, .*
+A call of the app's writes bytes that are no text another way
+	values: bytes that are no UTF-8, .*
+On a player's side nobody hears `ChildRemoved` of what goes with its model. Ours says it there too, as a server does
+	things: the server destroys a model
+Who waited for a child hears its `AncestryChanged` once more
+	things: the server puts it into another folder
+Our place's own settings, which a test doesn't have
+	classes: Workspace\.(ClientAnimatorThrottling|FallenPartsDestroyHeight|Retargeting)|Lighting\.LightingStyle|SoundService\.(CharacterSoundsUseNewApi|DistanceFactor)|Players\.(MaxPlayers|PreferredPlayers)
+The player's own setting
+	(screen|classes): GuiService\.PreferredTransparency
+Not built until a game needs it: a man who walks by himself, a prompt held by a program, how long an uploaded sound is, `CharacterAppearanceLoaded`
+	walks: .*
+	prompts: .*
+	sound: .*
+	respawn: .*
+The app's round never got to it
+	leaving: LOST
+A server of the app says so of its headset, one that runs only a task the other
+	classes: VRService\.FadeOutViewOnCollision
+A test's body is a root, a head and a Humanoid, and which rig a game has nobody told it
+	classes: Humanoid\.(FloorMaterial|HipHeight|RequiresNeck|RigType)
+The app had a camera program and a man on the ground
+	classes: Camera\.(CFrame|CameraSubject|CameraType|Focus)
+	screen: the camera behind a man at rest|its type, field of view, subject
+How wide a camera sees from corner to corner isn't worked out
+	classes: (Camera\.DiagonalFieldOfView|Camera\.MaxAxisFieldOfView|ViewportCamera\.DiagonalFieldOfView)
+What only Studio may read: ours says that it lacks it
+	classes: Workspace\.(LevelOfDetail|LuauTypeCheckMode|NextGenerationPhysicsSolver|PredictiveStreamingMode|ReplicationFrequency|ReplicationThroughput|StreamOutBehavior|StreamingAdaptiveRadius|StreamingIntegrityMode|StreamingMinRadius|StreamingTargetRadius)
+	classes: Players\.(BanningEnabled|UseStrafingAnimations)|StarterGui\.(InteractionMode|ProcessUserInput|VirtualCursorMode)|StarterPlayer\.CreateDefaultPlayerModule|SoundService\.DefaultListenerLocation|RunService\.RunState
+How large things on a screen are: a server of the app says it as the screen does, ours says that it can't
+	classes: properties of new things that are the same on both sides

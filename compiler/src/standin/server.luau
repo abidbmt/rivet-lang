@@ -6810,6 +6810,12 @@ class_methods.AnalyticsService = {
 S.AS_ALL = {
 	"AutoJumpEnabled", "CameraMaxZoomDistance", "CameraMinZoomDistance", "CameraMode", "DevCameraOcclusionMode",
 	"DevComputerMovementMode", "DevTouchMovementMode", "HealthDisplayDistance", "NameDisplayDistance",
+	"DevComputerCameraMode", "DevTouchCameraMode", "DevEnableMouseLock", "CanLoadCharacterAppearance",
+}
+-- What some are called there.
+S.THERE = {
+	DevComputerCameraMode = "DevComputerCameraMovementMode", DevTouchCameraMode = "DevTouchCameraMovementMode",
+	DevEnableMouseLock = "EnableMouseLockOption", CanLoadCharacterAppearance = "LoadCharacterAppearance",
 }
 S.PAD_KEYS = " ButtonA ButtonB ButtonBack ButtonCenter ButtonDown ButtonL1 ButtonL2 ButtonL3 ButtonLeft ButtonR1 "
 	.. "ButtonR2 ButtonR3 ButtonRight ButtonSelect ButtonStart ButtonUp ButtonX ButtonY DPadDown DPadLeft "
@@ -7524,6 +7530,7 @@ function S.with_camera(side)
 end
 
 local workspace = services.Workspace
+rec[workspace].props.WorldPivot = CFrame.identity -- it stays there, whatever comes into the world (0.753, 2026-12-31)
 if data.finds then
 	S.grid.watch(workspace)
 end
@@ -7956,7 +7963,7 @@ S.story_pressed = function(root)
 				fire(x, "MouseEnter", at.X, at.Y)
 			end
 			S.task.wait()
-			fire(x, "Activated", nil, 1)
+			fire(x, "Activated", nil, 0)
 			S.task.wait()
 			if device.input == "Gamepad" then
 				fire(x, "SelectionLost")

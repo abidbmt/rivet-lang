@@ -6,15 +6,12 @@
 
 | Ask a real client | Until then |
 |---|---|
-| A server sets a part's property, then fires a RemoteEvent. Can the event arrive first? And the other way round? | Either way round, once there is a ping. In the same frame, on a perfect network, the change comes first |
 | After a reliable call is lost, how long until it arrives? | One ping and two frames more |
 | How far do delays differ from call to call on a usual connection? | By up to a fifth of the ping, each way |
 | After a line that stopped for a moment, does what was held up arrive in one frame or in a few, and is any of it lost? | All of it in one frame (`--pause`) |
-| Is `Player:GetNetworkPing()` one way, or there and back? | There and back, in seconds: `--ping` as given |
-| In which part of a frame does a client run a remote's handler, before or after `PreRender` and `Heartbeat`? | Before both |
-| Several handlers hear `PreRender`, or a remote (`OnClientEvent`, and `OnServerEvent` on the server, which takes a client to fire): which runs first? | A guess: the newest, as for every event a server alone could be asked about |
-| A RemoteEvent fires before the client connects: does the first handler get every call kept, or do all handlers? | The first to connect gets them |
 | A player leaves. Does a call they sent just before still run on the server, after `PlayerRemoving`? | No: what hasn't arrived is lost |
+| A `CFrame` whose sides lean, or are 1e18 long, goes through a remote. How does it come? | As it is. One that only stretches comes with sides of one (the app, 31 December) |
+| A new thing goes with a call that names it. Does it come, with streaming on, in the Workspace and in ReplicatedStorage? | It comes as nil. Studio said so 100 times of 100 (24 December). In the app a Folder in ReplicatedStorage came 60 times of 60, with streaming off (31 December) |
 
 ## What a client sees
 
@@ -22,9 +19,6 @@
 |---|---|
 | Has the whole world arrived when a client's script starts, or can it start before the Workspace is there? | It is all there, and it arrives in one piece |
 | With `StreamingEnabled`, which Rivet's places turn on, what does a client not have when it starts, and when does it lose it? | Nothing is left out |
-| The server destroys an Instance: does `Destroying` fire on the client, and are its connections cut? | Both |
-| The server moves an Instance from the Workspace to ServerStorage: is it destroyed on the client, or only without a parent? | It has no parent, and a new copy comes if it returns |
-| A client changed a property on its side, then the server sets the same one to what it was already: does the client's value stay? | It stays, since nothing changed on the server |
 | Does a client see another player's `PlayerGui` or `Backpack`? | No |
 | How far from the server's is a client's `GetServerTimeNow()` in its first seconds? | It is the same |
 
@@ -32,10 +26,21 @@
 
 | Ask a real client | Until then |
 |---|---|
+| A key is held while the menu opens or the window goes. Does an InputAction say `Released`? | Never asked. `UserInputService.InputEnded` comes when the window goes, and never comes when the menu opened, though `IsKeyDown` says no after that |
+| A button is clicked twice. From which time between the two on is the second one number 0 again? | Half a second, as Windows counts. 0.15 s apart, it is number 1 |
 | A client moves its own character: how soon and how often does the server hear it? | Never: the test moves the character, and a line in the report says so |
 | Where does the default camera stand behind a character who hasn't moved the mouse? | 12.5 studs behind the root and 4 above it, looking at the head |
 | How high is the top bar, and what is `ViewportDisplaySize`, on a computer's 1280 by 720 window? | 58 pixels, and `Medium` |
 | And on a whole screen of 2560 by 1440? | `Large`: a screen that `fit()`s is drawn half as large again (the app, 2026-12-29) |
+
+Asked already, of the real app on a computer (0.751, 31 December 2026; `tests/player/real.txt` has each answer, `tests/player/ask.py held` keeps ours the same, and `otherwise.txt` names what isn't):
+
+- **A change and a call in the same frame come in either order:** of 60 calls sent right after a change, 15 came before it. An attribute does the same.
+- **A call is heard after `PreRender` and before `PreAnimation`,** so what its handler moves shows in the next picture. Every event runs its newest handler first, `PreRender` and `OnClientEvent` too. What came before anybody listened goes to the first who does.
+- **What the server destroys** fires `Destroying`, and its connections are cut. What it puts away where players don't see it only loses its parent, and its connections hold. Back again it is the same Instance, and as the server has it: what the client had set of it is gone.
+- **A client's own value stays** when the server sets the one it had. It goes when the server set another one and the old one again, even in one frame.
+- **A click:** `MouseButton1Down` and `InputBegan` (taken: true), then `MouseButton1Click`, `MouseButton1Up`, `Activated`, `InputEnded`.
+- **`GetNetworkPing`** said 103 ms where a call and its answer took 112 to 134.
 
 Asked already, of a real client (Studio 0.752, 1 and 105 ms ping, 2026-12-24): **an Instance sent by a remote in the moment it was made arrives as `nil`**, 100 times of 100, and so does one too far away to be streamed in. Sent as an `InstanceHandle`, alone or in a table beside a buffer, `Get()` had it as the handler ran, 300 times of 300; `Wait` gave one put into the Workspace a second later. One in ServerStorage, one destroyed at once and one 6,000 studs away never came. A handle takes the bytes of a plain Instance: 163 of either fit in one unreliable call.
 

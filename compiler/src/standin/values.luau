@@ -294,13 +294,16 @@ return function(S, I)
 		end
 	end
 
-	-- What it is before a game sets it: whether that is known, and the value. What a player's keys, screen and tongue are
-	-- was asked of a server alone.
-	local OF_THE_PLAYER = { UserInputService = true, GuiService = true, VRService = true, GamepadService = true, LocalizationService = true }
+	-- What it is before a game sets it: whether that is known, and the value. On a player's side what a player's gamepad and
+	-- tongue are was never asked, and how much of what is behind a window shows through is that player's own choice. The
+	-- rest of what is theirs is as on a server, but for one (the app on a computer, 31 December, `tests/player/`, "classes").
+	local OF_THE_PLAYER = { ["GuiService.PreferredTransparency"] = true, GamepadService = true, LocalizationService = true }
 	function V.start(c, key: string, players: boolean?): (boolean, any)
 		local rule = rule_of(c, key)
-		if rule.text == nil or rule.world or players and OF_THE_PLAYER[c.name] then
+		if rule.text == nil or rule.world or players and (OF_THE_PLAYER[c.name] or OF_THE_PLAYER[`{c.name}.{key}`]) then
 			return false, nil
+		elseif players and key == "FadeOutViewOnCollision" then
+			return true, false
 		elseif rule.known == nil then
 			local text = rule.text
 			if text == "nil" then
