@@ -4,3 +4,4 @@ __pycache__/
 *.roblox.out
 out/
 site/made-from.json
+/tests/player/ours.txt

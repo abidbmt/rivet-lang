@@ -1400,6 +1400,8 @@ return function(S, letters, read_letters: () -> any)
 			local across = layout.FillDirection == Enum.FillDirection.Horizontal
 			local whole = if by_w == nil then (if across then w else h) else if across then room_w else room_h
 			local gap = udim(layout.Padding, if once == (if across then "X" else "Y") then whole elseif across then by_w or w else by_h or h, scale)
+			-- Between two lines it is a share of the room across them (the app, 0.751, 2026-12-31, `tests/player/`).
+			local apart = udim(layout.Padding, if across then by_h or h else by_w or w, scale)
 			local lines = {}
 			local line = nil
 			-- What grows down is as high as it needs to be at the width that the list gives it (0.753, 2026-12-31, `written.luau`).
@@ -1477,10 +1479,10 @@ return function(S, letters, read_letters: () -> any)
 			end
 			local all_thick, all_long = 0, 0
 			for i, l in lines do
-				all_thick += l.thick + if i > 1 then gap else 0
+				all_thick += l.thick + if i > 1 then apart else 0
 				all_long = math.max(all_long, l.long)
 			end
-			return lines, all_long, all_thick, gap, across
+			return lines, all_long, all_thick, gap, across, apart
 		end
 
 		-- How much room what is in an object needs inside its padding. `by` has the room (`room_w`) and what the shares in it
@@ -1953,7 +1955,7 @@ return function(S, letters, read_letters: () -> any)
 				end
 				return
 			end
-			local lines, all_long, all_thick, gap, across = listed(
+			local lines, all_long, all_thick, gap, across, apart = listed(
 				x, layout, w, h, scale, far_w, far_h, nil, nil,
 				if here.rolls_w then outer_w - w else 0, if here.rolls_h then outer_h - h else 0
 			)
@@ -1980,21 +1982,29 @@ return function(S, letters, read_letters: () -> any)
 					end
 				end
 			end
-			local down, between = 0, gap
+			local down, between = 0, apart
 			if cross == Enum.UIFlexAlignment.Fill and #lines > 0 then
 				-- What is free goes to each line alike, and what is too much is taken from each by its size.
-				local room = wall - gap * (#lines - 1)
+				local room = math.max(0, wall - apart * (#lines - 1))
 				if room < thick_all and limited then
 					table.insert(unsure, "can't say how a list whose lines are too thick for it makes them thinner when something in them has limits of its own")
 				end
+				local all = apart * (#lines - 1)
 				for _, line in lines do
-					line.thick = if room > thick_all then line.thick + (room - thick_all) / #lines else line.thick * room / thick_all
+					line.thick = if room >= thick_all then line.thick + (room - thick_all) / #lines else line.thick * room / thick_all
+					-- One that isn't made as thick as its line keeps the line as thick as itself (the app, 0.751, 2026-12-31).
+					for _, item in ipairs(line) do
+						if not select(2, leaning(layout, item.flex, cross)) then
+							line.thick = math.max(line.thick, item.thick)
+						end
+					end
+					all += line.thick
 				end
-				thick_all = wall
+				thick_all = all
 			else
 				local first
-				first, between = spread(cross, #lines, wall - thick_all, gap)
-				thick_all += gap * math.max(0, #lines - 1)
+				first, between = spread(cross, #lines, wall - thick_all, apart)
+				thick_all += apart * math.max(0, #lines - 1)
 				down = first or (wall - thick_all) * aside
 			end
 			for _, line in lines do
@@ -2026,10 +2036,12 @@ return function(S, letters, read_letters: () -> any)
 					long += item.long
 				end
 				local start, step = spread(how, #line, whole - long, gap)
+				-- Things that share their room and fill it without the gaps begin at the left or the top, wherever the list leans
+				-- (0.753, 2026-12-31, 250 lists).
+				start = start or if how == Enum.UIFlexAlignment.Fill and long >= whole then 0 else nil
 				long += gap * (#line - 1)
 				long_all = math.max(long_all, long)
-				-- One across that shares its room and has too little begins at the left, wherever it is told to lean.
-				start = start or if across and how == Enum.UIFlexAlignment.Fill and long > whole then 0 else (whole - long) * along
+				start = start or (whole - long) * along
 				for _, item in ipairs(line) do
 					local k = item.x
 					local off = down + (line.thick - item.thick) * item.to
