@@ -15,7 +15,8 @@ reads only what the screen says. It begins by itself, in a `client` block, and m
 behind the player: the player walks backwards into whatever is there and looks round, again and again.
 
 It names what games got wrong three times and more (`watch/faults.py`): a camera that jumps, stone between it and the
-player, something right before the lens. `--no-film` says only that, in half the time.
+player, something right before the lens. And what nobody would do (`watch/lives.py`): a truck that drives to and fro, a man
+who lies down and gets up again and again, a light that outlasts its fire. `--no-film` says only that, in half the time.
 
 It draws the game's parts, the shapes of its own `.glb` files and those it makes itself, beams, signs and every
 screen, under one sun with shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
@@ -315,7 +316,9 @@ def tries():
     """`--tries`: a small game with one of each kind of thing, played for two seconds in each way of watching. `--fits`
     sees only whether the texts are there: on 30 December 2026 two changes that fitted broke every picture together."""
     global CACHE
-    wrong = []
+    import lives
+
+    wrong = lives.tries()
     for way in WAYS:
         with tempfile.TemporaryDirectory() as CACHE:
             hands = None
@@ -444,9 +447,9 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
 
 def faults_in(record, folder):
     # Here, since `here.py` runs without numpy.
-    import faults
+    import faults, lives
 
-    return faults.find(record, models(folder))
+    return faults.find(record, models(folder)) + lives.find(record)
 
 
 def homes(folder):

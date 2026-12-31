@@ -403,6 +403,31 @@ return function(S, sides)
 		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
+	-- Whether the part that a light is on has flames or smoke of its own, and all of them are off.
+	local function without_its_fire(i): boolean
+		local up = rec[i].parent
+		while up and not is_a(rec[up].class, "BasePart") do
+			up = rec[up].parent
+		end
+		local has = false
+		local function burns(list): boolean
+			for _, k in list do
+				local r = rec[k]
+				if r.class.name == "ParticleEmitter" then
+					has = true
+					if r.props.Enabled ~= false and r.props.Rate ~= 0 then
+						return true
+					end
+				end
+				if burns(r.kids) then
+					return true
+				end
+			end
+			return false
+		end
+		return up ~= nil and not burns(rec[up].kids) and has
+	end
+
 	local billboards, sheets, lit_up, flies, ribbons = {}, {}, {}, {}, {}
 
 	local function world(top, now: number, eye)
@@ -425,7 +450,7 @@ return function(S, sides)
 						local face = r.props.Face and r.props.Face.Name or "Front"
 						local way = if face == "Bottom" then -base.UpVector elseif face == "Top" then base.UpVector elseif face == "Right" then base.RightVector elseif face == "Left" then -base.RightVector elseif face == "Back" then -base.LookVector else base.LookVector
 						local q = base.Position
-						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0")
+						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0", if without_its_fire(i) then "1" else "0")
 					end
 				elseif c.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent]) then
 					mark(i, r, now)
