@@ -1061,7 +1061,7 @@ fitScreen.Parent = playerGui
 
 Four habits keep a screen whole on a phone and with Roblox's largest text:
 
-- Words get `TextWrapped: true` and `AutomaticSize: .Y`, not a height of their own.
+- Words get `TextWrapped: true` and `AutomaticSize: .Y`, not a height of their own. Roblox lets such a text grow only as high as the window it scrolls in, and leaves out its last lines. So what can be longer, as whose work is in the game, is several labels in one list. And words below a panel go beside it, not in it at `UDim2.fromScale(0, 1)`: what grows gets no room beyond the end of its parent, and is one line high there.
 - A list that can grow goes in a `ScrollingFrame` with `AutomaticCanvasSize: .Y`.
 - A `UISizeConstraint` keeps a panel from growing on a computer, and its `Size` is a share of the screen.
 - A phone held upright gets one column: `if room().X < 600`.

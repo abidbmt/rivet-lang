@@ -95,11 +95,17 @@ local OUTSIDE: { [string]: (any) -> () } = {
 	["padded, 25 at most"] = function(a) padding(a, 0, 8, 3) limit(a, 0, 25) end,
 }
 
-local cases, wrong = 0, 0
+local cases, wrong, unknown = 0, 0, 0
 local function compare(name: string, a, what: (any) -> ())
 	what(a)
 	local gui = a:FindFirstAncestorOfClass("ScreenGui")
 	local laid = M.lay(gui, { size = gui.AbsoluteSize })
+	if laid.unsure[1] ~= nil then
+		unknown += 1
+		cases += 1
+		gui:Destroy()
+		return
+	end
 	local all = a:GetDescendants()
 	table.insert(all, 1, a)
 	local theirs, ours, off = {}, {}, false
@@ -184,4 +190,4 @@ for _, axis in { "Y", "X" } do
 		end
 	end
 end
-print(`{cases} small cases, {wrong} otherwise`)
+print(`{cases} small cases, {wrong} otherwise, {unknown} not known`)

@@ -860,6 +860,22 @@ fn ticking(text: &str) -> String {
     out
 }
 
+/// Where the value begins that `before` ends with: names and fields, and calls
+/// and indexes with what is in their brackets, `car[4].gun(at).LookVector`.
+fn receiver(before: &str) -> usize {
+    let mut open = 0;
+    for (i, c) in before.char_indices().rev() {
+        match c {
+            ')' | ']' => open += 1,
+            '(' | '[' if open == 0 => return i + 1,
+            '(' | '[' => open -= 1,
+            _ if open > 0 || c.is_ascii_alphanumeric() || "_.:".contains(c) => {}
+            _ => return i + c.len_utf8(),
+        }
+    }
+    0
+}
+
 /// `way:Angle(to)` as `rivet_s.rivet_angle(way, to)`: outside Roblox, a Luau
 /// vector has none of a Vector3's methods.
 fn angled(line: &str) -> String {
@@ -867,8 +883,7 @@ fn angled(line: &str) -> String {
     let mut rest = line;
     while let Some(at) = rest.find(":Angle(") {
         let (before, after) = (&rest[..at], &rest[at + 7..]);
-        let name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
-        let of = before.trim_end_matches(name).len();
+        let of = receiver(before);
         if of == before.len() {
             out.push_str(&rest[..at + 7]);
         } else {
@@ -2336,7 +2351,10 @@ fn short_of(why: &str) -> String {
         .lines()
         .filter(|l| ours(l) && !l.starts_with("Coverage dump written"))
         .collect();
-    lines[lines.len().saturating_sub(6)..].join("\n  ")
+    // What went wrong comes first, and then where, from the inside out.
+    let end = &lines[lines.len().saturating_sub(6).max(1).min(lines.len())..];
+    let first = lines.first().into_iter();
+    first.chain(end).copied().collect::<Vec<_>>().join("\n  ")
 }
 
 /// How much of the game's own code ran, on the server or on a player's side,
@@ -2481,4 +2499,40 @@ fn test_lines(file: &SourceFile) -> BTreeSet<(String, u32)> {
         }
     }
     lines.into_iter().filter(|l| l.test).map(|l| l.at).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{angled, short_of};
+
+    #[test]
+    fn an_angle_is_asked_of_whatever_stands_before_it() {
+        for (line, asked) in [
+            ("way:Angle(to)", "rivet_s.rivet_angle(way, to)"),
+            (
+                "x = deg(a.b.look:Angle(to)) + 1",
+                "x = deg(rivet_s.rivet_angle(a.b.look, to)) + 1",
+            ),
+            (
+                "deg(top.gun(car, 1).LookVector:Angle(to))",
+                "deg(rivet_s.rivet_angle(top.gun(car, 1).LookVector, to))",
+            ),
+            (
+                "f(car[4].LookVector:Angle(first), 2)",
+                "f(rivet_s.rivet_angle(car[4].LookVector, first), 2)",
+            ),
+        ] {
+            assert_eq!(angled(line), asked);
+        }
+    }
+
+    #[test]
+    fn what_went_wrong_is_said_before_where() {
+        let why = "./client.luau:8: Expected ')'\nstacktrace:\n1\n2\n3\n4\n5\n6\n7";
+        assert_eq!(
+            short_of(why),
+            "./client.luau:8: Expected ')'\n  2\n  3\n  4\n  5\n  6\n  7"
+        );
+        assert_eq!(short_of("one\ntwo"), "one\n  two");
+    }
 }

@@ -33,12 +33,33 @@ ok    a button far down a list is scrolled to and is pressed
 ok    a prompt is pressed
 FAIL  a prompt behind a wall
       stopped with an error: test-reach.rivet:136: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+FAIL  a prompt behind a wall ahead
+      stopped with an error: test-reach.rivet:147: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+        at test-reach.rivet:147, in walled
+        at test-reach.rivet:151, in the test
+FAIL  a prompt behind a wall behind her
+      stopped with an error: test-reach.rivet:147: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+        at test-reach.rivet:147, in walled
+        at test-reach.rivet:155, in the test
+FAIL  a prompt behind a wall at her left
+      stopped with an error: test-reach.rivet:147: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+        at test-reach.rivet:147, in walled
+        at test-reach.rivet:159, in the test
+FAIL  a prompt over a roof
+      stopped with an error: test-reach.rivet:147: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+        at test-reach.rivet:147, in walled
+        at test-reach.rivet:163, in the test
+ok    a prompt over a low wall is pressed
+FAIL  a prompt over a low wall under a low roof
+      stopped with an error: test-reach.rivet:180: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
+FAIL  a prompt behind a wall behind a clear one
+      stopped with an error: test-reach.rivet:189: Ana doesn't see the prompt "Open": `Wall` stands between, and `RequiresLineOfSight` is true
 ok    a prompt behind a wall that needs no sight is pressed
 FAIL  a prompt while the game shows none
-      stopped with an error: test-reach.rivet:152: Ana doesn't see the prompt "Open": `ProximityPromptService.Enabled` is false
+      stopped with an error: test-reach.rivet:205: Ana doesn't see the prompt "Open": `ProximityPromptService.Enabled` is false
 skip  two prompts in one place
-      runs on Roblox, with --roblox: the stand-in server can't say which of two prompts in one place Roblox shows, "Open" or "Lock", at test-reach.rivet:160
+      runs on Roblox, with --roblox: the stand-in server can't say which of two prompts in one place Roblox shows, "Open" or "Lock", at test-reach.rivet:213
 ok    who walks away while they hold it opens nothing
 FAIL  somebody without a body stands at no prompt
-      stopped with an error: test-reach.rivet:183: Ana has no body to stand at the prompt "Open" with: `join("Ana", at: Vector3(0, 5, 0))` gives one
-19 tests: 8 passed, 9 failed, 2 on Roblox not run
+      stopped with an error: test-reach.rivet:236: Ana has no body to stand at the prompt "Open" with: `join("Ana", at: Vector3(0, 5, 0))` gives one
+26 tests: 9 passed, 15 failed, 2 on Roblox not run

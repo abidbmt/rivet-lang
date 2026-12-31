@@ -671,12 +671,40 @@ client fn key_row(slot: Slot) -> Frame {
     }
 }
 
+-- Roblox cuts a text that grows with its words where the window it scrolls in would end, so a long one is several. Each ends
+-- where a name does.
+fn pieces(text: string) -> [string] {
+    let all: [string] = []
+    var piece = ""
+
+    for word in string.split(text, " ") {
+        piece = if piece == "" { word } else { "{piece} {word}" }
+
+        if string.len(piece) > 140 and string.find(word, "[,·]$") != nil {
+            all.push(piece)
+            piece = ""
+        }
+    }
+
+    if piece != "" {
+        all.push(piece)
+    }
+
+    all
+}
+
 client fn thanks_row(one: Thanks) -> Frame {
     -- A gamepad scrolls by moving from one to the next.
     Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1, Selectable: true) {
         UIListLayout()
-        words(one.maker, 20, paint.light)
-        words("{one.names.join(" · ")}. {one.license}", 18, paint.quiet)
+
+        for piece in pieces(one.maker) {
+            words(piece, 20, paint.light)
+        }
+
+        for piece in pieces("{one.names.join(" · ")}. {one.license}") {
+            words(piece, 18, paint.quiet)
+        }
     }
 }
 

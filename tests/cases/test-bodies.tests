@@ -1,0 +1,10 @@
+ok    a body comes after its player joined
+ok    a game that loads a body as its player joins gives them two
+ok    a game that loads its players itself gives them one
+ok    a hurt player heals a hundredth each second
+ok    the dead don't heal
+ok    a game's own Health takes the place of Roblox's
+ok    a body stands where it was put, loose
+ok    a body is the player's own, which a real server can't say of somebody who isn't there
+ok    the old body is out of the world at once, and destroyed a second on
+9 tests: 9 passed, 0 failed

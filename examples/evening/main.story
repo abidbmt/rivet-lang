@@ -796,7 +796,8 @@ whose work is in the game
           TextLabel  text "The hands of fps animated carbine; the rifle and all the moves are our own · The hands of fps animated carbine, without their sleeves; the rifle is our own. CC BY 4.0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"  size {1, 0}, {0, 0}
+          TextLabel  text "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"  size {1, 0}, {0, 0}
           TextLabel  text "The sounds in it, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
@@ -809,7 +810,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Carnegie Mellon University"  size {1, 0}, {0, 0}
-          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed. Free to change and use, also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
+          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed. Free to change and use,"  size {1, 0}, {0, 0}
+          TextLabel  text "also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "hexgrad"  size {1, 0}, {0, 0}
@@ -817,7 +819,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Rob Tuytel"  size {1, 0}, {0, 0}
-          TextLabel  text "rock 08, cut into stones · broken wall, changed · grey roof 01, changed · forrest ground 01, changed · brown mud 03, changed · grass path 3, changed · brown mud 02, changed · rock 08 · rough wood · white plaster rough 01 · bark brown 02 · brown mud 03 · forrest ground 01 · grass path 3. CC0"  size {1, 0}, {0, 0}
+          TextLabel  text "rock 08, cut into stones · broken wall, changed · grey roof 01, changed · forrest ground 01, changed · brown mud 03, changed · grass path 3,"  size {1, 0}, {0, 0}
+          TextLabel  text "changed · brown mud 02, changed · rock 08 · rough wood · white plaster rough 01 · bark brown 02 · brown mud 03 · forrest ground 01 · grass path 3. CC0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Dario Barresi, Dimitrios Savva"  size {1, 0}, {0, 0}
@@ -841,7 +844,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Rob Tuytel, Rico Cilliers"  size {1, 0}, {0, 0}
-          TextLabel  text "river small rocks, changed · nettle plant, changed · fern 02, changed · dandelion 01, changed · weed plant 02, changed · celandine 01 · dandelion 01 · fern 02 · grass medium 01 · nettle plant · weed plant 02. CC0"  size {1, 0}, {0, 0}
+          TextLabel  text "river small rocks, changed · nettle plant, changed · fern 02, changed · dandelion 01, changed · weed plant 02, changed · celandine 01 ·"  size {1, 0}, {0, 0}
+          TextLabel  text "dandelion 01 · fern 02 · grass medium 01 · nettle plant · weed plant 02. CC0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Amal Kumar"  size {1, 0}, {0, 0}
@@ -849,7 +853,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Rico Cilliers"  size {1, 0}, {0, 0}
-          TextLabel  text "shrub 01, its leaves put together into sprays and trees · vintage cabinet 01 · brass pot 01 · dry branches medium 01 · grass medium 02 · shrub 01. CC0"  size {1, 0}, {0, 0}
+          TextLabel  text "shrub 01, its leaves put together into sprays and trees · vintage cabinet 01 · brass pot 01 · dry branches medium 01 · grass medium 02 ·"  size {1, 0}, {0, 0}
+          TextLabel  text "shrub 01. CC0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"  size {1, 0}, {0, 0}
@@ -860,7 +865,10 @@ whose work is in the game
           TextLabel  text "Military Male 04 of Microsoft Rocketbox, changed; the rifle he carries is our own. MIT"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"  size {1, 0}, {0, 0}
+          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree,"  size {1, 0}, {0, 0}
+          TextLabel  text "Tovusound"  size {1, 0}, {0, 0}
           TextLabel  text "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout

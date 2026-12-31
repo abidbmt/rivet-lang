@@ -28,23 +28,18 @@ return function(S)
 		props.Name, props.DisplayName, props.UserId, props.LocaleId = name, name, id, locale or "en-us"
 		props.AccountAge, props.Neutral, props.FollowUserId = 0, true, 0
 		props.HasVerifiedBadge, props.CharacterAppearanceId, props.CanLoadCharacterAppearance = false, id, true
+		local starter = methods.GetService(S.game, "StarterPlayer")
+		for _, key in S.AS_ALL do
+			props[key] = get(starter, rec[starter], key)
+		end
 		props.Presence, props.MembershipType = Enum.PlayerPresence.Loading, Enum.MembershipType.None
 		make("Backpack", p, true)
 		make("StarterGear", p, true)
 		make("PlayerGui", p, true)
 		return p
 	end
-	-- What of a player follows from `StarterPlayer`, until a script sets it.
-	local AS_ALL = {
-		"AutoJumpEnabled", "CameraMaxZoomDistance", "CameraMinZoomDistance", "CameraMode", "DevCameraOcclusionMode",
-		"DevComputerMovementMode", "DevTouchMovementMode", "HealthDisplayDistance", "NameDisplayDistance",
-	}
 	function here.enter(p)
-		local players, starter = server.services.Players, methods.GetService(S.game, "StarterPlayer")
-		local props = props_of(p)
-		for _, key in AS_ALL do
-			props[key] = get(starter, rec[starter], key)
-		end
+		local players = server.services.Players
 		I.set_parent(p, players)
 		here.tell(players, "PlayerAdded", p)
 	end
@@ -78,6 +73,11 @@ return function(S)
 		end
 		props_of(p)[key] = if v == nil then I.NIL else v
 		I.changed(p, key)
+	end
+	-- A part of a body that no physics moves: loose, as on Roblox, and the player's own, and it stands where it was put.
+	function here.stands(p, part)
+		local r = rec[part]
+		r.props.Anchored, r.stands, r.owner = false, true, p
 	end
 	-- What a player has in hand and in the bag goes with the old body, and the new one brings what everybody starts with.
 	function here.packs(p)

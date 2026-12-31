@@ -171,16 +171,20 @@ return function(S, rec, data, fail, gap, own_sources)
 		local a, b = get(i, r, "Attachment0"), get(i, r, "Attachment1")
 		return a and rec[a].parent, b and rec[b].parent
 	end
+	-- Whether nothing moves a part: anchored, or of a test player's body, which stands.
+	local function fast(part): boolean
+		return S.inside.get(part, rec[part], "Anchored") or rec[part].stands == true
+	end
 	local function holds(i, r): boolean
 		local a, b = ends(i, r)
 		return a ~= nil and b ~= nil and a ~= b and S.inside.get(i, r, "Enabled") and in_world(i) and in_world(a) and in_world(b)
-			and not (S.inside.get(a, rec[a], "Anchored") and S.inside.get(b, rec[b], "Anchored"))
+			and not (fast(a) and fast(b))
 	end
 	-- Whether a rope, a motor or a force has something loose to pull at. Some of them need one end alone.
 	function S.could_hold(i, r): boolean
 		local a, b = ends(i, r)
 		local function loose(part)
-			return part ~= nil and in_world(part) and not S.inside.get(part, rec[part], "Anchored")
+			return part ~= nil and in_world(part) and not fast(part)
 		end
 		return S.inside.get(i, r, "Enabled") and in_world(i) and a ~= b and (loose(a) or loose(b))
 	end
@@ -191,7 +195,7 @@ return function(S, rec, data, fail, gap, own_sources)
 		end
 		local beside = {}
 		local function node(part)
-			return if S.inside.get(part, rec[part], "Anchored") then "fixed" else part
+			return if fast(part) then "fixed" else part
 		end
 		local function look(at)
 			for _, k in rec[at].kids do

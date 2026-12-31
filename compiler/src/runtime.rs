@@ -6349,74 +6349,118 @@ local rivet_stand_game = setmetatable({
 	end,
 })
 local rivet_play = { kinds = {}, game = rivet_real_game }
--- A test player's body, standing at `at`: a root, a head and a Humanoid.
-local function rivet_play_body(name, at)
-	-- A game's own body for everybody, as on Roblox.
-	local own = rivet_real_game:GetService("StarterPlayer"):FindFirstChild("StarterCharacter")
-	if own ~= nil then
-		local body = own:Clone()
-		body.Name = name
-		body:PivotTo(CFrame.new(at))
-		body.Parent = workspace
-		return body, true
+-- Roblox's own script `Health` in every body, which a game replaces by one of that name: a hundredth of `MaxHealth` comes
+-- back each second.
+local function rivet_play_heals(body, humanoid)
+	local health = body:FindFirstChild("Health")
+	if health == nil then
+		health = rivet_real_instance.new("Script")
+		health.Name = "Health"
+		health.Parent = body
+		task.spawn(function()
+			while health.Parent == body and not health.Disabled do
+				if humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
+					local dt = task.wait(1)
+					if health.Parent == body and not health.Disabled and humanoid.Health > 0 then
+						humanoid.Health = math.min(humanoid.Health + dt * humanoid.MaxHealth / 100, humanoid.MaxHealth)
+					end
+				else
+					humanoid.HealthChanged:Wait()
+				end
+			end
+		end)
 	end
-	local body = rivet_real_instance.new("Model")
-	body.Name = name
-	local root = rivet_real_instance.new("Part")
-	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2, 2, 1)
-	root.Anchored = true
-	root.CanCollide = false
-	root.CFrame = CFrame.new(at)
-	root.Parent = body
-	local head = rivet_real_instance.new("Part")
-	head.Name = "Head"
-	head.Size = Vector3.new(2, 1, 1)
-	head.Anchored = true
-	head.CanCollide = false
-	head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
-	head.Parent = body
-	local humanoid = rivet_real_instance.new("Humanoid")
-	humanoid.RequiresNeck = false
-	humanoid.BreakJointsOnDeath = false
-	rivet_real_instance.new("Animator").Parent = humanoid -- as Roblox's server gives every body one
-	humanoid.Parent = body
-	local animate = rivet_real_instance.new("LocalScript")
-	animate.Name = "Animate"
-	animate.Parent = body
-	body.PrimaryPart = root
-	body.Parent = workspace
-	return body
+end
+-- A test player's body, standing at `at`: a root, a head and a Humanoid, and what Roblox's server gives every body
+-- (as Studio's play mode showed it, 0.751, 2026-12-21).
+local function rivet_play_body(p, at)
+	-- A game's own body for everybody, as on Roblox.
+	local starts = rivet_real_game:GetService("StarterPlayer")
+	local own = starts:FindFirstChild("StarterCharacter")
+	local body, humanoid
+	if own ~= nil then
+		body = own:Clone()
+		body.Name = p.Name
+		body:PivotTo(CFrame.new(at))
+		humanoid = body:FindFirstChildOfClass("Humanoid")
+	else
+		body = rivet_real_instance.new("Model")
+		body.Name = p.Name
+		local root = rivet_real_instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Size = Vector3.new(2, 2, 1)
+		root.Anchored = true
+		root.CanCollide = false
+		root.CFrame = CFrame.new(at)
+		root.Parent = body
+		local head = rivet_real_instance.new("Part")
+		head.Name = "Head"
+		head.Size = Vector3.new(2, 1, 1)
+		head.Anchored = true
+		head.CanCollide = false
+		head.CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0))
+		head.Parent = body
+		humanoid = rivet_real_instance.new("Humanoid")
+		humanoid.RequiresNeck = false
+		humanoid.BreakJointsOnDeath = false
+		humanoid.Parent = body
+		body.PrimaryPart = root
+		if rivet_here ~= nil then
+			rivet_here.stands(p, root)
+			rivet_here.stands(p, head)
+		end
+	end
+	local scripts = starts:FindFirstChildOfClass("StarterCharacterScripts")
+	for _, one in if scripts ~= nil then scripts:GetChildren() else {} do
+		local copy = one:Clone()
+		if copy ~= nil then
+			copy.Parent = body
+		end
+	end
+	if humanoid ~= nil then
+		humanoid.DisplayName = p.DisplayName
+		if humanoid:FindFirstChildOfClass("Animator") == nil then
+			rivet_real_instance.new("Animator").Parent = humanoid
+		end
+		rivet_play_heals(body, humanoid)
+	end
+	if body:FindFirstChild("Animate") == nil then
+		local animate = rivet_real_instance.new("LocalScript")
+		animate.Name = "Animate"
+		animate.Parent = body
+	end
+	body.Archivable = false
+	return body, own ~= nil
 end
 -- The players whose character the game read when they had none, for as long as anything knows them.
 local rivet_bodiless = setmetatable({}, { __mode = "k" })
--- Who joined without a place to stand.
-local rivet_nowhere = setmetatable({}, { __mode = "k" })
--- As on Roblox: the old body's `CharacterRemoving`, then it is destroyed, then a new one where it stood, and
--- `CharacterAdded`.
-function rivet_play.load(p)
+-- Where each who joined stands at first. Who joined without a place has none, and no body.
+local rivet_place = setmetatable({}, { __mode = "k" })
+-- As on Roblox: the old body's `CharacterRemoving`, it leaves the world and is destroyed a second on, then `CharacterAdded`
+-- for a new one, which stands where the old one stood, and the first where the test said.
+function rivet_play.load(p, at)
 	local old = p.Character
-	local at = Vector3.zero
 	if old ~= nil then
 		local root = old:FindFirstChild("HumanoidRootPart")
 		if root ~= nil then
-			at = root.Position
+			at = at or root.Position
 		end
 		rivet_tell(p, "CharacterRemoving", old)
-		old:Destroy()
+		old.Parent = nil
+		task.delay(1, function()
+			old:Destroy()
+		end)
 	end
-	rivet_play.embody(p, at)
-	rivet_tell(p, "CharacterAdded", p.Character)
-end
--- A body, and with it the bag and the screens of a new life.
-function rivet_play.embody(p, at)
-	local body, own = rivet_play_body(p.Name, at)
+	-- A body, and with it the bag and the screens of a new life.
+	local body, own = rivet_play_body(p, at or rivet_place[p] or Vector3.zero)
 	if rivet_here ~= nil then
 		rivet_here.packs(p)
 		rivet_here.set(p, "Character", body, own)
 	else
 		p.Character = body
 	end
+	body.Parent = workspace
+	rivet_tell(p, "CharacterAdded", body)
 end
 local function rivet_person(name, id, locale)
 	if rivet_here ~= nil then
@@ -6525,11 +6569,8 @@ function rivet_play.join(name, at, loading, locale)
 		rivet_ids[name] = id
 	end
 	local p = rivet_person(name, id, locale)
-	rivet_nowhere[p] = at == nil
+	rivet_place[p] = at
 	table.insert(rivet_used, p)
-	if at ~= nil then
-		rivet_play.embody(p, at)
-	end
 	if rivet_here == nil then
 		p.Parent = rivet_stand
 	end
@@ -6542,9 +6583,6 @@ function rivet_play.join(name, at, loading, locale)
 		rivet_here.enter(p)
 	else
 		rivet_stand.PlayerAdded.fire(p)
-	end
-	if at ~= nil and p.Character ~= nil then
-		rivet_tell(p, "CharacterAdded", p.Character)
 	end
 	-- As on Roblox, the player can play only after `PlayerAdded`: at once,
 	-- or once they have loaded (or their pre-roll ad ended).
@@ -6562,6 +6600,13 @@ function rivet_play.join(name, at, loading, locale)
 		task.delay(loading, connected)
 	else
 		connected()
+	end
+	-- The body comes in a later frame than `PlayerAdded`, and also after one that the game loaded itself.
+	if at ~= nil then
+		task.wait()
+		if p.Parent ~= nil and (p.Character == nil or rivet_real_game:GetService("Players").CharacterAutoLoads) then
+			rivet_play.load(p, at)
+		end
 	end
 	local started = os.clock()
 	for _, kind in rivet_play.kinds do
@@ -6799,7 +6844,19 @@ local function rivet_play_poses(p, heard)
 	rivet_play.from(p, heard.sure, true):FireServer(rivet_pose_numbers[p], table.unpack(values, 1, #heard.tracked))
 end
 local rivet_quiet = setmetatable({}, { __mode = "k" })
-function rivet_play.input(p, verb, moves, value)
+-- A key goes down for all its actions, and then up. `IsKeyDown` knows it from before they hear it.
+function rivet_play.input(p, verb, moves, value, key)
+	for _, one in if verb == "press" then { "hold", "release" } else { verb } do
+		if rivet_sides ~= nil and key ~= nil then
+			rivet_sides.holds(p, key, one == "hold")
+		end
+		rivet_play.moved(p, one, moves, value)
+	end
+	if rivet_sides ~= nil and verb ~= "pose" then
+		rivet_sides.heard(p)
+	end
+end
+function rivet_play.moved(p, verb, moves, value)
 	if verb == "pose" then
 		for _, m in moves do
 			local heard, i = m[1], m[2]
@@ -6906,14 +6963,7 @@ function rivet_play.input(p, verb, moves, value)
 		else
 			held[part] = true
 			send()
-			if verb == "press" then
-				held[part] = nil
-				send()
-			end
 		end
-	end
-	if rivet_sides ~= nil then
-		rivet_sides.heard(p)
 	end
 end
 function rivet_play.screen(p, words)
@@ -6977,7 +7027,7 @@ else
 	end
 	if string.find(rivet_result, "^expect") then
 		for _, p in rivet_used do
-			if rivet_bodiless[p] and rivet_nowhere[p] then
+			if rivet_bodiless[p] and rivet_place[p] == nil then
 				local what, came = rivet_result, ""
 				local at = string.find(what, "\n  at ", 1, true)
 				if at ~= nil then
