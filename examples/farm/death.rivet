@@ -4,6 +4,7 @@ use hurt.{unhurt}
 use rivet.bullet.{shot}
 use numbers.{METRE, numbers}
 use places.{place_name}
+use rivet.laws.{falls_in, takes, world_clock}
 use rivet.skeleton.{EYE_AT}
 use rivet.spring.{eased}
 use soldier.{Near, fallen}
@@ -22,8 +23,8 @@ client var death: Death? = nil
 -- The eye of who was hit: it goes down, and turns to where the shot came from. How far it has turned too.
 pub client fn dying(eye: CFrame) -> (CFrame, number) {
     let death = death ?? return (eye, 0)
-    let age = os.clock() - death.at
-    let down = eased(age / 0.5)
+    let age = world_clock() - death.at
+    let down = eased(age / falls_in(0.5))
     let turned = eased((age - 0.35) / 0.8)
     let at = eye.Position - Vector3(0, 0.35 * METRE * down, 0)
     let there = CFrame.lookAt(at, death.from) * CFrame.Angles(0, 0, math.rad(16))
@@ -44,7 +45,7 @@ pub client fn dying_in(eye: CFrame, head: CFrame, ground: number) -> CFrame {
     -- The neck turns with the look, so nobody looks into their own collar.
     let at = head.Position + turns * EYE_AT
     let goes = Vector3(at.X, math.max(at.Y, ground + LOWEST * METRE), at.Z)
-    turns + eye.Position.Lerp(goes, eased((os.clock() - death.at) / 0.25))
+    turns + eye.Position.Lerp(goes, eased((world_clock() - death.at) / falls_in(0.25)))
 }
 
 -- Seconds the picture takes to go dark, and to come back.
@@ -136,12 +137,12 @@ client {
                 return
             }
 
-            death = Death(from: from, at: os.clock())
+            death = Death(from: from, at: world_clock())
             let far = math.round((from - me.near.body.at).Magnitude / METRE)
 
             let friend = screen.things().find(|man| man.id == by)?.near.side == me.near.side
 
-            after(0.7) {
+            after(takes(0.7)) {
                 say(if friend {
                     "You died: your own side hit you in the {part.called()}"
                 } else {

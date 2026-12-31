@@ -30,6 +30,7 @@
 
 use rivet.act.{RATE}
 use rivet.engine.{Between, Engine, EngineNow, Joined, Sheet, live, pull_at, shaking, sheet_of, turn}
+use rivet.laws.{gravity}
 use rivet.metre.{METRE}
 
 -- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
@@ -108,7 +109,6 @@ pub struct Chassis {
     grip: number = 1         -- the tyres, against the usual ones
     air: number = 1          -- what the air holds: its front in square metres, by how blunt it is
     press: number = 0        -- how hard the air presses it down, in newtons at 1 m/s
-    gravity: number = 9.81
 
     -- How hard it is to turn about each of its own ways: one over it.
     fn light(self) -> Vector3 {
@@ -488,12 +488,12 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, sheet: Sheet, pedals:
         0
     }
 
-    let held = brakes * chassis.brakes * chassis.weight * chassis.gravity + drags
+    let held = brakes * chassis.brakes * chassis.weight * gravity() + drags
     let (force, turn) = tyres(chassis, motion, feet, if brakes > 0 { 0 } else { drives * motion.pull }, held)
     let fast = motion.speed.Magnitude
     let air = motion.speed * (-0.6 * chassis.air * fast) - motion.at.UpVector * (chassis.press * fast * fast)
     let all = force + air + push + ground.slows(chassis, motion.at, motion.speed)
-    motion.speed += (all / chassis.weight - Vector3(0, chassis.gravity, 0)) * DT
+    motion.speed += (all / chassis.weight - Vector3(0, gravity(), 0)) * DT
     motion.spin += spun(swings, turn) * DT
 
     let found: [CarTouch] = []
@@ -582,7 +582,7 @@ fn steer(motion: CarMotion, chassis: Chassis, wish: number, along: number, holds
 
             -- Backwards the axle that steers comes last, and less of it swings the car round.
             let holds = if along < 0 { holds * 0.5 } else { holds }
-            let pulls = holds * (chassis.gravity + chassis.press * along * along / chassis.weight)
+            let pulls = holds * (gravity() + chassis.press * along * along / chassis.weight)
             let most = math.min(math.rad(most), math.atan(base * pulls / math.max(along * along, 1)))
             let to = wish * most
             let rate = math.rad(fast) * DT * if math.abs(to) < math.abs(motion.steer) { 1.6 } else { 1 }
@@ -653,8 +653,8 @@ fn leaning(motion: CarMotion, chassis: Chassis) -> [Vector3] {
     let look = motion.at.LookVector
     let right = motion.at.RightVector
     let along = math.abs(motion.speed.Dot(look))
-    let pull = motion.spin.Cross(motion.speed) / chassis.gravity + Vector3.yAxis
-    let slips = math.sqrt(STIFF / chassis.gravity) * along / ROLLS_OFF / (1 + along * 2)
+    let pull = motion.spin.Cross(motion.speed) / gravity() + Vector3.yAxis
+    let slips = math.sqrt(STIFF / gravity()) * along / ROLLS_OFF / (1 + along * 2)
     let bent = Vector3(-pull.Dot(look) / STIFF, -pull.Dot(right) / (STIFF + slips), chassis.sinks)
     let all: [Vector3] = []
 
@@ -691,7 +691,7 @@ fn tyres(chassis: Chassis, motion: CarMotion, feet: [RivetWheel], push: number, 
     let middle = motion.at.Position
     let up = motion.at.UpVector
     let share = chassis.weight / feet.len()
-    let swing = math.sqrt(chassis.gravity / chassis.sinks)
+    let swing = math.sqrt(gravity() / chassis.sinks)
     var all = 0.0
     var driven_by = 0.0
 
@@ -742,7 +742,7 @@ fn tyres(chassis: Chassis, motion: CarMotion, feet: [RivetWheel], push: number, 
         let less = 1 - LEADS * math.max(-math.sign(chassis.axles[(i + 1) // 2].at.Z) * way, 0)
         let bent = motion.bent[i]
         let stiff = STIFF * load
-        let eases = load / chassis.gravity * math.sqrt(STIFF * chassis.gravity)
+        let eases = load / gravity() * math.sqrt(STIFF * gravity())
 
         -- Along: brakes, engine and soft ground hold the wheel, with no more than they have.
         let hold = if tracks and lever != 0 { foot.rolls * load } else { math.min(held * load / all + foot.rolls * load, most * load * 1.5) }
@@ -885,7 +885,7 @@ fn starting(chassis: Chassis, box: Gearbox, sheet: Sheet, takes: number) -> int 
 -- when that can't.
 fn needs_first(chassis: Chassis, box: Gearbox, sheet: Sheet, takes: number, speed: number) -> bool {
     let spare = if math.abs(speed) < STANDS { SPARE } else { 0.02 }
-    pushes(chassis, box, sheet, 2, speed) < chassis.weight * chassis.gravity * (takes + spare)
+    pushes(chassis, box, sheet, 2, speed) < chassis.weight * gravity() * (takes + spare)
 }
 
 fn crawls(chassis: Chassis, box: Gearbox, sheet: Sheet) -> bool {
@@ -910,10 +910,10 @@ fn change_gear(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, 
 
     if gear < most and turns > up_at {
         -- Only if the next gear still pulls after what the change costs, or it would be back at once.
-        let after = math.max(math.abs(speed) - math.max(takes + 0.02, 0) * chassis.gravity * box.changes, 0)
+        let after = math.max(math.abs(speed) - math.max(takes + 0.02, 0) * gravity() * box.changes, 0)
         let pulls = pushes(chassis, box, sheet, gear + 1, after) * math.max(pressed, 0.3)
 
-        if turns_at(chassis, box, gear + 1, after) > (if gear == 1 and crawls(chassis, box, sheet) { low } else { down_at }) and pulls > chassis.weight * chassis.gravity * (takes + 0.01) {
+        if turns_at(chassis, box, gear + 1, after) > (if gear == 1 and crawls(chassis, box, sheet) { low } else { down_at }) and pulls > chassis.weight * gravity() * (takes + 0.01) {
             shift(motion, box, (gear + 1) * way)
         }
 

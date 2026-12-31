@@ -23,4 +23,4 @@ Some parts do what Roblox does too. Ours is only worth its lines where it is bet
 
 **Ours stands on Roblox's own and adds to it:** `camera`, `crowd`, `effect`, `eye`, `gaze`, `hits`, `keycap`, `lives`, `mesh`, `note`, `players`, `scope`, `sector`, `settings`, `skyline`, `steer`, `stored`, `typed`, `wardens`, `window`, `worlds`.
 
-**Nothing found of Roblox's that does the same:** `bullet`, `causes`, `credits`, `dials`, `each`, `goals`, `here`, `holds`, `language`, `melee`, `metre`, `moves`, `music`, `numbers`, `prelude`, `random`, `reopened`, `rifle`, `round`, `seen`, `text`, `thumb` (in a game without Roblox's characters), `time`, `turns`, `witness`. That is as of 28 December 2026: whoever finds something gives the part a row.
+**Nothing found of Roblox's that does the same:** `bullet`, `causes`, `credits`, `dials`, `each`, `goals`, `here`, `holds`, `language`, `laws`, `melee`, `metre`, `moves`, `music`, `numbers`, `prelude`, `random`, `reopened`, `rifle`, `round`, `seen`, `text`, `thumb` (in a game without Roblox's characters), `time`, `turns`, `witness`. That is as of 28 December 2026: whoever finds something gives the part a row.

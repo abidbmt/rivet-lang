@@ -4,6 +4,7 @@ use known.{knows_of}
 use numbers.{numbers}
 use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{shot}
+use rivet.laws.{world_clock}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
 use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits, fallen, start}
@@ -92,6 +93,7 @@ pub let rules = Rules(
     step: step,
     place: |man| CFrame(man.near.body.at),
     nearer: NEARER,
+    laws: || numbers.world,
 )
 
 -- What a soldier's doings sound like, one function for each file that plays some.
@@ -107,13 +109,13 @@ client fn heard_before(sound: Noise) -> bool {
     match sound {
         Shot(of, number, _, _) => {
             let (last, at) = shots[of] ?? (0, 0)
-            shots[of] = (number, os.clock())
-            number == last and os.clock() - at < 1
+            shots[of] = (number, world_clock())
+            number == last and world_clock() - at < 1
         }
         Struck(of, by, number, _, _, dead) => {
             let (who, last, died, at) = strikes[of] ?? (0, 0, false, 0)
-            strikes[of] = (by, number, dead, os.clock())
-            by == who and number == last and dead == died and os.clock() - at < 1
+            strikes[of] = (by, number, dead, world_clock())
+            by == who and number == last and dead == died and world_clock() - at < 1
         }
         _ => false
     }

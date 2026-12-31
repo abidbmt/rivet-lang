@@ -860,8 +860,8 @@ return function(S, sides)
 	end
 
 	-------------------------------------------------------------------
-	-- What flies: how an emitter is set (F), again when that changes, and what it let go (f): how many, within how long
-	-- a time up to when, and from where. `watch.py` has the stand-in keep each `Emit` in `S.fumes`.
+	-- What flies: how an emitter is set (F), again when that changes, how fast its time runs (k), if not as ours, and what
+	-- it let go (f): how many, within how long a time up to when, and from where. `watch.py` has the stand-in keep each `Emit` in `S.fumes`.
 	-------------------------------------------------------------------
 
 	local emitters = {}
@@ -992,6 +992,18 @@ return function(S, sides)
 		end
 	end
 
+	-- What `TimeScale` slows are the particles that fly already, too.
+	local function pace_of(i): number
+		local one = emitters[i] or { said = "" }
+		emitters[i] = one
+		local pace = rec[i].props.TimeScale or 1
+		if pace ~= (one.pace or 1) then
+			one.pace = pace
+			say("k", id_of(i), string.format("%.4f", pace))
+		end
+		return pace
+	end
+
 	local function let_go(i, count: number, long: number, till: number)
 		local parent = rec[i].parent
 		if count == 0 or parent == nil or rec[parent] == nil then
@@ -1002,8 +1014,8 @@ return function(S, sides)
 		if at == nil then
 			return
 		end
-		local one = emitters[i] or { said = "" }
-		emitters[i] = one
+		pace_of(i)
+		local one = emitters[i]
 		local set = set_as(p)
 		if set ~= one.said then
 			one.said = set
@@ -1015,6 +1027,11 @@ return function(S, sides)
 
 	-- What flies all the time, a share for each look. One that is new flew before, as long as its particles live.
 	local function flown(side, now: number)
+		for i in emitters do
+			if rec[i] ~= nil then
+				pace_of(i)
+			end
+		end
 		for _, one in S.fumes do
 			if one.side == side and rec[one.i] ~= nil then
 				let_go(one.i, one.count, 0, film_time(one.at))
@@ -1026,7 +1043,7 @@ return function(S, sides)
 			local one = emitters[i] or { said = "" }
 			emitters[i] = one
 			local long = if one.now then now - one.now else math.min(now, if p.Lifetime then p.Lifetime.Max else 10)
-			local due = (p.Rate or 20) * long + (one.due or 0)
+			local due = (p.Rate or 20) * long * pace_of(i) + (one.due or 0)
 			one.now, one.due = now, due % 1
 			let_go(i, due // 1, long, now)
 		end

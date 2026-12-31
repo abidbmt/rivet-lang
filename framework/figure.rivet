@@ -18,6 +18,7 @@
 -- `rivet.others` does this for everybody on the screen, and puts it on their models. `draw_body` alone is for one
 -- figure of your own, one frame after another.
 
+use rivet.laws.{gravity}
 use rivet.metre.{METRE}
 use rivet.rifle.{Gun, Hold, MIDDLE, free_hand, gun_at, keep_out, laid_on, pushed_up, seen_hold, shoulders_at}
 use rivet.spring.{Spring, eased, settled}
@@ -416,7 +417,6 @@ let REACHES_DOWN = 2.8
 -- Who stands bears on both feet: how far his hips are on the way from the left one to the right one.
 let BEARS_LEAST = 0.2
 let BEARS_MOST = 0.75
-let A_G = 9.81 * METRE
 let MOST_FOR_IT = 0.6
 
 -- How fast they come there.
@@ -446,7 +446,7 @@ fn over_feet(figure: Drawn, body: Stance, goals: Goals, dt: number) {
     let hips = chest.Position - belly_turn * CHEST_AT - goals.hips.Rotation * BELLY_AT
     let left = feet.left.print.Position
     let line = feet.right.print.Position - left
-    let gains = feet.gains * (METRE / A_G)
+    let gains = feet.gains / math.max(gravity(), 1)
     let stands = hips - if gains.Magnitude > MOST_FOR_IT { gains.Unit * MOST_FOR_IT } else { gains }
     let share = (stands - left).Dot(line) / math.max(line.Dot(line), 0.01)
     let share = math.clamp(share, math.lerp(BEARS_LEAST, 0, feet.walks), math.lerp(BEARS_MOST, 1, feet.walks))

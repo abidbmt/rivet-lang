@@ -1,5 +1,6 @@
 use rivet.act.{RATE}
 use rivet.car.{CarMotion, Chassis, Land, Pedals, drive, seen_as}
+use rivet.laws.{Laws, laws_are}
 use garage.{HERON, JEEP, RACER, TANK, TRUCK}
 
 -- Each car alone on Roblox's own parts: what it does by its figures, and what it runs into. Speeds are in km/h and
@@ -272,5 +273,42 @@ test("a car that a screen has just heard of leans as the server's does") {
             -- Tracks that turn are dragged sideways, front and back against each other: that takes a few steps to come.
             expect(worst < if one.name == "tank" and kind == "turns" { 0.5 } else { 0.1 })
         }
+    }
+}
+
+test("on the moon each stands as still, and needs longer to stop; without any weight it still is somewhere") {
+    for one in garage() {
+        var stops: [number] = []
+
+        for pull in [9.81, 1.62, 0] {
+            laws_are(|| Laws(gravity: pull))
+            let land = field().land()
+            let car = standing(one.chassis, land)
+
+            -- The lighter it is, the longer it settles.
+            go(one.chassis, car, land, Pedals(), 5)
+            let first = at(car)
+            go(one.chassis, car, land, Pedals(), 5)
+            let crept = (at(car) - first).Magnitude
+
+            car.speed = car.at.LookVector * (8 * METRE)
+            let from = at(car).Z
+            var time = 0.0
+
+            while kmh(car) > 1 and time < 15 {
+                go(one.chassis, car, land, Pedals(brake: true), 1 / RATE)
+                time += 1 / RATE
+            }
+
+            stops.push(from - at(car).Z)
+            print("{one.name} at {pull}: crept {tidy(crept * 1000)} mm, stands {tidy(from - at(car).Z)} m on, after {tidy(time)} s, {tidy(at(car).Y, 2)} m up")
+            expect(at(car).Magnitude < 1000)
+
+            if pull > 0 {
+                expect(crept < 0.005 and time < 15)
+            }
+        }
+
+        expect(stops[2] > stops[1] * 3)
     }
 }
