@@ -405,6 +405,9 @@ fn left_over(to: CFrame, of: CFrame, range: Range) -> CFrame {
 -- Seconds until a foot goes along with its shin, or lies flat again.
 let GOES_ALONG_IN = 0.05
 
+-- How far the toes may be pressed into the ground, in studs: they bend, and the boot is soft.
+let TOES_GIVE = 0.07
+
 -- The same for a foot against its shin. That one can come near a right angle to it, on the toes of a stretched leg, where the
 -- three angles of `left_over` jump: the foot spun half round. Taken in another order they don't. The foot is then put where
 -- its three angles are allowed to be, so that nothing is left of a turn that all three share.
@@ -455,8 +458,18 @@ let HIPS_BEND = 0.4
 let RISES_BENT = 18
 
 -- How far his hip is ahead of the heel that he sits on, and how far it may be from there, in studs.
-let SITS_AHEAD = 0.1
+let SITS_AHEAD = 0.45
 let ON_HEEL = 0.2
+
+-- How high the joint of a knee is that lies on the ground, in studs: 7 centimetres, with a pad under it.
+let KNEE_LIES = 0.25
+
+-- How far ahead of an ankle the hip has to be for the knee between them to come down to `low`.
+fn knee_reaches(hip: number, ankle: number, low: number) -> number {
+    let shin = math.sqrt(math.max(SHIN * SHIN - (ankle - low) * (ankle - low), 0))
+    let thigh = math.sqrt(math.max(THIGH * THIGH - (hip - low) * (hip - low), 0))
+    math.clamp(shin - thigh, 0, 0.9)
+}
 
 fn hips_ahead(hips: CFrame) -> Vector3 {
     Vector3(hips.LookVector.X, 0, hips.LookVector.Z).Unit
@@ -499,9 +512,11 @@ pub fn off_balance(feet: Feet, body: Stance, goals: Goals) -> Vector3 {
 
     -- Who kneels sits on the heel, wherever he looks.
     if kneels > 0 {
-        let heel = ankle_of(feet.right, feet.right.pitch).Position + hips_ahead(goals.hips) * SITS_AHEAD - goals.hips.RightVector * THIGH_AT.X
+        let ankle = ankle_of(feet.right, feet.right.pitch).Position
+        let (ahead, free) = if body.how.by_hand { (knee_reaches(hips.Y, ankle.Y, feet.right.print.Y + KNEE_LIES), 0.05) } else { (SITS_AHEAD, ON_HEEL) }
+        let heel = ankle + hips_ahead(goals.hips) * ahead - goals.hips.RightVector * THIGH_AT.X
         let off = (heel - hips) * Vector3(1, 0, 1)
-        let there = if off.Magnitude > ON_HEEL { off.Unit * math.min(off.Magnitude - ON_HEEL, COMES_OVER) } else { Vector3.zero }
+        let there = if off.Magnitude > free { off.Unit * math.min(off.Magnitude - free, COMES_OVER) } else { Vector3.zero }
         to = to.Lerp(there, kneels)
     }
 
@@ -1037,7 +1052,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, o
     }
 
     var (knee, end) = bent(hip, there.Position, THIGH, SHIN, pole)
-    knee = over_ground(knee, hip, end, sinks_to(knee.Y, print.Y + 0.24))
+    knee = over_ground(knee, hip, end, sinks_to(knee.Y, print.Y + 0.12))
     var hinge = (knee - (hip + end) / 2).Cross(hip - end)
 
     -- A foot in the air goes no faster than the leg can turn, and comes down later.
@@ -1063,7 +1078,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, o
             there -= Vector3.yAxis * less
             pole = foot.hinge.Lerp(hinge.Unit * foot.hinge.Magnitude, most / turn).Cross(there.Position - hip)
             let (bends, ends) = bent(hip, there.Position, THIGH, SHIN, pole)
-            knee = over_ground(bends, hip, ends, sinks_to(bends.Y, print.Y + 0.24))
+            knee = over_ground(bends, hip, ends, sinks_to(bends.Y, print.Y + 0.12))
             end = ends
             hinge = (knee - (hip + end) / 2).Cross(hip - end)
 
@@ -1089,7 +1104,18 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, o
     foot.goes_along += math.clamp(free - foot.goes_along, -dt / GOES_ALONG_IN, dt / GOES_ALONG_IN)
 
     if foot.goes_along > 0 {
-        there = (there.Rotation * CFrame.identity.Lerp(ankle_over(there, shin), foot.goes_along)) + there.Position
+        let whole = there.Rotation * ankle_over(there, shin)
+
+        -- But never with the toes into the ground: it turns as far as they reach that, and comes back slowly.
+        let toes = |turn: CFrame| end.Y - (turn * mirrored(ANKLE_AT, foot.side)).Y
+        let (was, now) = (toes(there.Rotation), toes(there.Rotation.Lerp(whole, foot.goes_along)))
+        let low = math.min(was, print.Y - TOES_GIVE)
+
+        if now < low {
+            foot.goes_along *= (was - low) / (was - now)
+        }
+
+        there = there.Rotation.Lerp(whole, foot.goes_along) + there.Position
     }
 
     joints.push(limb(hip, hip - knee, hinge))

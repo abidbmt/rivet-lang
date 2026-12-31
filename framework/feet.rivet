@@ -371,6 +371,9 @@ pub fn hunch(how: Walking) -> number {
 let SHOOTS_LEFT = Vector3(-0.62, 0, -0.15)
 let SHOOTS_RIGHT = Vector3(0.92, 0, 0.55)
 
+-- How much further back the foot of the knee is, in studs: nearer, the knee stayed 5 cm over the ground.
+let KNEE_DOWN = 0.13
+
 -- Where a foot stands when nothing moves, as the hips see it, against the body's middle, and which way it points: apart,
 -- the left one ahead. On the knee he sits on the right foot, right under its hip, and the left shin is upright. `hips` is
 -- how far the hips are turned from the look, and `hunched` how far he bends on the knee, from `hunch`. Who `leans` to a
@@ -387,7 +390,7 @@ pub fn standing(side: number, down: number, hips: number, spins: number = 0, hun
     if side < 0 {
         (out + (left + Vector3(0, 0, 0.35 * spins)).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05 + 2 * toes * (1 - down))
     } else {
-        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3 + toes * (1 - down))
+        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0, 0, if by_hand { KNEE_DOWN } else { 0 }) + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3 + toes * (1 - down))
     }
 }
 
