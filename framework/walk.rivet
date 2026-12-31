@@ -127,6 +127,9 @@ pub struct Walking {
     -- the body's place, and the feet are so long behind it.
     prone_in: number = 0.95
     prone_up_in: number = 1.25
+
+    -- And how far ahead that carries them, in metres, where there is room. 0: they lie down where they knelt.
+    prone_far: number = 0
     eye_prone: number = 0.32
     high_prone: number = 0.48
 
@@ -718,6 +721,21 @@ fn back_off[G: Ground](body: Walker, ground: G, how: Walking) -> Vector3 {
     Vector3.zero
 }
 
+-- Whether there is room ahead for who falls on until they lie, and for the gun.
+fn falls_free[G: Ground](body: Walker, ground: G, how: Walking) -> bool {
+    let metre = how.metre
+    let (low, up) = (body.at.Y + how.step_high * metre, body.at.Y + how.high_prone * metre)
+    let far = how.prone_far * (1 - body.prone) ^ 2 + how.lie_off
+
+    for part in 1..4 {
+        if ground.blocked(body.at + ahead_of(body.along) * (far * part / 4 * metre), how.round * metre, low, up) {
+            return false
+        }
+    }
+
+    true
+}
+
 -- Which way to lie: as they look, or as near to it as the walls leave room.
 fn way_to_lie[G: Ground](body: Walker, ground: G, how: Walking) -> number? {
     for off in [0, 0.4, -0.4, 0.8, -0.8] {
@@ -751,10 +769,17 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     -- Up from the ground the first step comes off the knee.
     let steps_off = body.prone > 0 and body.prone < OFF_KNEE and not hands.prone
 
-    -- On the way down or up nobody goes anywhere, but for the legs' room.
+    -- On the way down or up nobody goes anywhere, but for the legs' room, or as far as the fall takes them.
+    var falls: number? = nil
+
     if body.prone > 0 and body.prone < 1 and not steps_off {
         let far = if hands.prone { room_to_lie(body, ground, body.along, how) ?? 0 } else { 0 }
         wish = if far > 0 { ahead_of(body.along) } else if hands.prone { back_off(body, ground, how) } else { Vector3.zero }
+
+        if hands.prone and far == 0 and wish == Vector3.zero and how.prone_far > 0 and falls_free(body, ground, how) {
+            wish = ahead_of(body.along)
+            falls = 2 * how.prone_far * (1 - body.prone) / how.prone_in
+        }
     } else if body.prone == 1 {
         wish *= if ahead > 0 { 1 } else { 0.6 }
     }
@@ -771,7 +796,7 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         speed = if steps_off {
             how.crouch_speed * (1 - body.prone / OFF_KNEE)
         } else if body.prone < 1 {
-            how.long / how.prone_in
+            falls ?? (how.long / how.prone_in)
         } else {
             how.crawl_speed
         }

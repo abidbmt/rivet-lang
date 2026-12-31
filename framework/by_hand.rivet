@@ -6,7 +6,7 @@
 --
 -- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
 
-use rivet.by_hand_moves.{WRITTEN}
+use rivet.by_hand_moves.{GOES_DOWN, WRITTEN}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, mirrored}
 use rivet.steps.{run_share}
 
@@ -50,9 +50,17 @@ struct Move {
     count: int
     rows: buffer
 
+    -- Whether its last picture goes on with its first.
+    repeats: bool
+
+    -- Which byte a picture begins at.
+    fn from(self, picture: int) -> int {
+        (if self.repeats { picture % self.count } else { math.clamp(picture, 0, self.count - 1) }) * WIDE * 4
+    }
+
     -- A smooth line through the four pictures around `share` of the movement, `much` of it added to `all`.
     fn add(self, all: [number], share: number, much: number) {
-        let at = (share - math.floor(share)) * self.count
+        let at = if self.repeats { (share - math.floor(share)) * self.count } else { math.clamp(share, 0, 1) * (self.count - 1) }
         let i = math.floor(at)
         let t = at - i
         let a = (-0.5 * t + 1) * t * t - 0.5 * t
@@ -60,10 +68,10 @@ struct Move {
         let c = (-1.5 * t + 2) * t * t + 0.5 * t
         let d = (0.5 * t - 0.5) * t * t
         let rows = self.rows
-        let before = (i - 1) % self.count * WIDE * 4
-        let from = i % self.count * WIDE * 4
-        let to = (i + 1) % self.count * WIDE * 4
-        let past = (i + 2) % self.count * WIDE * 4
+        let before = self.from(i - 1)
+        let from = self.from(i)
+        let to = self.from(i + 1)
+        let past = self.from(i + 2)
 
         for number in 1..WIDE {
             let byte = (number - 1) * 4
@@ -79,7 +87,7 @@ fn digit(byte: number) -> number {
     byte - 35 - past
 }
 
-fn read(texts: [string]) -> Move {
+fn read(texts: [string], repeats: bool) -> Move {
     let rows = buffer.create(texts.len() * WIDE * 4)
 
     for (i, text) in texts.enumerate() {
@@ -90,10 +98,15 @@ fn read(texts: [string]) -> Move {
         }
     }
 
-    Move(count: texts.len(), rows: rows)
+    Move(count: texts.len(), rows: rows, repeats: repeats)
 }
 
-let MOVES = WRITTEN.map(|one| read(one.rows))
+let MOVES = WRITTEN.map(|one| read(one.rows, true))
+let DOWN = read(GOES_DOWN, false)
+
+-- How many seconds it takes from the knee until the chest is on the ground, and until he lies behind the rifle.
+pub let LANDS = 0.61
+pub let LIES = (GOES_DOWN.len() - 1) / 30
 
 -- The body in one moment, against the place it stands at, looking along -Z.
 pub struct Made {
@@ -141,4 +154,12 @@ pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
     }
 
     Made(numbers: all, down: down)
+}
+
+-- Somebody who goes down to lie, so many seconds after the right knee came to the ground. He goes on ahead meanwhile: the
+-- place is the one that his head was over when the knee came down.
+pub fn going_down(seconds: number) -> Made {
+    let all: [number] = table.create(WIDE, 0)
+    DOWN.add(all, seconds / LIES, 1)
+    Made(numbers: all, down: 0)
 }
