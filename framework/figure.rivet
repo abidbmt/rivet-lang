@@ -1715,9 +1715,12 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     solve(body, field, goals, feet, figure.pose, figure.does == "climbs", dt)
     figure.pose.magazine = goals.gun * magazine
 
-    if body.how.by_hand and figure.own == nil {
+    if body.how.by_hand {
         go_by_hand(figure, body, dt)
-        go_down_by_hand(figure, body, dt)
+
+        if figure.own == nil {
+            go_down_by_hand(figure, body, dt)
+        }
     }
 
     figure.known = true
@@ -1756,12 +1759,12 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     let climbs = near.body.climb != nil or near.body.prone > 0
     let (goes, holds) = goes_by(near, speed, ahead, near.body.yaw - feet.hips)
     let legs = if climbs { 0 } else { goes * (1 - feet.spins) }
-    let arms = if figure.shot == nil and not figure.is_hurt() { holds } else { 0 }
+    let arms = if figure.own == nil and figure.shot == nil and not figure.is_hurt() { holds } else { 0 }
     let first = not figure.known
     mine.legs += math.clamp(legs - mine.legs, if first { -1 } else { -dt / BY_HAND_IN }, if first { 1 } else { dt / BY_HAND_IN })
     mine.arms += math.clamp(arms - mine.arms, if first { -1 } else { -dt / ARMS_IN }, if first { 1 } else { dt / ARMS_IN })
 
-    tip_over(mine, feet.way, hips, if climbs or first { 0 } else { 1 }, dt)
+    tip_over(mine, feet.way, hips, if climbs or first or figure.own != nil { 0 } else { 1 }, dt)
     let tips = mine.tips.at * eased(mine.arms)
 
     if mine.legs <= 0 and (climbs or tips.Magnitude < 0.004) {
@@ -1782,7 +1785,9 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     let off = hips.VectorToWorldSpace(mine.off)
     let share = eased(mine.legs)
     let held = share * eased(mine.arms)
-    let joints = over(was, made, off, share, held)
+
+    -- Somebody's own body has the rifle, the arms and the hips where their eye has them, and only the legs go by it.
+    let joints = over(was, made, off, share, held, 0.4, if figure.own != nil { 0 } else { share })
 
     -- A leg ends where its foot is, on this ground. While it carries, that stays the same place.
     for (at, foot, stood, begins) in [(14, feet.left, mine.left, 0.0), (18, feet.right, mine.right, 0.5)] {
@@ -1860,11 +1865,11 @@ fn tipped(joints: [CFrame], tips: Vector3, hips: CFrame, feet: bool) -> [CFrame]
 }
 
 -- The joints of the rules with those of a movement over them: of the hips and legs `share`, of what is above them `held`.
-fn over(was: [CFrame], made: [CFrame], off: Vector3, share: number, held: number, head: number = 0.4) -> [CFrame] {
+fn over(was: [CFrame], made: [CFrame], off: Vector3, share: number, held: number, head: number = 0.4, hips: number? = nil) -> [CFrame] {
     let joints: [CFrame] = []
 
     for (i, joint) in was.enumerate() {
-        let much = if i == 1 or i > 13 { share } else if i == 5 { held * head } else { held }
+        let much = if i == 1 { hips ?? share } else if i > 13 { share } else if i == 5 { held * head } else { held }
         let turn = joint.Rotation.Lerp(made[i].Rotation, much)
 
         joints.push(if i == 1 {
