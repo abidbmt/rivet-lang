@@ -13,6 +13,8 @@
 //! as .glb; an animation as .rbxm; 20 MB a file. The key needs the Assets
 //! permission, Read and Write, and for a model Luau execution, Write.
 //!
+//! No picture goes up that nobody has looked at, laid flat (`seen`).
+//!
 //! A model's upload gives one id, and a part needs its mesh's own. A script
 //! on Roblox (`MADE`) hands back what Roblox made of the file, which is kept
 //! beside it (`made_file`) and which the build puts the model together from
@@ -24,6 +26,7 @@ pub mod lock;
 pub mod model;
 pub mod packs;
 mod roblox;
+pub mod seen;
 pub mod view;
 
 use std::collections::{HashMap, HashSet};
@@ -680,6 +683,7 @@ fn upload_all(dir: &Path, place: u64, said: &mut String) -> Result<(), String> {
     let asked = ask(dir, &mut locks, false, Duration::ZERO, &in_game);
     not_refused(dir, &found, &wanted, &locks)?;
     said.push_str(&asked?);
+    seen::all(dir, &found, &wanted, &locks)?;
     let mut creator: Option<(String, String)> = None;
     for w in &wanted {
         let path = w.path();
