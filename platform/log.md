@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-30
+checked: 2026-12-31
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-30
+announcements_through: 2026-12-31
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2026-12-30
+docs_through: 2026-12-31
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-30
+community: 2026-12-31
 ---
 # Platform log
 
@@ -18,6 +18,38 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-31: daily run, nothing new from Roblox, and two tests of the farm that only fail there
+
+One day since the run of 2026-12-30. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens, shows or speeds up anything.** Roblox still says nothing of the hole that players report in its Windows app, so the advice of 2026-12-30 stands. No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751, the compiler on Rust 1.101.0 and `api.txt` at `0.751.0.7511605`. No line of the reference is wrong, and no date moved. **Of our own work three things came out on today's server:** a change of ours of the evening before stopped the tests in which a player leaves, mended here; a new test of the farm asked what a test server can't answer, mended here; and two new tests of the farm's bots fail there each time and never off Roblox. The cause of that isn't known, and the thread that leads has it.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 301 pull requests have a head ref and 106 a merge ref, as on 2026-12-30. The only new commit is PR 301's, a row below. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752, 753 or 754: the pages answer 404 and the category has no topic for them. Live counts unchanged: 747 20 of 31, 748 21 of 41, 749 11 of 28, 750 11 of 58, 751 2 of 28. Pending updates is still the page of 2026-12-18, and the weeks of 2026-12-21 and 2026-12-28 have none (404). | The release notes category; each page's `__NEXT_DATA__` JSON; `updates/pending.md`. |
+| Announcements | No new topic since 2026-12-18. Seven earlier ones have a reply since the last run, one of them from Roblox staff, a row below; no first post of theirs was edited and no title changed. | The category's first four pages, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic and no new reply. | The Luau category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511608`: "No changes". Nothing on 0.752 or 0.753. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511608`, and the tracker now has it (`8e75c3d`): no API change, four new flags, a row below. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. `DFFlagEnableAuthService` is still False for PC and Mac and has no value for Studio. | `git diff 5537d49 8e75c3d`; `client-version` and the settings at `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-30, next on 2027-01-06. | `tools/traps.py --due`. |
+| Today's server | Roblox **0.753.0.7530003**, as on 2026-12-30. 36 programs ran their tests there: 34 pass whole, among them the evening (101), which failed two on 2026-12-30, the road (111) and the F-16 (111). **The crypt** passed 83 of 88. Three are those of 2026-12-26. The two others, "whoever leaves the game loses what they found …" and "an update takes nothing from whoever it throws out …", stopped at a message of our own: since #1240 a test's player on Roblox refused to say what its `Parent` is once it had left, where Roblox says nil. Mended in `runtime.rs`, and both passed there after it, each run alone. **The farm** passed 133 of 136; the test of the magazine passes again, and the three that fail are all newer than the last run. "A bullet that passes is heard over the gun …" had its answer sent back by a player's side, which a test server doesn't have (3 of 3 failed). It awaits the answer now, so Rivet keeps it off Roblox by itself. "Of two who stand in plain sight neither is left alone" and "a bot doesn't let somebody be who stands two metres before him" failed in 2 of 2 runs each and pass off Roblox with six seeds each. In the second a bot in the open yard, 4 metres from an enemy, fires for two seconds and then not for 18; in the first the three bots saw nobody at all in one of the runs. Whether the bots or the tests are at fault isn't known. The stand-in's questions, now 95 files with 36,714 answers: one differs, `stored`'s "the list right after a change", since two keys there have the same value and Roblox put the other one first. The question no longer asks whose value it is. `tweens`, with 3 to 7 that differed on 2026-12-30, has none. | The steps of `tools/roblox-watch.py`, its games three at a time; `tests/standin/check.py`, two files at a time; [roblox-checks.tsv](roblox-checks.tsv). |
+| Our uploads | Roblox still approves every file of the seven games that have any: the crypt 17, the depot 1, the evening 91, the farm 55, the F-16 19, the racer 13, the road 52. | `rivet assets examples/<game> --check`. |
+| Open Cloud and Creator Hub | creator-docs moved from `5446682` to `8eb1ea0` (2026-12-30): forum and video listings only, no page and no endpoint. No page yet for the weeks of 2026-12-21 and 2026-12-28 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with 17 features. | `best-practices.json`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4` (`HEAD` still `146c0fb`), luau-lsp `1.71.0` (`HEAD` still `e908806`), Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm), `@flamework/core` `1.3.2` (npm). Roblox's samples (`Roblox/resources`) are still at `c6a19bc`, with no tag. | `git ls-remote --tags --refs`; the npm registry. |
+| Rust | **1.101.0** is still the newest, in `channel-rust-stable.toml` dated 2026-12-24; the compiler is on it. | The channel file. |
+| What strangers write to us | Nothing: every comment, issue and pull request since 2026-12-29 is the owner's account's. | `gh api` for comments and for issues, which hold pull requests too. |
+| The finds | 60 finds, 40 questions, one woke: `ConfigService`, for a list of Roblox's services in our stand-in server and no use of it. The row looks past the stand-in now. | `tools/finds.py`. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-30 | ["RCE Vulnerability?"](https://devforum.roblox.com/t/5054273), three new replies, none from staff | Players still don't know whether the builds of 2026-12-29 close the hole. A search of the press found no word from Roblox either. | Harms, as on 2026-12-30, and nothing new for the owner: the row in the finds is asked again on 2027-01-02. |
+| 2026-12-30 | `FFlagCLI243605`, `FFlagCLI248258`, `FFlagCLI251220` and `FFlagRbsConfigVmPointerEncoding` in the [client tracker `8e75c3d`](https://github.com/MaximumADHD/Roblox-Client-Tracker/commit/8e75c3d), a community mirror | The build of 2026-12-29 adds four flags, True in all five public feeds. No post or note says what they do, nor whether they have to do with the hole. | Nothing for Rivet and no game: no member of the API changed with them. |
+| 2026-12-30 | [[Early Access Program] Headless Roblox Studio MCP](https://devforum.roblox.com/t/5038555), a reply from staff | People are added to the programme daily; whoever isn't in yet applies again. | WAITS, as its row in the finds says: it moves the whole account, so never on the owner's own. |
+| 2026-12-30 | [RFC PR 301](https://github.com/luau-lang/rfcs/pull/301), updated | `objectof<T>` in the classes proposal, as one commit: given the type of a class it gives the type of its instances, and any other type is an error. | Nothing for Rivet: it writes no Luau classes. |
 
 ### 2026-12-30: daily run, a hole that players report in Roblox for Windows, and servers on 0.753
 

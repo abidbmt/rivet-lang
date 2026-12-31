@@ -6537,8 +6537,8 @@ local function rivet_person(name, id, locale)
 			local v = held[key]
 			if v == nil and key == "Character" then
 				rivet_bodiless[p] = true
-			elseif v == nil and key ~= "Team" and type(key) == "string" and string.sub(key, 1, 6) ~= "rivet_" then
-				-- Nil would be an answer, and Roblox's is another.
+			elseif v == nil and key ~= "Team" and key ~= "Parent" and type(key) == "string" and string.sub(key, 1, 6) ~= "rivet_" then
+				-- Nil would be an answer, and Roblox's is another. A `Team` of nil is one, and so is the `Parent` of who left.
 				error(`a test's player can't say what \`Player.{key}\` is: on Roblox it is no real player, whom only a person makes. Run the test here, without --roblox`, 2)
 			end
 			return v

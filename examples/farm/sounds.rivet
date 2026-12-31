@@ -14,7 +14,8 @@ pub client let SOUNDS = gun_sounds(
     ),
 )
 
-client remote fn listen_for_cracks() {
+-- How loud each crack is, and the gun.
+client remote fn cracks_and_gun() -> ([number], number) {
     let ear = workspace.CurrentCamera!.CFrame.Position
     heard.clear()
 
@@ -24,23 +25,14 @@ client remote fn listen_for_cracks() {
 
     let cracks = heard.filter(|it| it.recording == SOUNDS.shot.crack).map(|it| it.loud)
     let gun = heard.find(|it| it.recording == SOUNDS.shot.mid)!.loud
-    listened(cracks, gun)
-}
-
-var cracks: [number] = []
-var gun = 0.0
-
-server remote fn listened(player: Player, given: [number], its_gun: number) {
-    cracks = given
-    gun = its_gun
+    (cracks, gun)
 }
 
 -- The recordings are about as loud as each other or, of the crack, louder.
 test("a bullet that passes is heard over the gun that fired it, and not from a field away") {
     let ana = await join("Ana")
     await task.wait(1)
-    listen_for_cracks(ana)
-    await task.wait(1)
+    let (cracks, gun) = await cracks_and_gun(ana)
     expect(cracks.len() == 3)
     expect(cracks[1] > 1.7 * gun)
     expect(cracks[1] <= 0.9)

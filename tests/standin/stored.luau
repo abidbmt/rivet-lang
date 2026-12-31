@@ -140,8 +140,8 @@ end
 -- The list again right after a change: one that was asked shortly before is still the older one.
 ask("the list right after a change", function()
 	local function first(size: number): string
-		local one = best:GetSortedAsync(false, size):GetCurrentPage()[1]
-		return `{one.key} is {one.value}`
+		-- Not whose: two keys have 5 here, and either may come first.
+		return tostring(best:GetSortedAsync(false, size):GetCurrentPage()[1].value)
 	end
 	task.wait(4) -- what was written before is in every list by then
 	first(1)
