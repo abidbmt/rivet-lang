@@ -441,6 +441,7 @@ fn material_of(name: &str) -> f32 {
         // Floors in the sun from five steepnesses, toward it and away (cards 108 and 109): Ground is right at 0.92.
         "Concrete" => 0.75,
         "Slate" => 0.76,
+        "Ground" | "Grass" => 1.,
         _ => 0.92,
     }
 }
@@ -459,9 +460,9 @@ const MATERIALS: [(&str, [f32; 3], f32); 39] = [
     ("WoodPlanks", [0.783, 0.784, 0.777], 0.01),
     ("Marble", [0.672, 0.684, 0.723], 0.07),
     ("Basalt", [0.582, 0.583, 0.576], 0.15),
-    ("Slate", [0.902, 0.898, 0.902], 0.01),
+    ("Slate", [0.915, 0.911, 0.915], 0.01),
     ("CrackedLava", [0.277, 0.287, 0.299], 0.43),
-    ("Concrete", [0.851, 0.852, 0.850], 0.00),
+    ("Concrete", [0.861, 0.862, 0.860], 0.00),
     ("Limestone", [0.967, 0.959, 0.938], 0.04),
     ("Granite", [0.793, 0.778, 0.754], 0.00),
     ("Pavement", [0.819, 0.822, 0.824], 0.12),

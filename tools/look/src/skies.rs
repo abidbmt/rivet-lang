@@ -405,10 +405,10 @@ fn between(whole: &[Vec3], way: Vec3) -> Vec3 {
 }
 
 /// How much light a sky throws on a side, by the way it looks: nine numbers a color, of which `sky_on` makes the light.
-/// How much each of the three kinds counts was measured on a white ball.
+/// How much each of the three kinds counts was measured on a white ball: nearly 1, 2/3 and 1/4, as the books have it.
 pub fn light_around(sides: &[RgbaImage]) -> [Vec4; 9] {
     const LONG: u32 = 32;
-    const COUNTS: [f32; 3] = [1.053, 0.496, 0.075];
+    const COUNTS: [f32; 3] = [1.03, 0.677, 0.205];
     let mut out = [Vec3::ZERO; 9];
     for (side, picture) in sides.iter().enumerate() {
         let small =
