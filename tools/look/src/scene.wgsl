@@ -63,6 +63,9 @@ fn place(p: vec3f, q: One) -> vec3f {
   let l = p * vec3f(q.x.w, q.y.w, q.z.w);
   return q.x.xyz * l.x + q.y.xyz * l.y + q.z.xyz * l.z + q.p.xyz;
 }
+// The light of what a thing is colored, at one place on it.
+fn hue(f: F) -> vec3f { return f.c.rgb * f.c.rgb; }
+
 @vertex fn vs(v: V, @builtin(instance_index) i: u32) -> F {
   let q = ones[i];
   var o: F;
@@ -76,7 +79,9 @@ fn place(p: vec3f, q: One) -> vec3f {
   // Where a picture lies over it, a corner's color counts for nothing: read off oaks, bushes and grass, whose corners are darker
   // inside. The part's own color is turned into light the exact way there, and by its square on a material.
   let pictured = q.mat.x == 2.0 || q.mat.x == 6.0 || q.mat.x == 7.0;
-  o.c = vec4f(select(v.c.rgb * q.color.rgb, exact(q.color.rgb), pictured), v.c.a * q.color.a);
+  // Between two corners the color is mixed as it is written, and only then turned into light (`hue`): read off the joints of the
+  // farm's walls and of the crypt's, dark corners between light ones, which were a tenth too bright when light was mixed.
+  o.c = vec4f(sqrt(select(v.c.rgb * q.color.rgb, exact(q.color.rgb), pictured)), v.c.a * q.color.a);
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
   o.shine = -1.0;
@@ -224,8 +229,9 @@ fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
 }
 
 // What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
-// a gun's shadow is nearly gone and a house's is whole.
-const LOW = array<f32, 3>(0.01, 0.01, 0.03);
+// a gun's shadow is nearly gone and a house's is whole. The depot alone wants 0.03 there, the racer and the road 0.01.
+// The harder a game's shadows are, the less so (`tune[2].y`, `faint` in `draw.rs`).
+const LOW = array<f32, 3>(0.01, 0.01, 0.016);
 
 // Farther from the eye no shadow of the sun falls: read off the racer's pier, whose shadow on the sea ends in a circle.
 fn unshaded(w: vec3f) -> f32 { return smoothstep(572.0, 612.0, length(W.eye.xyz - w)); }
@@ -257,7 +263,7 @@ fn sun_seen(w: vec3f) -> f32 {
     let mean = high.x / own;
     let over = mean - 1.0;
     if (over <= 0.0) { return 1.0; }
-    let spread = max(high.y / own / own - mean * mean, LOW[k]);
+    let spread = max(high.y / own / own - mean * mean, LOW[k] * W.tune[2].y);
     let guess = 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
     return mix(guess * (1.0 - smoothstep(1.0, 1.04, high.z / own)), 1.0, ends);
   }
@@ -680,7 +686,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let v = to_eye / far;
   long = min(length(f.n), 1.0);
   var up = normalize(f.n);
-  var base = f.c.rgb;
+  var base = hue(f);
   var rough = -q.mat.w; // below 0 for a plain material
   var metal = 0.0;
   let kind = select(i32(q.mat.x), KIND, KIND >= 0);
@@ -755,7 +761,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let shone = kept(through_air(lit(f.w, up, n, v, base, rough, 0.0), far, -v));
     return vec4f(mix(own, shone, q.mat.z), there);
   } else if (kind == 3) {
-    return vec4f(kept(through_air(f.c.rgb * f.c.rgb * W.tune[3].z, far, -v)), f.c.a);
+    return vec4f(kept(through_air(hue(f) * hue(f) * W.tune[3].z, far, -v)), f.c.a);
   }
   up *= side;
   n *= side;
@@ -775,7 +781,7 @@ const MIRRORED = 1.2;
 fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 1.0), clamp(solid / 0.65, 0.0, 1.0)); }
 @fragment fn fs_through(f: F) -> @location(0) vec4f {
   let is = as_glass(f.c.a);
-  return vec4f(is.x * mix(vec3f(1.0), COLORED * kept(f.c.rgb), is.y), 0.0);
+  return vec4f(is.x * mix(vec3f(1.0), COLORED * kept(hue(f)), is.y), 0.0);
 }
 @fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let q = ones[f.i];
@@ -786,7 +792,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
   let n = normalize(f.n);
   let rough = q.mat.w;
   let is = as_glass(f.c.a);
-  let base = mix(f.c.rgb, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w);
+  let base = mix(hue(f), sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w);
   let share = thrown_back(rough, max(dot(n, v), 0.0));
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), open(f.w, n));
   let sky_ = (0.04 * share.x + share.y) * sky_at(reflect(-v, n), washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
@@ -828,7 +834,7 @@ fn sky_around() -> vec3f {
     if (share < 1.0) { light += l.color.rgb * l.color.w * W.tune[3].y * (1.0 - smoothstep(0.709, 0.9916, share)); }
   }
   // A `LightInfluence` of a quarter counts for a half, and of a half for seven tenths: its root. Read off five puffs of card 59.
-  let c = light_of(written(t.rgb)) * f.c.rgb * mix(vec3f(q.p.w), light, sqrt(q.mat.w));
+  let c = light_of(written(t.rgb)) * hue(f) * mix(vec3f(q.p.w), light, sqrt(q.mat.w));
   let hides = 1.0 - q.mat.z;
   // The haze is mixed in after the roots are taken, unlike on solid things: read off the clouds' shadows on the F-16's sea.
   var seen = kept(c);

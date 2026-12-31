@@ -30,6 +30,13 @@ const SUN: u32 = 2048;
 const SHADE: f32 = 0.093 * 800.;
 /// How far each of the sun's three pictures reaches to a side, in studs.
 const SUNS: [f32; 3] = [24., 90., 700.];
+/// How much of `LOW` in `scene.wgsl` counts at a game's `ShadowSoftness`. Six games have 0.2, and there it is all of it. The farm
+/// has 0.12: read off the joints of its walls, which then have Roblox's light to within three hundredths, and it held for its hedges,
+/// its house and what climbs there. Bars at a softness of 0 (card 45) want next to nothing too. Between those the cube is a guess,
+/// and nobody has looked at a low thing's shadow at more than 0.2.
+fn faint(softness: f32) -> f32 {
+    (softness / 0.2).clamp(0., 1.).powi(3)
+}
 /// How wide what the sun sees is once it is softened.
 const SOFT: u32 = 1024;
 /// How strongly the color counts that a `SurfaceAppearance` lays over leaves. Read off card 169, three plants, each with its own color,
@@ -1611,7 +1618,12 @@ impl Drawer {
             tune: [
                 Vec4::new(tune.sun, tune.inside, tune.outside, tune.sky_light),
                 Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
-                Vec4::new(tune.air, 0., tune.haze, tune.haze_light),
+                Vec4::new(
+                    tune.air,
+                    faint(scene.number("ShadowSoftness", 0.2)),
+                    tune.haze,
+                    tune.haze_light,
+                ),
                 Vec4::new(tune.covered, tune.lamps, tune.neon, tune.lamp_spark),
                 Vec4::new(by_day(scene), 0., 0., tune.part),
                 Vec4::new(tune.bumps, ready.wide as f32, ready.high as f32, 0.),
