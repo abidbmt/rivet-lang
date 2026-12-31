@@ -1,8 +1,10 @@
 -- Movements that were made by hand, played on a soldier's body: whole poses, one after another, instead of limbs that each
 -- follow a rule. A game sets `Handling(by_hand: true)`, and `rivet.figure` asks here for how somebody goes.
 --
+--     use rivet.by_hand.{pose_at}
+--
 --     let steps = pose_at(speed: 4.8, crouch: 0, stride: 0.25)
---     let joints = steps.placed(CFrame(feet))
+--     let joints = steps.placed(CFrame(0, 3, 0))
 --
 -- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
 

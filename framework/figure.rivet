@@ -1718,6 +1718,13 @@ let GOES_ALONG = 5
 let STANDS_OFF = 0.7
 let COMES_BACK = 12
 
+-- How much somebody goes by such steps, 0 to 1: with the legs, and with the arms and the gun. `ahead` is how much his way is
+-- that of the hips, and `looks` how far off them he looks, in radians.
+pub fn goes_by(near: Person, speed: number, ahead: number, looks: number) -> (number, number) {
+    let rests = not near.arms.aims and near.arms.grip is .Ready
+    (smooth(0.5, 1.3, speed) * smooth(0.8, 0.94, ahead), if rests { 1 - smooth(0.35, 0.8, math.abs(shorter_way(looks))) } else { 0 })
+}
+
 -- Steps that were made by hand, over the pose that the rules gave. Those rules go on beneath, in the same step, and have the
 -- body back whenever there is no such movement: to a side, backwards, on stairs, turning, with the sight at the eye.
 fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
@@ -1728,10 +1735,9 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     let hips = CFrame.Angles(0, feet.hips, 0)
     let ahead = if speed > 0.1 { feet.way.Unit.Dot(hips.LookVector) } else { 0 }
     let climbs = near.body.climb != nil or near.body.prone > 0
-    let legs = if climbs { 0 } else { smooth(0.5, 1.3, speed) * smooth(0.8, 0.94, ahead) * (1 - feet.spins) }
-    let looks = math.abs(shorter_way(near.body.yaw - feet.hips))
-    let rests = not near.arms.aims and near.arms.grip is .Ready and figure.shot == nil and not figure.is_hurt()
-    let arms = if rests { 1 - smooth(0.35, 0.8, looks) } else { 0 }
+    let (goes, holds) = goes_by(near, speed, ahead, near.body.yaw - feet.hips)
+    let legs = if climbs { 0 } else { goes * (1 - feet.spins) }
+    let arms = if figure.shot == nil and not figure.is_hurt() { holds } else { 0 }
     let first = not figure.known
     mine.legs += math.clamp(legs - mine.legs, if first { -1 } else { -dt / BY_HAND_IN }, if first { 1 } else { dt / BY_HAND_IN })
     mine.arms += math.clamp(arms - mine.arms, if first { -1 } else { -dt / ARMS_IN }, if first { 1 } else { dt / ARMS_IN })
