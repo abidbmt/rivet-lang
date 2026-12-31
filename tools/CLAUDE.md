@@ -77,6 +77,8 @@ Both of these were tried on one on 30 December 2026.
 
 ## Sharing Roblox's limits
 
+**While `tools/roblox-stopped` is there, nobody asks Roblox anything with our key.** Our tools and `rivet` refuse then, and say so. The file goes when the owner says go on, not before. What asks Roblox by a way of its own stops too.
+
 Every thread's runs share the key's limits, so use the cheapest way to the answer:
 
 - **A game's tests:** `rivet test <game> --roblox` runs them all on one server, one after another. It counts as one run, not one a test, and works for a game of more than 1 MB. The tests take real seconds, so a game with long waits takes minutes.

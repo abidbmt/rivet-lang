@@ -20,12 +20,14 @@ use std::time::{Duration, Instant};
 
 use crate::json::Json;
 
+const ROBLOX: &str = "https://apis.roblox.com";
+
 /// Where Open Cloud is: `$RIVET_CLOUD`, or Roblox's own address.
 pub fn base() -> String {
     std::env::var("RIVET_CLOUD")
         .ok()
         .filter(|b| !b.is_empty())
-        .unwrap_or_else(|| "https://apis.roblox.com".into())
+        .unwrap_or_else(|| ROBLOX.into())
         .trim_end_matches('/')
         .to_string()
 }
@@ -117,6 +119,15 @@ pub fn get_following_with(
     send_opts("GET", url, headers, &Body::None, Some(to), true)
 }
 
+/// While a folder above has `tools/roblox-stopped`, nothing is asked with the
+/// key: whoever told us to stop takes the file away (`tools/roblox-run.py`).
+fn stopped() -> Result<(), String> {
+    let here = std::env::current_dir().unwrap_or_default();
+    here.ancestors()
+        .find_map(|folder| std::fs::read_to_string(folder.join("tools/roblox-stopped")).ok())
+        .map_or(Ok(()), |why| Err(why.trim().into()))
+}
+
 fn send_opts(
     method: &str,
     url: &str,
@@ -125,6 +136,9 @@ fn send_opts(
     to: Option<&Path>,
     follow: bool,
 ) -> Result<Answer, String> {
+    if url.starts_with(ROBLOX) {
+        stopped()?;
+    }
     // The config goes to curl's standard input: the key, and the headers.
     let mut config = String::new();
     for (name, value) in headers {
