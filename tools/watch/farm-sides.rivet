@@ -29,7 +29,7 @@ let ALL = [
     Does(name: "still", till: 1, yaw: 180),
     Does(name: "walk", till: 2.6, yaw: 180, walk: 1),
     Does(name: "halt", till: 3.6, yaw: 180),
-    Does(name: "run", till: 5.4, yaw: 180, run: true, walk: 1),
+    Does(name: "run", till: 4.9, yaw: 180, run: true, walk: 1),
     Does(name: "stop", till: 6.6, yaw: 180),
     Does(name: "aim", till: 7.4, yaw: 180, aim: true),
     Does(name: "back", till: 9.2, yaw: 180, aim: true, walk: -1),

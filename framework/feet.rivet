@@ -72,6 +72,9 @@ pub struct Foot {
     -- How far its knee is down on the ground, 0 to 1.
     kneels: number = 0
 
+    -- How much it goes along with its shin, where an ankle can't turn any further, 0 to 1.
+    goes_along: number = 0
+
     -- How much further the heel is up because the leg is too short, whether that is not enough, and whether it is so
     -- far behind that it has to go on.
     heel: number = 0
@@ -256,6 +259,10 @@ let TURNS_RIGHT = Vector3(0.5, 0, -0.3)
 -- How far off its place a foot may stay, in studs, when he kneels.
 let NEAR = 0.6
 
+-- And the one ahead of a shooter, who has it where it stays when he goes down: further off, his knee would be ahead of his
+-- toes, so he steps forward with it first.
+let STEPS_UP = 0.4
+
 -- How far a foot goes to catch a hit, in studs. The one ahead stands ahead already.
 let CATCHES = 1.1
 let CATCHES_AHEAD = 0.35
@@ -361,8 +368,11 @@ pub fn hunch(how: Walking) -> number {
 
 -- Where the feet of a shooter stand, as his hips see it: shoulder-wide against his look, the left one ahead, and both a little
 -- behind his eye, since he leans into the rifle.
-let SHOOTS_LEFT = Vector3(-0.62, 0, 0.1)
+let SHOOTS_LEFT = Vector3(-0.62, 0, -0.15)
 let SHOOTS_RIGHT = Vector3(0.92, 0, 0.55)
+
+-- How much further back the foot of the knee is, in studs: nearer, the knee stayed 5 cm over the ground.
+let KNEE_DOWN = 0.13
 
 -- Where a foot stands when nothing moves, as the hips see it, against the body's middle, and which way it points: apart,
 -- the left one ahead. On the knee he sits on the right foot, right under its hip, and the left shin is upright. `hips` is
@@ -380,7 +390,7 @@ pub fn standing(side: number, down: number, hips: number, spins: number = 0, hun
     if side < 0 {
         (out + (left + Vector3(0, 0, 0.35 * spins)).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05 + 2 * toes * (1 - down))
     } else {
-        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3 + toes * (1 - down))
+        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0, 0, if by_hand { KNEE_DOWN } else { 0 }) + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3 + toes * (1 - down))
     }
 }
 
@@ -857,7 +867,7 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
 
     -- Never both in the air for longer than a run has them, and to slow down one has to be on the ground.
     let brakes = speed < feet.speed - 3 * dt
-    let late = if speed < 2.4 { 0.7 } else { math.lerp(0.6, 0.35, runs) }
+    let late = if speed < 2.4 { if body.how.by_hand { 0.9 } else { 0.7 } } else { math.lerp(0.6, 0.35, runs) }
     let alone = other.step >= 0 and (brakes or math.abs(feet.turning) > TURNS or other.step < late)
 
     -- The hips turned until the legs cross: this foot goes round first, if it would be the next anyway.
@@ -1002,9 +1012,9 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
     if foot.step < 0 {
         -- One after the other: the second goes when the first is all but down, the knee's sooner.
         let quick = feet.kneels and feet.spins > 0.3
-        let waits = other.step >= 0 and (if quick { other.step < 0.3 } else { other.remains > (if feet.kneels and foot.side > 0 { 0.21 } else { 0.05 + 0.07 * feet.spins }) }) and not foot.short or speed > 1 and other.step >= 0
+        let waits = other.step >= 0 and (if quick { other.step < 0.3 } else { other.remains > (if feet.kneels and foot.side > 0 { if body.how.by_hand { 0.09 } else { 0.21 } } else { 0.05 + (if body.how.by_hand and not feet.kneels { 0 } else { 0.07 }) * feet.spins }) }) and not foot.short or speed > 1 and other.step >= 0
         let last = feet.kneels and foot.side > 0 and speed > 0.3 and other.step < 0 and (other.print.Position - print.Position).Dot(feet.way) < 0
-        let far = if feet.spins > 0.3 { 0.35 } else if feet.kneels { NEAR } else if foot.short or feet.throws > -1 { 0.3 } else if body.near.body.lean * foot.side > 0.5 { 0.5 } else if feet.crouched > 0.01 { 0.4 } else if body.how.by_hand { 0.75 } else { 0.95 }
+        let far = if feet.spins > 0.3 { 0.35 } else if feet.kneels { if body.how.by_hand and foot.side < 0 { STEPS_UP } else { NEAR } } else if foot.short or feet.throws > -1 { 0.3 } else if body.near.body.lean * foot.side > 0.5 { 0.5 } else if feet.crouched > 0.01 { 0.4 } else if body.how.by_hand { 0.75 } else { 0.95 }
 
         -- Turning on a knee, the foot that the hips swing to goes at once, and the other one after it.
         let leads = feet.kneels and feet.spins > 0.2 and not feet.led and foot.side * feet.turning > 0
