@@ -66,11 +66,28 @@ def brought():
     return {"rbxasset://" + os.path.relpath(path, THEIRS)[: -len(".png")].replace(os.sep, "/"): path for path in found}
 
 
+def own_materials():
+    """Roblox's own concrete and slate, and the small picture of dice that says how they are laid: only for a drawing with what was read
+    off Roblox's pictures (`LOOK_MEASURED`), since without it nobody knows where a piece begins, and it stays plain."""
+    if not os.environ.get("LOOK_MEASURED"):
+        return []
+    three = {name: [os.path.join(THEIRS, f"materials/{name.lower()}-{what}.png") for what in ("color", "bumps", "rough")] for name in ("Concrete", "Slate")}
+    field = os.path.join(THEIRS, "noise.png")
+    if missing := [path for path in [field, *sum(three.values(), [])] if not os.path.exists(path)]:
+        print(f"This machine has no pictures of Roblox's own ({missing[0]}): concrete and slate stay plain, so don't compare it with a drawing that has them", file=sys.stderr)
+        return []
+    rows = [["field", field]]
+    for name, paths in three.items():
+        rows += [["picture", path, path] for path in paths] + [["material", name, *paths, "8", "bands"]]
+    return rows
+
+
 def files(homes, models):
     """What `look` has to know of a game before it is played."""
     rows = [["model", name, path] for name, path in {**models, **dict(from_roblox(homes))}.items()]
     rows += [["picture", id, path] for id, path in {**pictures(homes), **brought()}.items()]
     rows += [["material", *one] for one in materials(homes)]
+    rows += own_materials()
     return "".join("Q\t" + "\t".join(row) + "\n" for row in rows)
 
 

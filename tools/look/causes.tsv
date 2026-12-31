@@ -42,12 +42,12 @@ crypt	kit\|DeadBones	*	Bones in the wall. Many small shadows, each off by a hair
 crypt	^Masonry	*	Walls and vaults. The edge of a lamp's shadow is softer in Roblox and the light of far lamps a hair weaker.
 crypt	^$	*	Many small things, each off by a hair: nothing one would notice.
 depot	Neon	*	The plain before the horizon. Roblox's haze over it is a little lighter and less blue.
-depot	Concrete	*	The ground. Roblox lays the grain of its own concrete anew each time, even Studio and the app differ; ours is plain so far.
+depot	Concrete	*	The ground. Roblox lays the grain of its own concrete anew each time, even Studio and the app differ. Ours is plain, and has the same grain in the drawing with measured numbers.
 depot	Army/	*	A soldier or a car seen from above. The sun shines a little otherwise on its corners.
 depot	^Block SmoothPlastic	*	The haze before far houses is off by a hair.
 racer 6	^the sky	*	The sky at the horizon. Its haze is a hair redder in Roblox.
 racer 6	SmoothPlastic	*	Sea, sails and pier from high above. Roblox draws the shadows of thin things otherwise.
-racer	Concrete	*	The road under the car. Roblox lays the grain of its own concrete anew each time; ours is plain so far.
+racer	Concrete	*	The road under the car. Roblox lays the grain of its own concrete anew each time. Ours is plain, and has the same grain in the drawing with measured numbers.
 racer	^the sky	*	The sky. Its haze is a little redder toward one side in Roblox.
 racer	SmoothPlastic	*	Shadows on the stand and the flags. Those of small things far away are fainter and have holes in Roblox.
 flight	^the sky	*	The sky far above. It is a little paler in Roblox.

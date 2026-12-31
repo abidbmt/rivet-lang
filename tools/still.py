@@ -181,6 +181,7 @@ client {
 
 
 TABLE = os.path.join(TOOLS, "look/cards/cards.tsv")
+GROUNDS = os.path.join(TOOLS, "look/cards/ground.tsv")
 # Where Studio finds the numbered squares: a file of this computer's, so nothing is uploaded for them.
 MARKS = "rivet/cards/marks.png"
 
@@ -189,7 +190,17 @@ def known_cards():
     """Each card's number: the day of its picture, its name, and what is read off it."""
     with open(TABLE) as f:
         rows = [line.rstrip("\n").split("\t") for line in f if line[:1].isdigit()]
-    return {int(n): (day, name, why) for n, day, name, why in rows}
+    cards = {int(n): (day, name, why) for n, day, name, why in rows}
+    for n, x, z, whose, new in grounds():
+        cards[n] = ("", f"stone on the {whose}'s ground at {x} {z}", f"The places of {new} corners that no card has shown.")
+    return cards
+
+
+def grounds():
+    """The cards that show the ground from above: number, x and z in cells, whose ground, and how many corners are new on it."""
+    with open(GROUNDS) as f:
+        rows = [line.rstrip("\n").split("\t") for line in f if line[:1].isdigit()]
+    return [(int(n), *map(int, at.split()), whose, int(new)) for n, at, whose, new in rows]
 
 
 def cards(out, which=None):
@@ -222,7 +233,8 @@ def cards(out, which=None):
         script = os.path.join(folder, "place", script)
         os.makedirs(os.path.dirname(script), exist_ok=True)
         with open(os.path.join(TOOLS, "watch", text)) as f, open(script, "w") as to:
-            to.write(f"local ONLY: {{ [number]: boolean }} = {{ {', '.join(f'[{n}] = true' for n in only)} }}\n" + f.read())
+            stones = ", ".join(f"[{n}] = Vector3.new({x * 4}, 0, {z * 4})" for n, x, z, _, _ in grounds())
+            to.write(f"local ONLY: {{ [number]: boolean }} = {{ {', '.join(f'[{n}] = true' for n in only)} }}\nlocal STONES: {{ [number]: Vector3 }} = {{ {stones} }}\n" + f.read())
     # A slot of the ground needs a material of its own: of two with one material Roblox often shows neither.
     materials = os.path.join(folder, "place/MaterialService")
     os.makedirs(materials, exist_ok=True)
@@ -262,7 +274,7 @@ def round_of(place, only, known):
     marks = set(only) & {104, 105, 106, 107}
     waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5, 110: 5, 112: 6, 113: 6, 114: 6, 115: 6, 116: 6, 117: 5, 118: 5, 119: 5}
     # Two seconds for a picture beside the card's own wait: 34 cards took 124 s on 30 December 2026, by the times in their files.
-    takes = sum(waits.get(n, 1.8) + 2 for n in only) / 60
+    takes = sum(waits.get(n, 6 if n >= 120 else 1.8) + 2 for n in only) / 60
     copy = f"""5. Copy `marks.png`, which lies beside the place, to `content\\{MARKS.replace("/", chr(92))}` in the folder of the Studio that runs. It is a picture that `watch/corners.py` makes, 8 x 8 numbered squares. Nothing is uploaded.
 """ if marks else ""
     return f"""# {len(only)} known cards, in Studio alone

@@ -17,6 +17,7 @@ mod draw;
 mod fit;
 mod flies;
 mod height;
+mod measured;
 mod mirror;
 mod ribbons;
 mod scene;

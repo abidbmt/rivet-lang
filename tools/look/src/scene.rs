@@ -233,6 +233,8 @@ pub struct Files {
     pub models: Vec<(String, String)>,
     pub materials: Vec<Material>,
     pub pictures: HashMap<String, String>,
+    /// Roblox's small picture of dice, where the machine has it.
+    pub field: String,
 }
 
 pub struct Material {
@@ -241,8 +243,29 @@ pub struct Material {
     pub bumps: String,
     pub rough: String,
     pub tile: f32,
-    /// Laid in pieces, so that nobody sees it repeat.
-    pub organic: bool,
+    pub laid: Laid,
+}
+
+/// How a material's picture is laid over a thing or the ground, whose size it doesn't have.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Laid {
+    /// Again and again.
+    Whole,
+    /// In pieces (`MaterialPattern.Organic`), so that nobody sees it repeat.
+    Pieces,
+    /// In bands, as Roblox lays its own concrete and slate: `banded` in `scene.wgsl`.
+    Bands,
+}
+
+impl Laid {
+    /// The number of a thing's kind that `scene.wgsl` knows it by.
+    pub fn kind(self) -> f32 {
+        match self {
+            Laid::Whole => 1.,
+            Laid::Pieces => 4.,
+            Laid::Bands => 9.,
+        }
+    }
 }
 
 impl Files {
@@ -255,14 +278,19 @@ impl Files {
                 ["picture", id, path] => {
                     files.pictures.insert(id.into(), path.into());
                 }
-                ["material", name, color, bumps, rough, tile, organic] => {
+                ["field", path] => files.field = path.into(),
+                ["material", name, color, bumps, rough, tile, laid] => {
                     files.materials.push(Material {
                         name: name.into(),
                         color: color.into(),
                         bumps: bumps.into(),
                         rough: rough.into(),
                         tile: tile.parse().unwrap_or(8.),
-                        organic: organic == "1",
+                        laid: match laid {
+                            "1" => Laid::Pieces,
+                            "bands" => Laid::Bands,
+                            _ => Laid::Whole,
+                        },
                     });
                 }
                 _ => {}
