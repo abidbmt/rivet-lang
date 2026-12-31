@@ -27,6 +27,7 @@ use rivet.walk.{Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, grasp_of, reloading, times}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
+use rivet.by_hand.{LANDS, LIES, Made, coming_up, going_down, gun_of, pose_at}
 use rivet.fall.{Fall, begin, dropped, fall_on, joints_of, points, toes_up}
 use rivet.feet.{Feet, Foot, HIPS, ankle_of, climb_feet, hunch, shorter_way, throw_feet, turn_along, walk_feet}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
@@ -1094,11 +1095,40 @@ let KNEELS = 0.6
 -- How far one who sits is down, as a crouch. A player's own eye belongs there too.
 pub let SITS = 0.64
 
+-- How much a body goes by a movement made by hand, 0 to 1: the hips and legs, and the arms with the gun. And how far that
+-- movement is moved, in studs seen from the hips, so that the head stays where everybody is told it is.
+struct ByHand {
+    legs: number = 0
+    arms: number = 0
+    off: Vector3 = Vector3.zero
+
+    -- The speed that says which movement it is, in metres a second: from one to another it takes a moment.
+    speed: number = 0
+
+    -- Of each foot: where it stands, and how far that is from where the movement has it.
+    left: Stood = Stood()
+    right: Stood = Stood()
+
+    -- On the way down to lie: for how many seconds, how much the body goes by that, 0 to 1, and the place it is laid out
+    -- from. The same on the way up, with the share of it that is done. And how far down it was, a frame ago.
+    falls: number? = nil
+    rises: number? = nil
+    down: number = 0
+    root: CFrame = CFrame()
+    prone: number = 0
+}
+
+struct Stood {
+    at: Vector3? = nil
+    off: Vector3 = Vector3.zero
+}
+
 -- A soldier's body on one screen.
 pub struct Drawn {
     feet: Feet = Feet()
     goals: Goals = Goals()
     pose: Pose = Pose()
+    by_hand: ByHand = ByHand()
 
     -- Which way the trunk leans, and how far, in radians.
     leans: Vector3 = Vector3.zero
@@ -1666,9 +1696,208 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
     figure.points = if was.len() > 0 { points(was) } else { [] }
     solve(body, field, goals, feet, figure.pose, figure.does == "climbs", dt)
     figure.pose.magazine = goals.gun * magazine
+
+    if body.how.by_hand and figure.own == nil {
+        go_by_hand(figure, body, dt)
+        go_down_by_hand(figure, body, dt)
+    }
+
     figure.known = true
     let under = figure.pose.joints[1].Position - body.feet
     feet.under = if near.body.prone > 0.3 { Vector3.zero } else { Vector3(under.X, 0, under.Z) }
+}
+
+-- Seconds to go over to a movement made by hand and back, for the legs and for the arms.
+let BY_HAND_IN = 0.25
+let ARMS_IN = 0.3
+
+-- How fast the speed goes along that picks the movement, in metres a second in a second. Who stops is still a runner for a
+-- moment, and doesn't pass through the walk's arms.
+let GOES_ALONG = 5
+
+-- How far a foot stands from where the movement has it, in studs, before it is let go; and how fast it comes back to it.
+let STANDS_OFF = 0.7
+let COMES_BACK = 12
+
+-- How much somebody goes by such steps, 0 to 1: with the legs, and with the arms and the gun. `ahead` is how much his way is
+-- that of the hips, and `looks` how far off them he looks, in radians.
+pub fn goes_by(near: Person, speed: number, ahead: number, looks: number) -> (number, number) {
+    let rests = not near.arms.aims and near.arms.grip is .Ready
+    (smooth(0.5, 1.3, speed) * smooth(0.8, 0.94, ahead), if rests { 1 - smooth(0.35, 0.8, math.abs(shorter_way(looks))) } else { 0 })
+}
+
+-- Steps that were made by hand, over the pose that the rules gave. Those rules go on beneath, in the same step, and have the
+-- body back whenever there is no such movement: to a side, backwards, on stairs, turning, with the sight at the eye.
+fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
+    let near = body.near
+    let feet = figure.feet
+    let mine = figure.by_hand
+    let speed = feet.way.Magnitude / METRE
+    let hips = CFrame.Angles(0, feet.hips, 0)
+    let ahead = if speed > 0.1 { feet.way.Unit.Dot(hips.LookVector) } else { 0 }
+    let climbs = near.body.climb != nil or near.body.prone > 0
+    let (goes, holds) = goes_by(near, speed, ahead, near.body.yaw - feet.hips)
+    let legs = if climbs { 0 } else { goes * (1 - feet.spins) }
+    let arms = if figure.shot == nil and not figure.is_hurt() { holds } else { 0 }
+    let first = not figure.known
+    mine.legs += math.clamp(legs - mine.legs, if first { -1 } else { -dt / BY_HAND_IN }, if first { 1 } else { dt / BY_HAND_IN })
+    mine.arms += math.clamp(arms - mine.arms, if first { -1 } else { -dt / ARMS_IN }, if first { 1 } else { dt / ARMS_IN })
+
+    if mine.legs <= 0 {
+        return
+    }
+
+    mine.speed = if first or mine.legs <= dt / BY_HAND_IN { speed } else { mine.speed + math.clamp(speed - mine.speed, -GOES_ALONG * dt, GOES_ALONG * dt) }
+    let pose = figure.pose
+    let was = pose.joints
+    let stride = near.body.stride + feet.ahead
+    let moment = pose_at(mine.speed, near.body.crouch, stride)
+    let place = hips + Vector3(body.feet.X, figure.height, body.feet.Z)
+    let made = moment.placed(place)
+
+    -- The head stays over the same place on the ground.
+    let gap = hips.VectorToObjectSpace((was[5].Position - made[5].Position) * Vector3(1, 0, 1))
+    mine.off = if mine.legs <= dt / BY_HAND_IN or first { gap } else { mine.off + (gap - mine.off) * math.min(dt * 3, 1) }
+    let off = hips.VectorToWorldSpace(mine.off)
+    let share = eased(mine.legs)
+    let held = share * eased(mine.arms)
+    let joints = over(was, made, off, share, held)
+
+    -- A leg ends where its foot is, on this ground. While it carries, that stays the same place.
+    for (at, foot, stood, begins) in [(14, feet.left, mine.left, 0.0), (18, feet.right, mine.right, 0.5)] {
+        let hip = joints[at].Position
+        let knee = joints[at + 1]
+        let by = off + Vector3(0, foot.print.Y - place.Y, 0)
+        let ball = made[at + 3].Position + by
+        let t = (stride - begins) % 1 / moment.down
+
+        if t > 0.12 and t < 0.9 {
+            let there = stood.at ?? (ball + stood.off)
+            let gap = (there - ball) * Vector3(1, 0, 1)
+            stood.off = if gap.Magnitude > STANDS_OFF { gap.Unit * STANDS_OFF } else { gap }
+            stood.at = ball + stood.off
+
+            -- And the rules go on from there, when they have him back.
+            if foot.step < 0 and share > 0.5 {
+                foot.print += (ball + stood.off - foot.print.Position) * Vector3(1, 0, 1)
+            }
+        } else {
+            stood.at = nil
+            stood.off *= math.exp(-dt * COMES_BACK)
+        }
+
+        let ankle = was[at + 2].Position.Lerp(made[at + 2].Position + by + stood.off, share)
+        let right = joints[at].RightVector + knee.RightVector
+        let (bends, ends) = bent(hip, ankle, THIGH, SHIN, right.Cross(ankle - hip))
+        let toe = joints[at + 2].PointToObjectSpace(joints[at + 3].Position)
+        joints[at] = limb(hip, hip - bends, joints[at].RightVector)
+        joints[at + 1] = limb(bends, bends - ends, knee.RightVector)
+        joints[at + 2] = joints[at + 2].Rotation + ends
+        joints[at + 3] = joints[at + 3].Rotation + joints[at + 2] * toe
+    }
+
+    put_on(pose, joints, made, held)
+}
+
+-- The joints of the rules with those of a movement over them: of the hips and legs `share`, of what is above them `held`.
+fn over(was: [CFrame], made: [CFrame], off: Vector3, share: number, held: number, head: number = 0.4) -> [CFrame] {
+    let joints: [CFrame] = []
+
+    for (i, joint) in was.enumerate() {
+        let much = if i == 1 or i > 13 { share } else if i == 5 { held * head } else { held }
+        let turn = joint.Rotation.Lerp(made[i].Rotation, much)
+
+        joints.push(if i == 1 {
+            turn + joint.Position.Lerp(made[1].Position + off, much)
+        } else {
+            turn + joints[BEFORE[i]] * was[BEFORE[i]].PointToObjectSpace(joint.Position).Lerp(made[BEFORE[i]].PointToObjectSpace(made[i].Position), much)
+        })
+    }
+
+    joints
+}
+
+-- The gun goes with the right hand, and the magazine with the gun.
+fn put_on(pose: Pose, joints: [CFrame], made: [CFrame], held: number) {
+    let gun = joints[13] * pose.joints[13].ToObjectSpace(pose.gun).Lerp(made[13].ToObjectSpace(gun_of(made)), held)
+    pose.magazine = gun * pose.gun.ToObjectSpace(pose.magazine)
+    pose.gun = gun
+    pose.joints = joints
+}
+
+-- Seconds to go over to the fall from the knee, and from its end to how the rules have him lie.
+let FALLS_IN = 0.1
+let LAID_IN = 0.45
+
+-- How fast the place he falls from goes along, if the server has him elsewhere: a share of it in a second.
+let FALLS_ALONG = 4
+
+-- The same on the way up: seconds until he goes by it and until he is out of it, and how fast he follows, so that what bears
+-- him stays where it stands.
+let RISES_IN = 0.15
+let STANDS_IN = 0.3
+let RISES_ALONG = 1.5
+
+-- From the knee down to lying: `Walker.prone` says how far he is, and once he lies the movement goes on to its end by itself.
+fn go_down_by_hand(figure: Drawn, body: Stance, dt: number) {
+    let near = body.near
+    let mine = figure.by_hand
+    let prone = near.body.prone
+    let sinks = prone > mine.prone
+    let was_down = mine.prone
+    mine.prone = prone
+
+    if mine.falls == nil and mine.rises == nil and figure.known {
+        if sinks and prone < 0.5 {
+            mine.falls = prone * LANDS
+        } else if near.body.gets_up and was_down > 0.9 {
+            mine.rises = 1 - prone
+        }
+
+        mine.down = 0
+        mine.root = CFrame()
+    }
+
+    if let was_at = mine.falls {
+        let t = if prone < 1 { math.max(was_at, prone * LANDS) } else { math.max(was_at, LANDS) + dt }
+        let ends = near.body.gets_up or prone == 0 or t > LIES - LAID_IN
+        mine.falls = t
+        mine.down = math.clamp(mine.down + (if ends { -dt / LAID_IN } else { dt / FALLS_IN }), 0, 1)
+        lay_out(figure, body, going_down(t), near.body.along, FALLS_ALONG, dt)
+    } else if let was_at = mine.rises {
+        let t = math.max(was_at, if near.body.gets_up { 1 - prone } else { was_at })
+        mine.rises = t
+        mine.down = math.clamp(mine.down + (if near.body.gets_up { dt / RISES_IN } else { -dt / STANDS_IN }), 0, 1)
+        lay_out(figure, body, coming_up(t), turned_up(near, t), RISES_ALONG, dt)
+    }
+
+    if mine.down <= 0 {
+        mine.falls = nil
+        mine.rises = nil
+    }
+}
+
+-- Which way he points who gets up, in radians, when so much of it is done. If he looked to a side he turns there on the way,
+-- over his hand and his knee, before the left foot stands.
+pub fn turned_up(near: Person, share: number) -> number {
+    near.body.along + shorter_way(near.body.yaw - near.body.along) * smooth(0.25, 0.75, share)
+}
+
+-- The body goes by a movement on the ground, as much as `down` says, from a place that keeps the head where the rules have it.
+fn lay_out(figure: Drawn, body: Stance, moment: Made, way: number, along: number, dt: number) {
+    let near = body.near
+    let mine = figure.by_hand
+    let pose = figure.pose
+    let was = pose.joints
+    let turn = CFrame.Angles(0, way, 0)
+    let far = was[5].Position - moment.placed(turn)[5].Position
+    let place = Vector3(far.X, body.feet.Y, far.Z)
+    let root = if mine.root == CFrame() { place } else { mine.root.Position.Lerp(place, math.min(dt * along, 1)) }
+    mine.root = turn + Vector3(root.X, body.feet.Y, root.Z)
+    let made = moment.placed(mine.root)
+    let share = eased(mine.down)
+    let held = if near.arms.grip is .Ready { share } else { 0 }
+    put_on(pose, over(was, made, Vector3.zero, share, held, 0.8), made, held)
 }
 
 -- How much of the head's way the hips don't go, for each stud of it, in radians: they are half a metre under the neck.

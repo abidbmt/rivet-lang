@@ -1,0 +1,205 @@
+use rivet.boxes.{Boxes}
+use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.metre.{METRE}
+use rivet.person.{Person, Stance}
+use rivet.rifle.{Handling}
+use rivet.shapes.{limbs_met}
+use rivet.walk.{Limits, WalkHands, Walking, walk}
+
+-- The soldier whose steps were made by hand (`rivet.by_hand`), walked over a flat field by the same step as the game's.
+
+let ground = Boxes(ground: "grass", stops: |_| true)
+let how = Handling(by_hand: true, walking: Walking(run_speed: 4.8, run_stops_in: 0.65, crouch_down: 0.63, crouch_rises: 0.19, eye_prone: 0.4, prone_in: 0.61, prone_far: 0.75))
+
+let HEAD = 5
+let BALLS = [17, 21]
+
+struct Goes {
+    name: string
+    hands: WalkHands
+    sight: bool = false
+}
+
+let WAYS = [
+    Goes(name: "walks", hands: WalkHands(there: true, walk: Vector2(0, 1))),
+    Goes(name: "runs", hands: WalkHands(there: true, walk: Vector2(0, 1), run: true)),
+    Goes(name: "creeps", hands: WalkHands(there: true, walk: Vector2(0, 1), crouch: true)),
+    Goes(name: "aims", hands: WalkHands(there: true, walk: Vector2(0, 1), aim: true), sight: true),
+]
+
+-- Seconds of going one way, after a second and a half of it.
+fn gone(goes: Goes, seconds: number, frame: fn(Pose, Person)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    near.arms.aims = goes.sight
+    let figure = Drawn()
+
+    for i in 1..math.floor(seconds * 60) {
+        walk(near.body, ground, goes.hands, how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i > 90 {
+            frame(pose, near)
+        }
+    }
+}
+
+fn middle_of(pose: Pose, a: int, b: int) -> Vector3 {
+    (pose.joints[a].Position + pose.joints[b].Position) / 2
+}
+
+test("a bullet meets who goes where the picture shows them") {
+    for goes in WAYS {
+        let far = [0.0, 0.0, 0.0, 0.0]
+
+        gone(goes, 4, |pose, near| {
+            let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+            let shown = [pose.joints[HEAD] * Vector3(0, 0.37, -0.05), middle_of(pose, 4, 3), middle_of(pose, 14, 15), middle_of(pose, 18, 19)]
+
+            for (i, limb) in [limbs[1], limbs[2], limbs[4], limbs[6]].enumerate() {
+                far[i] = math.max(far[i], (limb.at.Position - shown[i]).Magnitude / METRE)
+            }
+        })
+
+        expect(far[1] < if goes.sight { 0.14 } else { 0.06 })
+        expect(far[2] < if goes.sight { 0.14 } else { 0.06 })
+        expect(far[3] < 0.08 and far[4] < 0.08)
+    }
+}
+
+test("a foot that carries stays where it is, and neither goes into the ground") {
+    for goes in WAYS {
+        let was = [Vector3.zero, Vector3.zero]
+        let slid = [0.0, 0.0]
+
+        gone(goes, 4, |pose, near| {
+            for (i, ball) in BALLS.enumerate() {
+                let at = pose.joints[ball].Position / METRE
+                expect(at.Y > -0.03)
+                let t = (near.body.stride + if i == 1 { 0 } else { 0.5 }) % 1
+
+                -- In the middle of its time on the ground.
+                if was[i] != Vector3.zero and t > 0.08 and t < 0.2 {
+                    slid[i] = math.max(slid[i], (at - was[i]).Magnitude)
+                }
+
+                was[i] = at
+            }
+        })
+
+        expect(math.max(slid[1], slid[2]) < 0.012)
+    }
+}
+
+-- Seconds of running and then going down to lie, from the moment the key is pressed.
+fn falls(frame: fn(Pose, Person, number)) {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+
+    for i in 1..300 {
+        let down = i > 120
+        walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, if down { 0 } else { 1 }), run: not down, prone: down), how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if down {
+            frame(pose, near, (i - 120) / 60)
+        }
+    }
+}
+
+test("who goes down falls on ahead, all of him over the ground, and no limb jumps") {
+    var from: Vector3? = nil
+    var before: [CFrame] = []
+    var lay = 9.0
+    var fastest = 0.0
+    var low = 9.0
+    var end = Vector3.zero
+    let far = [0.0, 0.0]
+
+    falls(|pose, near, t| {
+        if near.body.prone > 0 and from == nil {
+            from = near.body.at
+        }
+
+        if near.body.prone >= 1 {
+            lay = math.min(lay, t)
+        }
+
+        for (i, joint) in pose.joints.enumerate() {
+            low = math.min(low, joint.Y / METRE)
+
+            if before.len() > 0 {
+                fastest = math.max(fastest, (joint.Position - before[i].Position).Magnitude / METRE * 60)
+            }
+        }
+
+        let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+        far[1] = math.max(far[1], (limbs[1].at.Position - pose.joints[HEAD] * Vector3(0, 0.37, -0.05)).Magnitude / METRE)
+        far[2] = math.max(far[2], (limbs[2].at.Position - middle_of(pose, 4, 3)).Magnitude / METRE)
+        before = pose.joints
+        end = near.body.at
+    })
+
+    expect(lay < 1)
+    expect((end - from!).Magnitude / METRE > 0.6)
+    expect(low > -0.06)
+
+    -- A runner's foot in the air goes at 9 metres a second, and his body at 5.
+    expect(fastest < 14)
+
+    -- For a frame or two as the knee comes down the picture is on its way there.
+    expect(math.max(far[1], far[2]) < 0.32)
+}
+
+test("who gets up comes to the knee over his hand and foot, which stay where they are, and no limb jumps") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    var before: [CFrame] = []
+    var fastest = 0.0
+    var low = 9.0
+    var up = 9.0
+    var stands: Vector3? = nil
+    var slid = 0.0
+    let far = [0.0, 0.0]
+
+    for i in 1..400 {
+        walk(near.body, ground, WalkHands(there: true, crouch: true, prone: i < 200), how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i < 200 {
+            before = pose.joints
+            continue
+        }
+
+        for (k, joint) in pose.joints.enumerate() {
+            low = math.min(low, joint.Y / METRE)
+            fastest = math.max(fastest, (joint.Position - before[k].Position).Magnitude / METRE * 60)
+        }
+
+        if near.body.prone == 0 {
+            up = math.min(up, (i - 200) / 60)
+        }
+
+        -- The left foot, from when it stands.
+        if near.body.prone < 0.2 and near.body.prone > 0 {
+            let at = pose.joints[17].Position
+            stands = stands ?? at
+            slid = math.max(slid, (at - stands!).Magnitude / METRE)
+        }
+
+        let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+        far[1] = math.max(far[1], (limbs[1].at.Position - pose.joints[HEAD] * Vector3(0, 0.37, -0.05)).Magnitude / METRE)
+        far[2] = math.max(far[2], (limbs[2].at.Position - middle_of(pose, 4, 3)).Magnitude / METRE)
+        before = pose.joints
+    }
+
+    expect(up < 1.3)
+    expect(fastest < 9)
+    expect(low > -0.03)
+    expect(slid < 0.04)
+
+    -- As long as he comes off how the rules have him lie: later it is a hand's breadth at most.
+    expect(math.max(far[1], far[2]) < 0.25)
+}

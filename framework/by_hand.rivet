@@ -1,0 +1,176 @@
+-- Movements that were made by hand, played on a soldier's body: whole poses, one after another, instead of limbs that each
+-- follow a rule. A game sets `Handling(by_hand: true)`, and `rivet.figure` asks here for how somebody goes.
+--
+--     use rivet.by_hand.{pose_at}
+--
+--     let steps = pose_at(speed: 4.8, crouch: 0, stride: 0.25)
+--     let joints = steps.placed(CFrame(0, 3, 0))
+--
+-- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
+
+use rivet.by_hand_moves.{GETS_UP, GOES_DOWN, WRITTEN}
+use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, mirrored}
+use rivet.steps.{run_share}
+
+let METRE = 1 / 0.28
+
+-- Of one picture: where the hips are and how they are turned, and three angles for each of the twenty joints that follow.
+let WIDE = 66
+
+-- The joint that each one hangs from, and where on it.
+let BEFORE = [0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 1, 14, 15, 16, 1, 18, 19, 20]
+
+let HANGS_AT = [
+    Vector3.zero,
+    BELLY_AT,
+    CHEST_AT,
+    NECK_AT,
+    HEAD_AT,
+    mirrored(COLLAR_AT, -1),
+    mirrored(ARM_AT, -1),
+    Vector3(0, -UPPER_ARM, 0),
+    Vector3(0, -FOREARM, 0),
+    COLLAR_AT,
+    ARM_AT,
+    Vector3(0, -UPPER_ARM, 0),
+    Vector3(0, -FOREARM, 0),
+    mirrored(THIGH_AT, -1),
+    Vector3(0, -THIGH, 0),
+    Vector3(0, -SHIN, 0),
+    -mirrored(ANKLE_AT, -1),
+    THIGH_AT,
+    Vector3(0, -THIGH, 0),
+    Vector3(0, -SHIN, 0),
+    -ANKLE_AT,
+]
+
+-- The gun in the right hand.
+let GUN_AT = CFrame.fromMatrix(Vector3(0.138, 0.349, 0.319), Vector3(0, -0.94293, 0.33298), Vector3(0.25026, 0.32238, 0.91293)).Inverse()
+
+-- One movement: its numbers, picture after picture.
+struct Move {
+    count: int
+    rows: buffer
+
+    -- Whether its last picture goes on with its first.
+    repeats: bool
+
+    -- Which byte a picture begins at.
+    fn from(self, picture: int) -> int {
+        (if self.repeats { picture % self.count } else { math.clamp(picture, 0, self.count - 1) }) * WIDE * 4
+    }
+
+    -- A smooth line through the four pictures around `share` of the movement, `much` of it added to `all`.
+    fn add(self, all: [number], share: number, much: number) {
+        let at = if self.repeats { (share - math.floor(share)) * self.count } else { math.clamp(share, 0, 1) * (self.count - 1) }
+        let i = math.floor(at)
+        let t = at - i
+        let a = (-0.5 * t + 1) * t * t - 0.5 * t
+        let b = (1.5 * t - 2.5) * t * t + 1
+        let c = (-1.5 * t + 2) * t * t + 0.5 * t
+        let d = (0.5 * t - 0.5) * t * t
+        let rows = self.rows
+        let before = self.from(i - 1)
+        let from = self.from(i)
+        let to = self.from(i + 1)
+        let past = self.from(i + 2)
+
+        for number in 1..WIDE {
+            let byte = (number - 1) * 4
+            let value = buffer.readf32(rows, before + byte) * a + buffer.readf32(rows, from + byte) * b + buffer.readf32(rows, to + byte) * c + buffer.readf32(rows, past + byte) * d
+            all[number] += value * much
+        }
+    }
+}
+
+fn digit(byte: number) -> number {
+    -- Two characters are left out: a backslash and an opening brace.
+    let past = if byte > 123 { 2 } else if byte > 92 { 1 } else { 0 }
+    byte - 35 - past
+}
+
+fn read(texts: [string], repeats: bool) -> Move {
+    let rows = buffer.create(texts.len() * WIDE * 4)
+
+    for (i, text) in texts.enumerate() {
+        for number in 1..WIDE {
+            let high = digit(string.byte(text, 2 * number - 1))
+            let low = digit(string.byte(text, 2 * number))
+            buffer.writef32(rows, ((i - 1) * WIDE + number - 1) * 4, (high * 90 + low - 4050) / 1000)
+        }
+    }
+
+    Move(count: texts.len(), rows: rows, repeats: repeats)
+}
+
+let MOVES = WRITTEN.map(|one| read(one.rows, true))
+let DOWN = read(GOES_DOWN, false)
+let UP = read(GETS_UP, false)
+
+-- How many seconds it takes from the knee until the chest is on the ground, and until he lies behind the rifle.
+pub let LANDS = 0.61
+pub let LIES = (GOES_DOWN.len() - 1) / 30
+
+-- The body in one moment, against the place it stands at, looking along -Z.
+pub struct Made {
+    numbers: [number]
+
+    -- For which share of a stride each foot is on the ground.
+    down: number
+
+    -- Its joints in the order of `rivet.figure`, for a body that stands at `place`.
+    fn placed(self, place: CFrame) -> [CFrame] {
+        let all = self.numbers
+        let joints = [place * CFrame.fromOrientation(all[4], all[5], all[6]) + place.VectorToWorldSpace(Vector3(all[1], all[2], all[3]) * METRE)]
+
+        for i in 2..21 {
+            let first = 3 * i + 1
+            joints.push(joints[BEFORE[i]] * CFrame.new(HANGS_AT[i]) * turned(all[first], all[first + 1], all[first + 2]))
+        }
+
+        joints
+    }
+}
+
+-- A joint that bends by `x`, then goes sideways by `z`, then turns about its own length by `y`, in radians.
+fn turned(x: number, y: number, z: number) -> CFrame {
+    CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z) * CFrame.Angles(0, y, 0)
+}
+
+pub fn gun_of(joints: [CFrame]) -> CFrame {
+    joints[13] * GUN_AT
+}
+
+-- How somebody goes who makes `speed` metres a second, from 0 standing to 1 on the knee, so many strides after the left
+-- foot came down. All of these begin with that foot, so a share of each is a step too.
+pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
+    let runs = run_share(speed)
+    let fast = math.clamp((speed - WRITTEN[2].speed) / (WRITTEN[3].speed - WRITTEN[2].speed), 0, 1)
+    let all: [number] = table.create(WIDE, 0)
+    var down = 0.0
+
+    for (i, much) in [(1 - runs) * (1 - crouch), runs * (1 - fast) * (1 - crouch), runs * fast * (1 - crouch), crouch].enumerate() {
+        if much > 0.001 {
+            MOVES[i].add(all, stride, much)
+            down += WRITTEN[i].down * much
+        }
+    }
+
+    Made(numbers: all, down: down)
+}
+
+-- Somebody who goes down to lie, so many seconds after the right knee came to the ground. He goes on ahead meanwhile: the
+-- place is the one that his head was over when the knee came down.
+pub fn going_down(seconds: number) -> Made {
+    let all: [number] = table.create(WIDE, 0)
+    DOWN.add(all, seconds / LIES, 1)
+    Made(numbers: all, down: 0)
+}
+
+-- Somebody who gets up from lying to the right knee: 0 lies, 1 kneels. The head stays about where it is, and the legs come
+-- under it.
+pub fn coming_up(share: number) -> Made {
+    let all: [number] = table.create(WIDE, 0)
+    UP.add(all, share, 1)
+    Made(numbers: all, down: 0)
+}

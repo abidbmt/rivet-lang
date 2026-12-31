@@ -213,6 +213,14 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/steps.rivet"),
     ),
     (
+        "rivet/by_hand_moves.rivet",
+        include_str!("../../framework/by_hand_moves.rivet"),
+    ),
+    (
+        "rivet/by_hand.rivet",
+        include_str!("../../framework/by_hand.rivet"),
+    ),
+    (
         "rivet/feet.rivet",
         include_str!("../../framework/feet.rivet"),
     ),
