@@ -909,30 +909,14 @@ ask("keys", function()
 	Actions:UnbindAction("First")
 	step("q", "press Q for a tenth of a second", had("InputEnded Q"))
 
-	-- A key is held while the menu opens.
-	step("hold g, escape", "hold G down, half a second later press Escape, half a second later let G go, then Escape again", had("MenuClosed"), 1)
-	say("is G down for the game after that", Input:IsKeyDown(Enum.KeyCode.G))
-	step("hold g, tab away", "hold G down, half a second later bring another window to the front, half a second later let G go, then bring the app back", had("WindowFocused"), 1)
-	say("is G down for the game after that, too", Input:IsKeyDown(Enum.KeyCode.G))
-
-	-- Writing.
-	local box = made("TextBox", "Box", g)
-	box.Size, box.Position, box.Text, box.ClearTextOnFocus = UDim2.fromOffset(400, 60), UDim2.fromScale(0.3, 0.6), "", false
-	on("Focused", box.Focused)
-	on("FocusLost", box.FocusLost, function(enter, input)
-		return `enter {enter}, {if input then input.KeyCode.Name else "nothing"}, text {box.Text}`
+	-- Whether the app sees the mouse move at all, before anything is pressed.
+	local seen = Input.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			hear(`moved to {input.Position.X} {input.Position.Y}, by {input.Delta.X} {input.Delta.Y}, the mouse is at {Input:GetMouseLocation()}`)
+		end
 	end)
-	on("Text", box:GetPropertyChangedSignal("Text"), function()
-		return `{box.Text}, cursor {box.CursorPosition}`
-	end)
-	on("CursorPosition", box:GetPropertyChangedSignal("CursorPosition"), function()
-		return tostring(box.CursorPosition)
-	end)
-	on("ReturnPressedFromOnScreenKeyboard", box.ReturnPressedFromOnScreenKeyboard)
-	task.wait(0.2)
-	box:CaptureFocus()
-	hear("after CaptureFocus")
-	step("write", "write aB1, a space, then Backspace, then the left arrow, then x, then Return", had("FocusLost"))
+	step("nudge", "move the mouse by three dots and back, then to a third and to two thirds of the screen", had("moved to"), 1)
+	seen:Disconnect()
 
 	-- Buttons and what lies over them.
 	local button = made("TextButton", "Button", g)
@@ -967,6 +951,31 @@ ask("keys", function()
 	step("wheel wheel", "turn the wheel three notches towards you, 50 ms between", had("CanvasPosition"), 1.5)
 	list:Destroy()
 
+	-- A key is held while the menu opens.
+	step("hold g, escape", "hold G down, half a second later press Escape, half a second later let G go, then Escape again", had("MenuClosed"), 1)
+	say("is G down for the game after that", Input:IsKeyDown(Enum.KeyCode.G))
+	step("hold g, tab away", "hold G down, half a second later bring another window to the front, half a second later let G go, then bring the app back", had("WindowFocused"), 1)
+	say("is G down for the game after that, too", Input:IsKeyDown(Enum.KeyCode.G))
+
+	-- Writing.
+	local box = made("TextBox", "Box", g)
+	box.Size, box.Position, box.Text, box.ClearTextOnFocus = UDim2.fromOffset(400, 60), UDim2.fromScale(0.3, 0.6), "", false
+	on("Focused", box.Focused)
+	on("FocusLost", box.FocusLost, function(enter, input)
+		return `enter {enter}, {if input then input.KeyCode.Name else "nothing"}, text {box.Text}`
+	end)
+	on("Text", box:GetPropertyChangedSignal("Text"), function()
+		return `{box.Text}, cursor {box.CursorPosition}`
+	end)
+	on("CursorPosition", box:GetPropertyChangedSignal("CursorPosition"), function()
+		return tostring(box.CursorPosition)
+	end)
+	on("ReturnPressedFromOnScreenKeyboard", box.ReturnPressedFromOnScreenKeyboard)
+	task.wait(0.2)
+	box:CaptureFocus()
+	hear("after CaptureFocus")
+	step("write", "write aB1, a space, then Backspace, then the left arrow, then x, then Return", had("FocusLost"))
+
 	-- The camera, turned by the right button.
 	for _, one in kept do
 		one:Disconnect()
@@ -984,6 +993,14 @@ ask("keys", function()
 	local x2, y2 = camera.CFrame:ToOrientation()
 	say("the camera turned by", string.format("%.4f %.4f degrees for %.1f %.1f dots, MouseDeltaSensitivity %.3f", math.deg(x2 - x), math.deg(y2 - y), moved.X, moved.Y, Input.MouseDeltaSensitivity))
 
+	-- The mouse again, now that the window was gone for a moment.
+	on("InputBegan", Input.InputBegan, of)
+	local again = made("TextButton", "Again", g)
+	again.AnchorPoint, again.Position, again.Size, again.Text = Vector2.one / 2, UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(300, 120), "HERE"
+	on("Activated", again.Activated)
+	step("click", "after the window was away: move the mouse to the middle of the screen, then click left", had("Activated"))
+	again:Destroy()
+
 	-- A jump and a walk by the keys.
 	local c: any = me.Character
 	local human, root = c:FindFirstChildOfClass("Humanoid"), c.HumanoidRootPart
@@ -993,7 +1010,6 @@ ask("keys", function()
 	end)
 	on("Jumping", human.Jumping, tostring)
 	on("FreeFalling", human.FreeFalling, tostring)
-	on("InputBegan", Input.InputBegan, of)
 	table.insert(kept, Run.PostSimulation:Connect(function()
 		table.insert(rows, string.format("%.4f %.4f %.4f %.4f", os.clock() - start, root.Position.Y, root.AssemblyLinearVelocity.Y, Vector2.new(root.AssemblyLinearVelocity.X, root.AssemblyLinearVelocity.Z).Magnitude))
 	end))
