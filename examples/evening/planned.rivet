@@ -219,6 +219,9 @@ test("a player comes to the wall unseen, theirs stand in the open before them, a
 
     let waited = evening.clock - there
 
+    -- One or two of theirs may still look for a better place: 4 seconds after she came, and 6.5 in one evening of eight.
+    let aimed = evening.clock - squad.there_at
+
     -- And then somebody shows above the crop again and again: from the first wall, and from the next one. For how long is
     -- luck: 14 to 42 of 60 seconds in 24 evenings.
     var seen = 0
@@ -233,10 +236,10 @@ test("a player comes to the wall unseen, theirs stand in the open before them, a
         run += if theirs.any(|man| man.moves() and tall(from, man) >= 13) { 1 } else { 0 }
     }
 
-    print("{early} fired before; {least} pixels; she had {waited} s; {seen / 2} s of 60 with somebody in sight, {run / 2} s with one who runs")
+    print("{early} fired before; {least} pixels; she had {waited} s, {aimed} of them with all in place; {seen / 2} s of 60 with somebody in sight, {run / 2} s with one who runs")
     print(said.join("\n"))
     expect(scouts.len() == 3 and early == 0 and least >= 25)
-    expect(waited > 5 and waited < 12 and says_one(said, "Now! Fire!"))
+    expect(waited > 5 and waited < 20 and aimed < numbers.fighting.takes_aim + 1 and says_one(said, "Now! Fire!"))
     expect(seen >= 24 and run >= 8)
 }
 

@@ -1052,6 +1052,54 @@ test("two of a player's side go with them, in sight and not before their rifle")
     expect(near >= 7 and shown >= 5 and in_the_way <= 1)
 }
 
+-- As a night of 31 December 2026 had it: each waited for the other, for as long as one looked.
+test("six of a side who want through the same gate and past each other all get there") {
+    numbers.fighting.a_side = 6
+    numbers.fighting.calm = true
+    await task.wait(3)
+    let ways = ways_of(field)
+    let mine = bots.filter(|bot| bot.man.near.side == .South)
+    let climbs = ways.spots.filter(|spot| spot.next.any(|way| way.climb))
+    let wall = climbs.least(|spot| (spot.at - mine[1].man.kept().home).Magnitude)!.at
+    let luck = Random.new(7)
+    let all: [number] = []
+
+    for _ in 1..12 {
+        for bot in mine {
+            start(bot.man)
+            bot.alive = false
+
+            -- Along the wall on this side, and at the gate twelve metres from there.
+            bot.man.near.body.at = wall + Vector3(luck.NextNumber(-17, -5), 0, luck.NextNumber(0.3, 2.5)) * METRE
+        }
+
+        await task.wait(0.1)
+
+        for bot in mine {
+            let to = if luck.NextNumber() < 0.4 { Vector3(luck.NextNumber(-20, -2), 0, 0.3) } else { Vector3(luck.NextNumber(-18, -2), 0, luck.NextNumber(-9, -6)) }
+            bot.goal = ways.nearest(wall + to * METRE)
+            bot.from = ways.nearest(bot.man.near.body.at)
+            bot.ends.lasts(60)
+        }
+
+        -- Two may want to the same place: near it is there.
+        let left = || mine.count(|bot| (bot.man.near.body.at - ways.spots[bot.goal].at).Magnitude > 2 * METRE)
+        var took = 0
+
+        while took < 200 and left() > 0 {
+            await task.wait(0.1)
+            took += 1
+        }
+
+        all.push(took / 10)
+    }
+
+    -- With nobody in the way it is 8.7 seconds on average, and with the others 10.2 in 240 crowds, 7 of which weren't done
+    -- after 20. Before 31 December 2026 it was 12.6, and 19 of 120 weren't.
+    print("the last of six is there after {all.map(|one| string.format("%.1f", one)).join(", ")} seconds")
+    expect(all.count(|one| one >= 15) <= 1)
+}
+
 -- How long a bot lets somebody be whom he sees and doesn't hit, in the middle and at most, in seconds. Neither can die, and
 -- the other one only stands there.
 test fn silences(bot: Bot, other: Soldier, spot: int, at: Vector3, far: number, seconds: number) -> (number, number) {
@@ -1108,7 +1156,10 @@ test("a bot doesn't let somebody be who stands two metres before him") {
         for far in fars {
             let (half, most) = await silences(bot, other, spot, ways.spots[spot].at, far, 10)
             print("{what}, at {far} metres: he waits {short(half)} seconds in the middle and {short(most)} at most")
-            expect(far > 4 or most < 0.6)
+
+            -- Over the wall his line to somebody so near may dip under its top for a moment, and then he rightly doesn't
+            -- fire: in 2 of 25 rounds. After a second of it he looks for another place.
+            expect(far > 4 or most < (if what == "in the open" { 0.6 } else { 1 }))
         }
     }
 }
