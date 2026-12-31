@@ -97,6 +97,10 @@ pub struct Feet {
     -- For how many seconds more the feet go by where the hips are, and not only by the strides.
     unsteady: number = 0
 
+    -- How much the legs go by steps made by hand instead, 0 to 1. Those turn along with the hips and never leave the strides:
+    -- called to the feet beneath, they stood still in the air and then caught up.
+    by_hand: number = 0
+
     -- How fast the look turns, in radians a second: over some tenths of a second, since one jerk of it moves no hips.
     looks: number = 0
     yaw: number = 0
@@ -478,7 +482,7 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
 
     feet.looks += (looks - feet.looks) * math.min(8 * dt, 1)
 
-    if math.abs(feet.looks) > 1.5 and moves {
+    if math.abs(feet.looks) > 1.5 and moves and feet.by_hand < 0.5 {
         feet.unsteady = 0.35
     } else {
         feet.unsteady -= dt
@@ -819,6 +823,9 @@ fn out_of_place[G: Ground](foot: Foot, now: Frame[G], hips: Vector3) -> number {
 -- Whether the hips are so far past the foot that stands that the other one has to come down at once.
 fn tips_over(feet: Feet, body: Stance, stands: Foot) -> bool {
     let off = body.feet + feet.under - stands.print.Position
+
+    -- Who leans into the rifle has his hips behind his weight.
+    let off = if body.how.by_hand { off + CFrame.Angles(0, feet.hips, 0).LookVector * UNDER_ASIDE } else { off }
     stands.step < 0 and Vector3(off.X, 0, off.Z).Magnitude > TIPS_OVER
 }
 
@@ -987,7 +994,7 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
         let swing = step_to_rest(feet, foot, CFrame.Angles(0, -feet.hips, 0) * off, first, speed)
         foot.swing = swing
         foot.looked = foot.step > 0.75
-        foot.remains = (1 - foot.step) * swing.seconds * 0.55 + if first { 0 } else { 0.12 }
+        foot.remains = (1 - foot.step) * swing.seconds * 0.55 + if first { 0 } else if body.how.by_hand { 0.17 } else { 0.12 }
         foot.pitch += foot.heel
         foot.heel = 0
     }
