@@ -111,11 +111,7 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    deep(|| {
-        roblox::with(file.api().as_deref(), || {
-            compile_sides_now(file, level, true)
-        })
-    })
+    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level)))
 }
 
 /// The mistakes that show only in the Luau of `program`, which the editor has
@@ -127,16 +123,7 @@ pub(crate) fn past_checks(
     deep(|| {
         roblox::with(file.api().as_deref(), || {
             given_ids(&mut program, file);
-            written(ready(program, file), file, Level::O1, true).map(drop)
-        })
-    })
-}
-
-/// The same for the players who join a test: with the remotes only tests call.
-pub fn compile_test_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    deep(|| {
-        roblox::with(file.api().as_deref(), || {
-            compile_sides_now(file, level, false)
+            written(ready(program, file), file, Level::O1).map(drop)
         })
     })
 }
@@ -222,19 +209,24 @@ pub(crate) fn side_by_side<T: Sync, U: Send>(all: &[T], f: impl Fn(&T) -> U + Sy
     done.into_iter().map(|(_, u)| u).collect()
 }
 
-fn compile_sides_now(
-    file: &SourceFile,
-    level: Level,
-    live: bool,
-) -> Result<Sides, Vec<Diagnostic>> {
+fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     let found = Found::new(file)?;
     // The lints read the program as it was found, beside the rest.
     let program = found.program.clone();
     let (sides, warnings) = both(
-        || written(ready(program, file), file, level, live),
+        || written(ready(program, file), file, level),
         || found.warnings(file),
     );
     sides.map(|s| Sides { warnings, ..s })
+}
+
+/// The first line of a client's module.
+fn client_header(file: &SourceFile, level: Level) -> String {
+    format!(
+        "-- Written by Rivet from {}, the client's part, at {}. Edit the Rivet file, not this one.",
+        file.name,
+        level.name()
+    )
 }
 
 /// The Luau of a program with no errors, its warnings still to come.
@@ -242,11 +234,8 @@ fn written(
     mut program: typed::Program,
     file: &SourceFile,
     level: Level,
-    live: bool,
 ) -> Result<Sides, Vec<Diagnostic>> {
-    if live {
-        tests::leave_out_remotes(&mut program);
-    }
+    tests::leave_out_remotes(&mut program);
     let theirs = luau::has_client(&program)
         .then(|| on_client::left_out(&program))
         .flatten();
@@ -263,20 +252,18 @@ fn written(
     if let Some((p, _)) = &mut theirs {
         p.bounds = Some(ranges::int_fields(&program));
     }
-    let header = |side: &str| {
-        format!(
-            "-- Written by Rivet from {}{side} at {}. Edit the Rivet file, not this one.",
-            file.name,
-            level.name()
-        )
-    };
+    let header = format!(
+        "-- Written by Rivet from {} at {}. Edit the Rivet file, not this one.",
+        file.name,
+        level.name()
+    );
     let (mut server, mut client) = both(
-        || luau::write_side(&program, &storage, file, &header(""), luau::Side::Server),
+        || luau::write_side(&program, &storage, file, &header, luau::Side::Server),
         || {
             let (p, storage) = theirs
                 .as_ref()
                 .map_or((&program, &storage), |(p, s)| (p, s));
-            let header = header(", the client's part,");
+            let header = client_header(file, level);
             luau::has_client(&program)
                 .then(|| luau::write_side(p, storage, file, &header, luau::Side::Client))
         },
@@ -500,6 +487,11 @@ pub struct TestPlan {
     /// The game with its tests on Roblox, with their names in order; `None`
     /// when none runs there.
     pub roblox: Option<(luau::Luau, Vec<String>)>,
+    /// What each player who joins one of those runs, where somebody asked
+    /// for it (`Checked::tests`, `played_tests`) and the game has such a side.
+    /// It is made with the tests: both sides pack an int in the bytes that its
+    /// bounds need, and what else is compiled changes those.
+    pub client: Option<luau::Luau>,
     /// The program's warnings, which never stop its tests.
     pub warnings: Vec<Diagnostic>,
     /// Its asset structs' models.
@@ -536,7 +528,16 @@ pub fn plan_tests_of(
     coverage: bool,
     only: Option<&str>,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
-    Checked::new(file)?.tests(level, coverage, only)
+    Checked::new(file)?.plan(level, coverage, only, false)
+}
+
+/// `plan_tests_of`, with what each player who joins runs.
+pub fn played_tests(
+    file: &SourceFile,
+    level: Level,
+    only: Option<&str>,
+) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
+    Checked::new(file)?.tests(level, false, only)
 }
 
 /// A program without mistakes, read and checked once for all that is made of it. `rivet test` checked a game three times
@@ -573,26 +574,37 @@ impl<'a> Checked<'a> {
         })
     }
 
-    /// `plan_tests_of`.
+    /// `plan_tests_of`, with what each player who joins runs.
     pub fn tests(
         &self,
         level: Level,
         coverage: bool,
         only: Option<&str>,
     ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
+        self.plan(level, coverage, only, true)
+    }
+
+    fn plan(
+        &self,
+        level: Level,
+        coverage: bool,
+        only: Option<&str>,
+        players: bool,
+    ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
         in_deep(self.file, || {
+            let program = self.program.clone();
             let (plan, warnings) = both(
-                || tests_of(self.program.clone(), self.file, level, coverage, only),
+                || tests_of(program, self.file, level, coverage, only, players),
                 || self.found.warnings(self.file),
             );
             Ok(plan?.map(|p| TestPlan { warnings, ..p }))
         })
     }
 
-    /// `compile_sides`, or `compile_test_sides` when it isn't `live`, with no warnings in it.
-    pub fn sides(&self, level: Level, live: bool) -> Result<Sides, Vec<Diagnostic>> {
+    /// `compile_sides`, with no warnings in it.
+    pub fn sides(&self, level: Level) -> Result<Sides, Vec<Diagnostic>> {
         in_deep(self.file, || {
-            written(self.program.clone(), self.file, level, live)
+            written(self.program.clone(), self.file, level)
         })
     }
 
@@ -639,13 +651,15 @@ fn stories_of(
     Ok(Some((module, names)))
 }
 
-/// A program's tests, its warnings still to come.
+/// A program's tests, its warnings still to come. With `players`, what each
+/// one who joins runs too.
 fn tests_of(
     mut program: typed::Program,
     file: &SourceFile,
     level: Level,
     coverage: bool,
     only: Option<&str>,
+    players: bool,
 ) -> Result<Option<TestPlan>, Vec<Diagnostic>> {
     if let Some(only) = only {
         tests::keep_only(&mut program, file, only);
@@ -656,9 +670,14 @@ fn tests_of(
     if !program.fns.iter().enumerate().any(tested) {
         return Ok(None);
     }
-    tests::guard_lines(&mut program);
     program.counted = coverage;
-    let (program, storage) = optimize::optimize(program, level);
+    let theirs = (players && luau::has_client(&program))
+        .then(|| on_client::left_out(&program).unwrap_or_else(|| program.clone()));
+    tests::guard_lines(&mut program);
+    let ((program, storage), theirs) = both(
+        || optimize::optimize(program, level),
+        || theirs.map(|p| optimize::optimize(p, level)),
+    );
     let mut reach = tests::reach(&program, file);
     if coverage {
         tests::testable(&program, file, &mut reach);
@@ -669,7 +688,8 @@ fn tests_of(
         .enumerate()
         .filter(|(i, f)| f.test.is_some() && !program.stories.contains(&(*i as typed::FnId)))
         .count();
-    let off = (all > reach.roblox.len()).then(|| {
+    let on_roblox = !reach.roblox.is_empty();
+    let off = || {
         let header = format!(
             "-- Written by Rivet from {}'s tests at {}. Edit the Rivet file, not this one.",
             file.name,
@@ -680,8 +700,8 @@ fn tests_of(
             module.beside = p.layout.test_files.clone();
         }
         module
-    });
-    let roblox = (!reach.roblox.is_empty()).then(|| {
+    };
+    let roblox = || {
         let header = format!(
             "-- Written by Rivet from {} and its tests on Roblox at {}. Edit the Rivet file, not this one.",
             file.name,
@@ -702,16 +722,38 @@ fn tests_of(
             module.beside = p.layout.test_files.clone();
         }
         (module, names)
-    });
-    let mut off = off;
-    let mut roblox = roblox;
+    };
+    let client = || {
+        // Tests that nobody joins have no player whose side runs.
+        let (mut p, storage) = theirs.filter(|(p, _)| on_roblox && luau::has_client(p))?;
+        p.bounds = Some(ranges::int_fields(&program));
+        let header = client_header(file, level);
+        Some(luau::write_side(
+            &p,
+            &storage,
+            file,
+            &header,
+            luau::Side::Client,
+        ))
+    };
+    let ((mut off, mut roblox), mut client) = both(
+        || {
+            both(
+                || (all > reach.roblox.len()).then(off),
+                || on_roblox.then(roblox),
+            )
+        },
+        client,
+    );
     let models = assets::models(&program, file);
-    past_limits(off.iter_mut().chain(roblox.iter_mut().map(|(m, _)| m)))?;
+    let on = roblox.iter_mut().map(|(m, _)| m);
+    past_limits(off.iter_mut().chain(on).chain(client.as_mut()))?;
     Ok(Some(TestPlan {
         program,
         reach,
         off,
         roblox,
+        client,
         warnings: Vec::new(),
         models,
     }))

@@ -78,16 +78,14 @@ fn match_of(
     tests: usize,
     with: impl Fn(&mut String, &mut String, &[Number]),
 ) {
-    let sides = rivet::compile_test_sides(file, Level::O1)
-        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)));
-    let mut client = sides.client.unwrap();
-    client.text = client.text.replace(&sides.code, rivet::numbers::CODE);
-    let plan = rivet::plan_tests(file, Level::O1, false)
+    let plan = rivet::played_tests(file, Level::O1, None)
         .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)))
         .unwrap();
+    let mut client = plan.client.unwrap();
     let (mut module, names) = plan.roblox.unwrap();
-    module.text = asked(&module.text, &sides.numbers);
-    with(&mut module.text, &mut client.text, &sides.numbers);
+    let numbers = &plan.program.numbers;
+    module.text = asked(&module.text, numbers);
+    with(&mut module.text, &mut client.text, numbers);
     let sides = Sides {
         client: Some(&client),
         network,
@@ -322,7 +320,7 @@ fn every_game_with_sliders_has_its_numbers() {
             s.spawn(move || {
                 let mut file = rivet::project::load(dir).unwrap();
                 file.sliders = true;
-                let sides = rivet::compile_test_sides(&file, Level::O1)
+                let sides = rivet::compile_sides(&file, Level::O1)
                     .unwrap_or_else(|_| panic!("{} doesn't compile", dir.display()));
                 let chosen = rivet::tune::sliders::chosen(dir, &file, &sides.numbers)
                     .unwrap_or_else(|e| panic!("{e}"));
@@ -339,7 +337,7 @@ fn an_end_with_a_point_gives_the_steps_between() {
     let dir = sliders_game("steps", toml);
     let mut file = rivet::project::load(&dir).unwrap();
     file.sliders = true;
-    let sides = rivet::compile_test_sides(&file, Level::O1).unwrap_or_else(|_| panic!("no"));
+    let sides = rivet::compile_sides(&file, Level::O1).unwrap_or_else(|_| panic!("no"));
     let chosen = rivet::tune::sliders::chosen(&dir, &file, &sides.numbers).unwrap();
     assert_eq!(
         chosen.iter().map(|c| c.whole).collect::<Vec<_>>(),
@@ -350,7 +348,7 @@ fn an_end_with_a_point_gives_the_steps_between() {
 #[test]
 fn each_number_says_when_it_shows() {
     let file = game();
-    let numbers = rivet::compile_test_sides(&file, Level::O1)
+    let numbers = rivet::compile_sides(&file, Level::O1)
         .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)))
         .numbers;
     let when = |name: &str| {
@@ -386,7 +384,7 @@ fn each_number_says_when_it_shows() {
 fn only_the_table_tells_other_numbers_apart() {
     let mut file = game();
     let sides = |f: &rivet::source::SourceFile| {
-        rivet::compile_test_sides(f, Level::O1)
+        rivet::compile_sides(f, Level::O1)
             .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, f)))
     };
     let first = sides(&file);
@@ -439,7 +437,7 @@ print(\"{total}\")
     )])
     .unwrap_or_else(|_| panic!("the program doesn't load"));
     let steps = |file: &rivet::source::SourceFile| {
-        let text = rivet::compile_test_sides(file, Level::O1)
+        let text = rivet::compile_sides(file, Level::O1)
             .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, file)))
             .server
             .text;

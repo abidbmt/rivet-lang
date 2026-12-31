@@ -1,0 +1,48 @@
+-- An int goes over the network in as few bytes as its bounds need, and every
+-- test's values count. Whoever sends it and whoever reads it must have worked
+-- out the same bounds, also where one test runs alone.
+struct Coin {
+    worth: int
+    name: string
+}
+
+fn thousands(n: int) -> int {
+    n * 1000
+}
+
+client var worth = 0
+
+client fn twice(n: int) -> int {
+    n * 2
+}
+
+client remote fn show(coins: [Coin]) {
+    let first = coins[1].worth
+    worth = twice(first)
+}
+
+client remote fn shown() -> int {
+    worth
+}
+
+test("near") {
+    let ana = await join("Ana")
+    show(ana, [Coin(worth: 7, name: "copper"), Coin(worth: 9, name: "copper")])
+    await task.wait(1)
+    expect((await shown(ana)) == 14)
+}
+
+test("far") {
+    let ana = await join("Ana")
+    let chest = 3 * 1000
+    show(ana, [Coin(worth: chest * 100, name: "gold")])
+    await task.wait(1)
+    expect((await shown(ana)) == 600000)
+}
+
+test("farther") {
+    let ana = await join("Ana")
+    show(ana, [Coin(worth: thousands(9000), name: "gold")])
+    await task.wait(1)
+    expect((await shown(ana)) == 18000000)
+}

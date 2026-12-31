@@ -325,7 +325,7 @@ fn outcome(
     scratch: &Path,
 ) -> Result<Outcome, String> {
     let sides = checked
-        .sides(level, true)
+        .sides(level)
         .map_err(|d| rivet::diag::render_all(&d, file))?;
     let tests = file.text.lines().any(|l| l.starts_with("test("));
     let luau = sides.server;
@@ -785,12 +785,11 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
-                let client = checked.sides(level, false).ok().unwrap().client;
                 let fns = plan.program.fns.iter();
                 let tests: Vec<&String> = fns.filter_map(|f| f.test.as_ref()).collect();
                 let ours = |i: usize| ours(tests.iter().position(|&t| *t == names[i]).unwrap());
                 let sides = rivet::standin::Sides {
-                    client: client.as_ref(),
+                    client: plan.client.as_ref(),
                     patience,
                     runs: shared.then_some(&ours),
                     ..Default::default()

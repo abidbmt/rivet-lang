@@ -625,7 +625,7 @@ fn a_remote_only_tests_call_is_not_in_the_live_game() {
                 assert!(!text.contains(gone), "`{gone}` at {}", level.name());
             }
         }
-        let tested = rivet::compile_test_sides(&file, level).unwrap();
+        let tested = rivet::played_tests(&file, level, None).unwrap().unwrap();
         assert!(tested.client.unwrap().text.contains("ask_told"));
     }
 }
