@@ -12,6 +12,7 @@ the network. Exits 1 when an answer differs. With $RIVET set, that Rivet answers
 Roblox is asked in an empty game as `rivet place` makes one: the version `empty` of our private place
 (tools/roblox-test-place.json; `tools/roblox-values.py --begins` makes a new one), or $RIVET_PLACE_VERSION's, if that is set.
 """
+import datetime
 import itertools
 import json
 import os
@@ -89,6 +90,16 @@ def otherwise(name):
     return {question for file, question, _ in rows if file == name}
 
 
+def asked_of(name, version):
+    """Writes down which Roblox answered a file, and when: an answer holds for the version that gave it."""
+    at = os.path.join(HERE, "asked.tsv")
+    with open(at, encoding="utf-8") as f:
+        head, *rows = f.read().splitlines()
+    rows = [row for row in rows if row.split("\t")[0] != name] + [f"{name}\t{version}\t{datetime.date.today()}"]
+    with open(at, "w", encoding="utf-8") as f:
+        f.write("\n".join([head, *sorted(rows)]) + "\n")
+
+
 def whole(name):
     """The path of a file of questions as it is run, with its beginning."""
     probe = os.path.join(HERE, name + ".luau")
@@ -152,8 +163,12 @@ def last_error(text):
 def check(name):
     """How many answers of one file of questions differ."""
     probe = whole(name)
+    # Roblox says its version too. Its line begins as one of the log does, so nothing takes it for an answer.
+    asks = os.path.join(tempfile.mkdtemp(prefix="rivet-asks-"), name + ".luau")
+    with open(probe, encoding="utf-8") as f, open(asks, "w", encoding="utf-8") as out:
+        out.write(f.read().rstrip("\n") + "\nprint(`[warning] version {version()}`)\n")
     ran = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), probe],
+        [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), asks],
         capture_output=True, text=True,
         env={k: v for k, v in os.environ.items() if name not in IN_THE_GAME or k not in ("RIVET_PLACE_ID", "RIVET_PLACE_VERSION")},
     )
@@ -169,6 +184,8 @@ def check(name):
     with open(os.path.join(HERE, name + ".roblox"), "w") as f:
         f.write("\n".join(f"{q} = {a}" for q, a in roblox.items()) if name in OR_SAYS_SO else "\n".join(roblox))
         f.write("\n")
+    if version := re.search(r"^\[warning\] version (\S+)$", printed, re.M):
+        asked_of(name, version[1])
     if not read(name, local.stdout):
         sys.exit(f"{name}.luau did not run on the stand-in:\n{local.stderr}")
     differ, unknown = differing(name, printed, local.stdout)
