@@ -54,19 +54,20 @@ ul{margin:0;padding-left:20px;max-width:75ch;color:var(--soft)}
 <div class="under"><input id="pull" type="range" min="0" max="1000" value="500" aria-label="Where the divider stands">
 <div class="tools" id="tools"></div></div>
 <div class="under" style="margin-top:12px"><div class="numbers" id="numbers"></div><div class="tools" id="against"></div></div>
+<div class="tools" id="laid" style="margin-top:12px" role="group" aria-label="Which of our two pictures"></div>
 </section>
 <section><div id="six"></div></section>
 <section><h2>Where this pair differs, and why</h2>
-<p>A tool marked the spots of this pair that differ most, and each was looked at in full size. Tap one to see where it is.</p>
+<p>A tool marked the spots of this pair that differ most, and each was looked at in full size. Tap one to see where it is. They were marked in the picture that counts, so some of them are gone in the one with measured places.</p>
 <ul id="why"></ul>
 <h2>What isn't in either picture</h2>
 <ul id="without"></ul>
 <h2>How a pair is made</h2>
-<p>The game stops. Roblox writes down where every part, bone and light stands, and its picture is taken. It is asked again afterwards, and nothing may have moved. Our tool then draws that list and never sees this picture. The sky, the materials and the shapes come from our own files, and how light falls was learned beforehand from pictures of test cards.</p>
+<p>The game stops. Roblox writes down where every part, bone and light stands, and its picture is taken. It is asked again afterwards, and nothing may have moved. Our tool then draws that list and never sees this picture. Only for the second number it also gets a table: where the picture of the ground begins at each corner, and that of each concrete block. Those were read off Roblox's pictures, since no list holds them and we haven't found the rule. The sky, the materials and the shapes come from our own files, and how light falls was learned beforehand from pictures of test cards.</p>
 </section>
 <script>{
 const $=id=>document.getElementById(id),stage=$('stage'),real=$('real'),ours=$('ours'),pull=$('pull');
-let all,game,shown=null,view=0,from,how='pull',full=false,at=.5,x=0,y=0,blink,asked=0;
+let all,game,near=false,shown=null,view=0,from,how='pull',full=false,at=.5,x=0,y=0,blink,asked=0;
 const pair=()=>all.pairs.find(p=>p.game===game&&p.from===from&&p.view===view+1);
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 function lay(){
@@ -91,7 +92,8 @@ function draw(){
   $('tools').replaceChildren(...[['pull','Divider'],['blink','Blink'],['off','Difference, four times as strong']].map(([k,t])=>{const b=document.createElement('button');b.textContent=t;press(b,how===k);b.onclick=()=>way(k);return b}),(()=>{const b=document.createElement('button');b.textContent=full?'Show it whole':'Full size, dot for dot';press(b,full);b.onclick=()=>{full=!full;x=full?-(all.wide/devicePixelRatio-stage.clientWidth)/2:0;y=full?-(all.tall/devicePixelRatio-stage.clientHeight)/2:0;draw()};return b})());
   $('against').hidden=all.from.length<2;$('against').replaceChildren(...all.from.map(f=>{const b=document.createElement('button');b.textContent='Beside '+f.name;b.disabled=!all.pairs.some(p=>p.game===game&&p.from===f.id);press(b,from===f.id);b.onclick=()=>{from=f.id;show()};return b}));
   const p=pair();
-  $('numbers').replaceChildren(...(p?[[p.off.toFixed(2)+' %','off in the mean, dot by dot'],[p.seen.toFixed(1)+' %','of the dots are off by more than a tenth']]:[]).map(([n,t])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n;d.append(b,t);return d}));
+  $('laid').hidden=!(p&&p.measured);$('laid').replaceChildren(...[[false,'Ours, as it counts'],[true,'Ours, at measured places']].map(([k,t])=>{const b=document.createElement('button');b.textContent=t;press(b,near===k);b.onclick=()=>{near=k;show()};return b}));
+  $('numbers').replaceChildren(...(p?[[p.off.toFixed(2)+' %','off in the mean, dot by dot'],[p.seen.toFixed(1)+' %','of the dots are off by more than a tenth'],...(p.measured?[[p.measured.off.toFixed(2)+' %','with the ground and the concrete at measured places. This one doesn\'t count']]:[])]:[]).map(([n,t])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=n;d.append(b,t);return d}));
   $('why').replaceChildren(...[...new Set([...(p&&p.lacks||[]),...(p&&p.spots||[]).map(s=>s[3])])].map(t=>{const l=document.createElement('li'),b=document.createElement('button'),n=p.spots.filter(s=>s[3]===t).length;b.textContent=t+(n?` · ${n} ${n>1?'spots':'spot'}`:' · not drawn');b.disabled=!n;press(b,shown===t);b.onclick=()=>{shown=shown===t?null:t;draw();if(shown)stage.scrollIntoView({block:'nearest'})};l.append(b);return l}));
   $('six').replaceChildren(...all.games.find(g=>g.id===game).views.map((t,k)=>{const b=document.createElement('button'),i=document.createElement('img'),q=all.pairs.find(p=>p.game===game&&p.from===from&&p.view===k+1);i.alt='';if(q)i.src=q.small;b.append(i,t+(q?` · ${q.off.toFixed(2)} %`:''));b.disabled=!q;press(b,k===view);b.onclick=()=>{view=k;show()};return b}));
   lay();
@@ -101,7 +103,7 @@ async function show(){
   const p=pair(),mine=++asked;if(!p)return;
   $('real_tag').textContent=all.from.find(f=>f.id===from).name;
   draw();$('wait').hidden=false;
-  const both=await Promise.all([p.real,p.ours].map(async src=>{const i=new Image();i.src=src;try{await i.decode()}catch{return null}return src}));
+  const both=await Promise.all([p.real,near&&p.measured?p.measured.ours:p.ours].map(async src=>{const i=new Image();i.src=src;try{await i.decode()}catch{return null}return src}));
   if(mine!==asked)return;
   if(both.includes(null)){$('wait').textContent='This pair could not be loaded.';return}
   $('wait').textContent='Loading both pictures …';

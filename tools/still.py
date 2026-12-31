@@ -116,15 +116,42 @@ WITHOUT = ["Clouds, since they drift by a clock that nobody can read. The farm's
            "Whatever stands on a screen: buttons, numbers, names over heads, the F-16's own screens. Only Roblox's own button stands at the top left of the app's pictures, and it isn't counted."]
 
 
-def page(out, *sets):
-    """A folder with a page and its pictures, each pair with how far off it is."""
-    from PIL import Image
+def how_far(real, ours, source):
+    """How far off a picture is in the mean, and how many of its dots by more than a tenth, both in percent."""
     import numpy as np
+    import spots
+    off = np.abs(np.asarray(real, np.int16) - np.asarray(ours, np.int16)).mean(2) / 2.55
+    spots.without_button(off, source)
+    return round(float(off.mean()), 2), round(float((off > 10).mean() * 100), 2)
+
+
+def measured_too(pair, out, real, file):
+    """The second number of a pair: ours drawn with the places that were read off Roblox's pictures (`LOOK_MEASURED`)."""
+    from PIL import Image
+    ours = Image.open(file).convert("RGB")
+    name = f"{pair['game']}-{pair['from']}-{pair['view']}-measured.jpg"
+    ours.save(os.path.join(out, name), quality=92, subsampling=0)
+    pair["measured"] = {"ours": name, **dict(zip(("off", "seen"), how_far(real, ours, pair["from"])))}
+
+
+def said_of(pairs):
+    """The page's first sentences: the number that counts first, the one with measured places beside it."""
+    said = f"In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.2f} % off."
+    if any("measured" in p for p in pairs):
+        both = sum(p.get("measured", p)["off"] for p in pairs) / len(pairs)
+        said += f" With the ground and the concrete laid where we measured them in Roblox's own pictures it is {both:.2f} %. That helps to find what else is off, and doesn't count."
+    return said
+
+
+def page(out, *sets):
+    """A folder with a page and its pictures, each pair with how far off it is. A set is `game:studio:real:ours`, and may name a fifth folder: ours with measured places."""
+    from PIL import Image
     import spots
     os.makedirs(out, exist_ok=True)
     pairs, games, causes, open_ones = [], [], spots.causes(), []
     for one in sets:
         game, source, *folders = one.split(":")
+        folders, more = folders[:2], folders[2:]
         if all(g["id"] != game for g in games):
             with open(os.path.join(ROOT, "examples", game, "pictures.txt")) as f:
                 views = [re.split(r"  +", line.strip(), maxsplit=2)[2] for line in f if line[:1].isdigit()]
@@ -136,9 +163,9 @@ def page(out, *sets):
             both = [Image.open(file).convert("RGB") for file in files]
             if both[0].size != both[1].size:
                 sys.exit(f"{files[0]} is {both[0].size}, {files[1]} is {both[1].size}")
-            off = np.abs(np.asarray(both[0], np.int16) - np.asarray(both[1], np.int16)).mean(2) / 2.55
-            spots.without_button(off, source)
-            pair = {"game": game, "from": source, "view": view, "off": round(float(off.mean()), 2), "seen": round(float((off > 10).mean() * 100), 2)}
+            pair = {"game": game, "from": source, "view": view, **dict(zip(("off", "seen"), how_far(*both, source)))}
+            if more:
+                measured_too(pair, out, both[0], os.path.join(more[0], f"{view}.png"))
             for what, picture in zip(("real", "ours"), both):
                 pair[what] = f"{game}-{source}-{view}-{what}.jpg"
                 picture.save(os.path.join(out, pair[what]), quality=92, subsampling=0)
@@ -161,11 +188,13 @@ def page(out, *sets):
         sys.exit("No page, since nobody has said yet why these spots differ. Look at each (`still.py spots`), and write its cause into tools/look/causes.tsv:\n" + "\n".join(open_ones))
     wide, tall = both[0].size
     sources = [{"id": id, "name": name} for id, name in (("studio", "Roblox Studio"), ("app", "the Roblox app")) if any(p["from"] == id for p in pairs)]
-    said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. Ours were drawn on {time.strftime('%-d %B %Y')}. In the mean they are {sum(p['off'] for p in pairs) / len(pairs):.2f} % off."
+    said = f"Each pair is one stopped moment: Roblox on the left, our own drawing on the right, both {wide} x {tall}. Ours were drawn on {time.strftime('%-d %B %Y')}. {said_of(pairs)}"
     if len(sources) > 1:
         said += " Studio and the app are two runs of the game, so a soldier may stand elsewhere in the other one. Each is laid beside our drawing of its own moment."
     if look.brought():
         said += " The clouds of the road's and the evening's sky are Roblox's own picture, used for this comparison only."
+        if any("measured" in p for p in pairs):
+            said += " So is the concrete at measured places."
     with open(os.path.join(out, "pairs.json"), "w") as f:
         json.dump({"said": said, "wide": wide, "tall": tall, "from": sources, "without": WITHOUT, "games": games, "pairs": pairs}, f, indent=1)
     shutil.copyfile(os.path.join(TOOLS, "watch", "still.html"), os.path.join(out, "index.html"))
