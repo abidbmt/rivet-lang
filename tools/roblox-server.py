@@ -5,9 +5,10 @@
     python3 tools/roblox-server.py fall.luau --out fall.txt SEED=7    # writes it, with every __SEED__ in the file as 7
 
 A Luau execution task (`roblox-run.py`) runs no physics: a loose part stands still there. This starts a server of the
-Game Server API on the empty version of our private place, runs the file on it, takes what it returns, a text of up to
-some 3 MB, and ends the server. So one run of 20 seconds can measure hundreds of parts over a hundred frames: write what
-is measured into a `buffer` and return it as hex. A game's own tests go there with `rivet test --roblox`.
+Game Server API on the empty version of our private place, clears it of its baseplate, runs the file on it, takes what
+it returns, a text of up to some 3 MB, and ends the server. So one run of 20 seconds can measure hundreds of parts
+over a hundred frames: write what is measured into a `buffer` and return it as hex. A game's own tests go there with
+`rivet test --roblox`.
 
 A place holds five such servers, for all threads together, and Roblox starts 12 a minute. This starts one and ends it
 again also when the file fails. Needs the Open Cloud key, as `roblox-run.py` does.
@@ -29,6 +30,11 @@ def beside(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+# The empty place has a floor of its own, a baseplate of plastic whose top is at height 0. A part that lands on a floor
+# put there lands on both, and what is measured is neither. On the file's first line, so that its line numbers stay.
+CLEAR = "for _, x in workspace:GetChildren() do if x:IsA('BasePart') and x ~= workspace.Terrain then x:Destroy() end end "
 
 
 def filled(source, settings):
@@ -63,7 +69,7 @@ def ask(source, seconds):
                 pass
         else:
             sys.exit("no server was ready within two minutes")
-        task = post(f"{server}/tasks", {"script": source, "timeoutSeconds": seconds})
+        task = post(f"{server}/tasks", {"script": CLEAR + source, "timeoutSeconds": seconds})
         at = f"{server}/tasks/{task['path'].rsplit('/', 1)[1]}"
         until = time.time() + seconds + 40
         while task.get("state") not in run.DONE and time.time() < until:
