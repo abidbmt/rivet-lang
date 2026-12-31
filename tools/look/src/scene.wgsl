@@ -388,13 +388,15 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves and grass take no part in it: the evening's grass is as light at its foot as above.
   let near = touched(w, up, sky_share == 1.0);
   light *= near;
-  var c = matt * light;
 
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
   let mirrored = mix(vec3f(0.04), base, metals) * share.x + share.y;
-  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z * near;
+  // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
+  // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
+  var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
+  c += mirrored * sky_at(turned, washed(rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
@@ -555,8 +557,11 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   return leaned(up, t * k, -s * k, bump);
 }
 
-// What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm.
+// What has a picture with holes, such as leaves and stains, gets less of the sky's light than what is firm, as long as it is
+// near: from 300 studs on it gets all of it but a thousandth, by which `lit` still knows it. Read off the farm's and the road's
+// hedges, grass and fields, which were right 40 studs off and 5 to 10 % too dark far away.
 const SOFT_SKY = 0.75;
+fn sky_of_soft(far: f32) -> f32 { return mix(SOFT_SKY, 0.999, smoothstep(30.0, 300.0, far)); }
 // Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
 // through, and is drawn after the sky.
 const FIRM = 0.8;
@@ -672,7 +677,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   n *= side;
   // What mirrors wears the sky in place of its own color, and is lit like it.
   if (q.p.w > 0.0) { base = mix(base, sky_at(reflect(-v, n), 0.0) * W.reach.z, q.p.w); }
-  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, SOFT_SKY, kind == 6), select(1.0, shines_at(q, kind), kind == 0));
+  var c = lit(f.w, up, n, v, base, rough, metal, select(1.0, sky_of_soft(far), kind == 6), select(1.0, shines_at(q, kind), kind == 0));
   return vec4f(kept(through_air(c, far, -v)), there);
 }
 
