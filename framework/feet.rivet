@@ -72,6 +72,9 @@ pub struct Foot {
     -- How far its knee is down on the ground, 0 to 1.
     kneels: number = 0
 
+    -- How much it goes along with its shin, where an ankle can't turn any further, 0 to 1.
+    goes_along: number = 0
+
     -- How much further the heel is up because the leg is too short, whether that is not enough, and whether it is so
     -- far behind that it has to go on.
     heel: number = 0
