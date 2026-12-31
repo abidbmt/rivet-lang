@@ -141,6 +141,10 @@ let RUNNER_BEHIND = 0.66
 -- lifts them until the knees lock straight. Lower still, the thighs open too far when he stops.
 let RUNS_LOW = 0.04
 
+-- And who steps aside or backwards with the rifle up goes on bent knees: or both legs would be stretched in the middle of a
+-- wide step, and neither boot would reach the ground.
+let STEPS_LOW = 0.035
+
 -- The eye behind the sight, against the gun's own middle.
 let EYE = Vector3(0, 0.789, 0.576)
 
@@ -240,7 +244,8 @@ pub fn eye_of(body: Stance, leans: number, bow: Vector3, aims: number) -> CFrame
     let near = body.near
     let lowers = stoops(near, aims) * (1 - math.min(near.body.prone * 3, 1))
     let speed = flat_speed(near)
-    let lower = RUNS_LOW * smooth(1.5, 4, speed) * (1 - eased(near.body.crouch))
+    let turns_off = if body.how.by_hand { math.max(near.body.aside(), eased(-math.cos(near.body.way()))) } else { 0 }
+    let lower = (RUNS_LOW * smooth(1.5, 4, speed) + STEPS_LOW * turns_off * smooth(0.3, 1.2, speed) * (1 - run_share(speed))) * (1 - eased(near.body.crouch))
     let rises = |speed: number| rise_at(near.body.stride + body.ahead, speed, near.body.aside())
 
     -- A walker is highest where a runner is lowest: who goes over from the one to the other does it in a while.
