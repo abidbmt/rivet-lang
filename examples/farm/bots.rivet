@@ -1663,7 +1663,11 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
 
     if bot.waits > 0 {
         bot.waits -= ACT_EVERY
-        return
+
+        -- Over by now, so not another two steps: they fired 6 % less often that way.
+        if bot.waits > 0 {
+            return
+        }
     }
 
     -- Who has lost his enemy is done firing, and hears steps again. Who looks where he runs doesn't fire there,
