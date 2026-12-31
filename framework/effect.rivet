@@ -30,7 +30,8 @@ let SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 pub let SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 -- Particles that all start at once, along the way that `show` is given. Sizes and speeds are in studs, and two numbers
--- are the first and the last, or the least and the most.
+-- are the first and the last, or the least and the most. A size is Roblox's own, which draws a picture twice as wide: 0.5
+-- is a stud from edge to edge, and smoke fades out before its edge.
 pub struct Burst {
     count: int = 10
     picture: string = SPARK

@@ -688,8 +688,9 @@ client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flar
 }
 
 -- What only adds light is lost before a bright sky, so by day the flame covers what is behind it.
--- And by day a brake leaves little of it: near by it is a hand wide.
-client let BY_DAY = flash_of(0.55, 0.25, 60)
+-- And by day a brake leaves little of it: near by it is a hand wide with all its rays, some 20 cm. Roblox draws a particle
+-- twice as wide as its `Size`, and our own pictures did so only from 31 December 2026 on.
+client let BY_DAY = flash_of(0.28, 0.25, 30)
 
 -- Its light is dim and ends near the man, or nobody could say whose gun it was.
 client let BY_NIGHT = flash_of(1, 1, 35, Flare(color: Color3.fromRGB(255, 212, 168), bright: 0.4, reach: 10 * METRE, lasts: 0.045))
@@ -724,7 +725,9 @@ client let BRASS = Effect(
             count: 1,
             picture: SMOKE,
             color: Color3.fromRGB(196, 158, 84),
-            size: (0.16, 0.16),
+
+            -- 7 cm long in the picture: the case has four, and flies as far again in a frame.
+            size: (0.08, 0.08),
             long: 1,
             lasts: (0.45, 0.45),
             speed: (11, 15),
