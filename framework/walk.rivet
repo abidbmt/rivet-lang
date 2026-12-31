@@ -316,6 +316,9 @@ pub struct Walker {
     -- Whether they are on the way down, and not up.
     sinks: bool = false
 
+    -- Whether they are on the way up, and lay before.
+    gets_up: bool = false
+
     -- The strides made so far, two steps each: the feet and the hands go by it.
     @sent(nearest: 1 / 64)
     stride: number = 0
@@ -657,8 +660,10 @@ fn lie_down[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     let low = body.at.Y + how.step_high * metre
     let roof = ground.blocked(body.at, how.round * metre * 0.8, low, body.at.Y + (how.high - how.crouch_down) * metre)
     let down = roof or (hands.prone and limits.may != .Carry and (body.prone == 1 or room_to_lie(body, ground, body.along, how) != nil))
+    let lay = body.gets_up or body.prone == 1
     body.prone = toward(body.prone, if down { 1 } else { 0 }, dt / if down { how.prone_in } else { how.prone_up_in })
     body.sinks = down and body.prone < 1
+    body.gets_up = lay and not down and body.prone > 0
 
     -- The legs come round after the look, and all the way before a crawl: not through a wall.
     let off = shorter(body.yaw - body.along)

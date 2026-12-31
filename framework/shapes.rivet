@@ -21,8 +21,8 @@ use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, forth, goes_back, hunch, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
-use rivet.by_hand.{LANDS, going_down, pose_at}
-use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, goes_by, hung, lower, on_elbows, tall_of, smooth, under}
+use rivet.by_hand.{LANDS, coming_up, going_down, pose_at}
+use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, goes_by, hung, lower, on_elbows, smooth, tall_of, turned_up, under}
 use rivet.rifle.{bows}
 use rivet.walk.{Ground}
 use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
@@ -120,13 +120,15 @@ fn goes_by_hand(body: Stance, yaw: number, speed: number, head: Vector3) -> ByHa
     }
 
     if near.body.prone > 0 {
-        if near.body.sinks {
-            let joints = going_down(near.body.prone * LANDS).placed(CFrame.Angles(0, near.body.along, 0) + body.feet)
-            let share = smooth(0, 0.15, near.body.prone)
-            return ByHand(joints: joints, off: (head - joints[5].Position) * Vector3(1, 0, 1), legs: share, held: share)
+        if not near.body.sinks and not near.body.gets_up {
+            return nil
         }
 
-        return nil
+        let made = if near.body.sinks { going_down(near.body.prone * LANDS) } else { coming_up(1 - near.body.prone) }
+        let way = if near.body.gets_up { turned_up(near, 1 - near.body.prone) } else { near.body.along }
+        let joints = made.placed(CFrame.Angles(0, way, 0) + body.feet)
+        let share = if near.body.sinks { smooth(0, 0.15, near.body.prone) } else { smooth(1, 0.85, near.body.prone) }
+        return ByHand(joints: joints, off: (head - joints[5].Position) * Vector3(1, 0, 1), legs: share, held: share)
     }
 
     let turn = CFrame.Angles(0, yaw, 0)

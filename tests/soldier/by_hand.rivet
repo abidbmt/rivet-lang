@@ -151,3 +151,55 @@ test("who goes down falls on ahead, all of him over the ground, and no limb jump
     -- For a frame or two as the knee comes down the picture is on its way there.
     expect(math.max(far[1], far[2]) < 0.32)
 }
+
+test("who gets up comes to the knee over his hand and foot, which stay where they are, and no limb jumps") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    var before: [CFrame] = []
+    var fastest = 0.0
+    var low = 9.0
+    var up = 9.0
+    var stands: Vector3? = nil
+    var slid = 0.0
+    let far = [0.0, 0.0]
+
+    for i in 1..400 {
+        walk(near.body, ground, WalkHands(there: true, crouch: true, prone: i < 200), how.walking, Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+        if i < 200 {
+            before = pose.joints
+            continue
+        }
+
+        for (k, joint) in pose.joints.enumerate() {
+            low = math.min(low, joint.Y / METRE)
+            fastest = math.max(fastest, (joint.Position - before[k].Position).Magnitude / METRE * 60)
+        }
+
+        if near.body.prone == 0 {
+            up = math.min(up, (i - 200) / 60)
+        }
+
+        -- The left foot, from when it stands.
+        if near.body.prone < 0.2 and near.body.prone > 0 {
+            let at = pose.joints[17].Position
+            stands = stands ?? at
+            slid = math.max(slid, (at - stands!).Magnitude / METRE)
+        }
+
+        let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+        far[1] = math.max(far[1], (limbs[1].at.Position - pose.joints[HEAD] * Vector3(0, 0.37, -0.05)).Magnitude / METRE)
+        far[2] = math.max(far[2], (limbs[2].at.Position - middle_of(pose, 4, 3)).Magnitude / METRE)
+        before = pose.joints
+    }
+
+    expect(up < 1.3)
+    expect(fastest < 9)
+    expect(low > -0.03)
+    expect(slid < 0.04)
+
+    -- As long as he comes off how the rules have him lie: later it is a hand's breadth at most.
+    expect(math.max(far[1], far[2]) < 0.25)
+}

@@ -27,7 +27,7 @@ use rivet.walk.{Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, grasp_of, reloading, times}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
-use rivet.by_hand.{LANDS, LIES, Made, going_down, gun_of, pose_at}
+use rivet.by_hand.{LANDS, LIES, Made, coming_up, going_down, gun_of, pose_at}
 use rivet.fall.{Fall, begin, dropped, fall_on, joints_of, points, toes_up}
 use rivet.feet.{Feet, Foot, HIPS, ankle_of, climb_feet, hunch, shorter_way, throw_feet, turn_along, walk_feet}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
@@ -1110,8 +1110,9 @@ struct ByHand {
     right: Stood = Stood()
 
     -- On the way down to lie: for how many seconds, how much the body goes by that, 0 to 1, and the place it is laid out
-    -- from. And how far down it was, a frame ago.
+    -- from. The same on the way up, with the share of it that is done. And how far down it was, a frame ago.
     falls: number? = nil
+    rises: number? = nil
     down: number = 0
     root: CFrame = CFrame()
     prone: number = 0
@@ -1831,39 +1832,67 @@ let LAID_IN = 0.45
 -- How fast the place he falls from goes along, if the server has him elsewhere: a share of it in a second.
 let FALLS_ALONG = 4
 
+-- The same on the way up: seconds until he goes by it and until he is out of it, and how fast he follows, so that what bears
+-- him stays where it stands.
+let RISES_IN = 0.15
+let STANDS_IN = 0.3
+let RISES_ALONG = 1.5
+
 -- From the knee down to lying: `Walker.prone` says how far he is, and once he lies the movement goes on to its end by itself.
 fn go_down_by_hand(figure: Drawn, body: Stance, dt: number) {
     let near = body.near
     let mine = figure.by_hand
     let prone = near.body.prone
     let sinks = prone > mine.prone
-    let rises = prone < mine.prone - 1e-4
+    let was_down = mine.prone
     mine.prone = prone
 
-    if mine.falls == nil and figure.known and sinks and prone < 0.5 {
-        mine.falls = prone * LANDS
+    if mine.falls == nil and mine.rises == nil and figure.known {
+        if sinks and prone < 0.5 {
+            mine.falls = prone * LANDS
+        } else if near.body.gets_up and was_down > 0.9 {
+            mine.rises = 1 - prone
+        }
+
         mine.down = 0
         mine.root = CFrame()
     }
 
-    let was_at = mine.falls ?? return
-    let t = if prone < 1 { math.max(was_at, prone * LANDS) } else { math.max(was_at, LANDS) + dt }
-    let ends = rises or prone == 0 or t > LIES - LAID_IN
-    mine.falls = t
-    mine.down = math.clamp(mine.down + (if ends { -dt / LAID_IN } else { dt / FALLS_IN }), 0, 1)
+    if let was_at = mine.falls {
+        let t = if prone < 1 { math.max(was_at, prone * LANDS) } else { math.max(was_at, LANDS) + dt }
+        let ends = near.body.gets_up or prone == 0 or t > LIES - LAID_IN
+        mine.falls = t
+        mine.down = math.clamp(mine.down + (if ends { -dt / LAID_IN } else { dt / FALLS_IN }), 0, 1)
+        lay_out(figure, body, going_down(t), near.body.along, FALLS_ALONG, dt)
+    } else if let was_at = mine.rises {
+        let t = math.max(was_at, if near.body.gets_up { 1 - prone } else { was_at })
+        mine.rises = t
+        mine.down = math.clamp(mine.down + (if near.body.gets_up { dt / RISES_IN } else { -dt / STANDS_IN }), 0, 1)
+        lay_out(figure, body, coming_up(t), turned_up(near, t), RISES_ALONG, dt)
+    }
 
     if mine.down <= 0 {
         mine.falls = nil
-        return
+        mine.rises = nil
     }
+}
 
+-- Which way he points who gets up, in radians, when so much of it is done. If he looked to a side he turns there on the way,
+-- over his hand and his knee, before the left foot stands.
+pub fn turned_up(near: Person, share: number) -> number {
+    near.body.along + shorter_way(near.body.yaw - near.body.along) * smooth(0.25, 0.75, share)
+}
+
+-- The body goes by a movement on the ground, as much as `down` says, from a place that keeps the head where the rules have it.
+fn lay_out(figure: Drawn, body: Stance, moment: Made, way: number, along: number, dt: number) {
+    let near = body.near
+    let mine = figure.by_hand
     let pose = figure.pose
     let was = pose.joints
-    let moment = going_down(t)
-    let turn = CFrame.Angles(0, near.body.along, 0)
+    let turn = CFrame.Angles(0, way, 0)
     let far = was[5].Position - moment.placed(turn)[5].Position
     let place = Vector3(far.X, body.feet.Y, far.Z)
-    let root = if mine.root == CFrame() { place } else { mine.root.Position.Lerp(place, math.min(dt * FALLS_ALONG, 1)) }
+    let root = if mine.root == CFrame() { place } else { mine.root.Position.Lerp(place, math.min(dt * along, 1)) }
     mine.root = turn + Vector3(root.X, body.feet.Y, root.Z)
     let made = moment.placed(mine.root)
     let share = eased(mine.down)

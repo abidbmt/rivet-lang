@@ -8,7 +8,7 @@
 --
 -- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
 
-use rivet.by_hand_moves.{GOES_DOWN, WRITTEN}
+use rivet.by_hand_moves.{GETS_UP, GOES_DOWN, WRITTEN}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, mirrored}
 use rivet.steps.{run_share}
 
@@ -105,6 +105,7 @@ fn read(texts: [string], repeats: bool) -> Move {
 
 let MOVES = WRITTEN.map(|one| read(one.rows, true))
 let DOWN = read(GOES_DOWN, false)
+let UP = read(GETS_UP, false)
 
 -- How many seconds it takes from the knee until the chest is on the ground, and until he lies behind the rifle.
 pub let LANDS = 0.61
@@ -163,5 +164,13 @@ pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
 pub fn going_down(seconds: number) -> Made {
     let all: [number] = table.create(WIDE, 0)
     DOWN.add(all, seconds / LIES, 1)
+    Made(numbers: all, down: 0)
+}
+
+-- Somebody who gets up from lying to the right knee: 0 lies, 1 kneels. The head stays about where it is, and the legs come
+-- under it.
+pub fn coming_up(share: number) -> Made {
+    let all: [number] = table.create(WIDE, 0)
+    UP.add(all, share, 1)
     Made(numbers: all, down: 0)
 }
