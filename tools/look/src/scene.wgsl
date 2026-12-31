@@ -362,13 +362,18 @@ fn sky_seen(way: vec3f, blur: f32) -> vec3f {
 }
 
 // The air before a thing has the color of the sky behind it: rather sharp where the air hides all, and the more washed out
-// the more one still sees of the thing. Near a thing it is all but the mean of the whole sky, and with an `Offset` of 1 everywhere.
-// How wide it is washed goes by about the square of what is left, not by a step for each part of it: read off the depot's ground,
-// 60 to 1,600 studs off in four of its views, where steeply below one the air was too blue.
-const WASH = vec2f(5.53, 2.5);
+// the more one still sees of the thing. Near a thing it is all but the mean of the whole sky, and with an `Offset` of 1 everywhere:
+// a smaller `Offset` takes as much of that change away, and a share of the washing always stays. Read off cards 26 to 38, and off
+// the depot's concrete and dark plain, the farm's hills and the racer's land, whose steps lie on one curve to a quarter of a step.
+// Where no haze lies over the sky, the far air also has less of the darkening that its color brings (`lay_air`): on the depot's
+// plain it is 1.05 times as light. In the farm's haze and the racer's it is not.
+const WASH = vec4f(5.45, 2.2, 5.65, 0.74);
+const PALER = 0.09;
 fn air_light(way: vec3f, left: f32) -> vec3f {
-  let washed = max(WASH.x + WASH.y * log2(max(left + W.more.x * (1.0 - left), 0.001)), 0.0);
-  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb;
+  let offset = W.more.x;
+  let washed = max(WASH.x + WASH.y * (1.0 - offset) * log2(max(left, 0.0001)), WASH.z * pow(offset, WASH.w));
+  let paler = select(PALER, 0.0, W.decay.w > 0.0);
+  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb * pow(max(W.air.rgb, vec3f(0.0001)), vec3f(paler * (left - 1.0)));
 }
 
 // How much of a thing one still sees through the air.

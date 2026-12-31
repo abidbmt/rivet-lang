@@ -1,9 +1,9 @@
 // From light to a picture: glow, the camera's curve, and the game's own corrections.
 
 struct Grade {
-  size: vec4f,   // of the picture | light
+  size: vec4f,   // of the picture | light | how high it is, from its middle, one ahead of the eye
   glow: vec4f,   // how strong
-  rays: vec4f,   // the sun's place, in heights of the picture | how strong its rays are | how wide
+  rays: vec4f,   // the sun, to the right and up as the eye sees it | how strong its rays are | degrees until they fall to a third
   adds: vec4f,   // brightness, contrast, saturation: each the sum over all of the game's corrections
   tint: vec4f,   // theirs multiplied
 };
@@ -31,8 +31,9 @@ fn at(p: vec2f) -> vec3f {
       + 0.160 * textureSampleLevel(glow, held_, uv, 2.0).rgb);
   }
   if (G.rays.z > 0.0) {
-    let way = (p.xy / G.size.y - G.rays.xy) / G.rays.w;
-    c += vec3f(0.7, 0.8, 1.0) * G.rays.z * exp(-0.5 * dot(way, way));
+    let to = normalize(vec3f((p.xy - 0.5 * G.size.xy) * vec2f(1.0, -1.0) / (0.5 * G.size.y) * G.size.w, 1.0));
+    let sun = vec3f(G.rays.xy, sqrt(max(1.0 - dot(G.rays.xy, G.rays.xy), 0.0)));
+    c += vec3f(1.0, 1.13, 1.70) * G.rays.z * exp(-degrees(acos(clamp(dot(to, sun), -1.0, 1.0))) / G.rays.w);
   }
   // From light to how a color is written, in one step: read off 17 greys in six exposures, right to a third of a 255th.
   c = clamp(c * (4.1052 * c + 3.3922) / (c * (3.9506 * c + 3.5865) + 1.0), vec3f(0.0), vec3f(1.0));

@@ -565,23 +565,31 @@ fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
 }
 
-/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, in heights of the picture from its
-/// upper left corner, how strong the light is there, and how wide. Read off one picture of the farm in the app, with an
-/// `Intensity` of 0.03 and a `Spread` of 0.6 and the sun above the picture's edge: how both numbers count, and what stands
-/// before the sun, still has to be measured.
-fn rays(scene: &Scene, ready: &Ready) -> Vec4 {
+/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, to the right and up as the eye sees it,
+/// how strong the light is there, and by how many degrees from the sun it falls to a third; and then how high the picture is one
+/// ahead of the eye. Read off the farm (`Intensity` 0.03, `Spread` 0.6) from 10 to 56 degrees from the sun and off the F-16 (0.06, 0.5)
+/// from 14 to 65, right to a tenth; at 0.01 and 0.1, as a new effect is made, nothing of it is to be seen in the road and the depot.
+/// That it counts by angle holds in both. How the two numbers count is a guess from these three pairs, and what stands before
+/// the sun still has to be measured.
+fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
+    let up = ready.world.view.row(1).truncate();
+    let high = 1. / up.length();
+    let right = ready.world.view.row(0).truncate().normalize();
+    let sun = ready.world.way.truncate();
     let strong = scene.number("SunRaysEffect.Intensity", 0.);
-    let on = ready.world.view * ready.world.way.truncate().extend(0.);
-    if strong <= 0. || on.w <= 0. || ready.world.way.y <= 0. {
-        return Vec4::ZERO;
+    let ahead = (ready.world.view * sun.extend(0.)).w;
+    if strong <= 0. || ahead <= 0. || sun.y <= 0. {
+        return (Vec4::ZERO, high);
     }
-    let wide = 0.625 * scene.number("SunRaysEffect.Spread", 1.);
-    let long = ready.wide as f32 / ready.high as f32;
-    Vec4::new(
-        (on.x / on.w + 1.) / 2. * long,
-        (1. - on.y / on.w) / 2.,
-        5. * strong,
-        wide.max(0.01),
+    let spread = scene.number("SunRaysEffect.Spread", 1.);
+    (
+        Vec4::new(
+            sun.dot(right),
+            sun.dot(up) * high,
+            21.3 * strong * spread * spread,
+            14.5 * (spread / 0.5).powf(0.37).max(0.01),
+        ),
+        high,
     )
 }
 
@@ -1534,13 +1542,14 @@ impl Drawer {
             around: self.around.map(|a| a * by_day(scene)),
             ..ready.world
         };
+        let (rays, high) = rays(scene, ready);
         let mut grade = Grade {
-            rays: rays(scene, ready),
+            rays,
             size: Vec4::new(
                 ready.wide as f32,
                 ready.high as f32,
                 tune.light * 2_f32.powf(scene.number("ExposureCompensation", 0.)),
-                0.,
+                high,
             ),
             glow: Vec4::new(
                 // A place without the effect glows like one with an effect as it is made.
