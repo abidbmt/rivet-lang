@@ -112,7 +112,7 @@ nothing is uploaded before somebody has looked at each picture as Roblox does, l
 `rivet assets my-game --look` lays them out
 ```
 
-`rivet assets my-game --look` writes each of them into a folder, with a page that shows them all in full, and sends nothing. At the page's end stands a word, and `rivet assets my-game --seen <word>` writes into `assets.seen` that they were looked at. Keep that file beside `assets.lock`: a picture that didn't change is never asked about again, by whatever name.
+`rivet assets my-game --look` writes each of them into a folder, with a page that shows them all, and sends nothing. Open a large one by itself, dot for dot: an address of 12 dots at its edge is lost in small. At the page's end stands a word, and `rivet assets my-game --seen <word>` writes into `assets.seen` that they were looked at. Keep that file beside `assets.lock`: a picture that didn't change is never asked about again, by whatever name.
 
 What none may show: a bare body or its private parts, a web address or the name of a site, a real firm's sign, hate, drugs, real blood. What clothes hide in the game is painted over in the picture, before the file is made.
 
