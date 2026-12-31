@@ -79,7 +79,7 @@ ask("30 are cleared", function() return log_of(function(say) local a = new("Fold
 ask("30 are destroyed", function() return log_of(function(say) local a = new("Folder", workspace); for i = 1, 24 do new("Folder", a, `{i}`).Destroying:Connect(say(`{i}`)) end; a:Destroy() end) end)
 ask("a clone of 24", function() local a = new("Folder", workspace); for i = 1, 24 do new("Folder", a, `{i}`) end; (a :: any)["3"]:Destroy(); return names(a:Clone():GetChildren()) end)
 ask("two of one name", function() local a = new("Folder", workspace); local x = new("IntValue", a, "x"); x.Value = 1; local y = new("IntValue", a, "x"); y.Value = 2; return (a :: any).x.Value, (a:FindFirstChild("x") :: any).Value end)
-ask("in the world", function() local t = {}; for _, k in workspace:GetChildren() do if k:IsA("Terrain") or k:IsA("Camera") then table.insert(t, k.ClassName) end end; return table.concat(t, " ") end)
+ask("in the world", function() local t = {}; for _, k in workspace:GetChildren() do if k:IsA("Terrain") or k:IsA("Camera") then table.insert(t, k.ClassName) end end; table.sort(t); return table.concat(t, " ") end) -- sorted: one server in four has the ground first (31 December 2026, 0.753)
 
 -- Who hears of a change first
 ask("a property and all changes", function()

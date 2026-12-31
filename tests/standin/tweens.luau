@@ -102,7 +102,8 @@ local function run(program: string, both: boolean?)
 			local t = TS:Create(v, TweenInfo.new(0.14, L), goals)
 			t.Completed:Connect(function(s) say(i .. s.Name) end); ts[i] = t
 		end
-		local function at() return if both then num(math.floor(v.BackgroundTransparency * 100 + 0.5)) .. "/" .. num(math.floor(v.Rotation + 0.5)) else num(math.floor(v.Value + 0.5)) end
+		-- `~`: how far it has come hangs on how long Roblox's frames took, so it may be up to 5 off (`check.py`). A frame is 6 at the least.
+		local function at() return "~" .. (if both then num(math.floor(v.BackgroundTransparency * 100 + 0.5)) .. "/" .. num(math.floor(v.Rotation + 0.5)) else num(math.floor(v.Value + 0.5))) end
 		for _, c in string.split(program, " ") do
 			local i = tonumber(string.sub(c, 2, 2)); local t = ts[i or 1]
 			if c == "|" then task.wait(0.045); say("|" .. at())
@@ -129,7 +130,8 @@ local function run(program: string, both: boolean?)
 			local t = TS:Create(v, TweenInfo.new(0.14, L), goals)
 			t.Completed:Connect(function(s) say(i .. s.Name) end); ts[i] = t
 		end
-		local function at() return if both then num(math.floor(v.BackgroundTransparency * 100 + 0.5)) .. "/" .. num(math.floor(v.Rotation + 0.5)) else num(math.floor(v.Value + 0.5)) end
+		-- `~`: how far it has come hangs on how long Roblox's frames took, so it may be up to 5 off (`check.py`). A frame is 6 at the least.
+		local function at() return "~" .. (if both then num(math.floor(v.BackgroundTransparency * 100 + 0.5)) .. "/" .. num(math.floor(v.Rotation + 0.5)) else num(math.floor(v.Value + 0.5))) end
 		for _, c in string.split(program, " ") do
 			local i = tonumber(string.sub(c, 2, 2)); local t = ts[i or 1]
 			if c == "|" then task.wait(0.045); say("|" .. at())

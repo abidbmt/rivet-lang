@@ -74,7 +74,12 @@ def same(roblox, ours, rounded):
         x, y = (re.fullmatch(r"-?\d+\.(\d+)", v) for v in (x, y))
         return x and y and len(x[1]) == len(y[1]) and abs(float(x[0]) - float(y[0])) < 1.5 * 10 ** -len(x[1])
 
-    return roblox == ours or rounded and len(a) == len(b) and all(x == y or near(x, y) for x, y in zip(a, b))
+    def about(x, y):
+        """`~36/32,`: whole numbers that hang on how long Roblox's frames took. The question says so with its `~`."""
+        x, y = ((v, re.findall(r"\d+", v)) if re.fullmatch(r"\|?~\d+(/\d+)*,?", v) else None for v in (x, y))
+        return x and y and len(x[1]) == len(y[1]) and all(abs(int(p) - int(q)) <= 5 for p, q in zip(x[1], y[1]))
+
+    return roblox == ours or rounded and len(a) == len(b) and all(x == y or near(x, y) or about(x, y) for x, y in zip(a, b))
 
 
 def otherwise(name):

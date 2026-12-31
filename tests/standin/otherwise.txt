@@ -24,16 +24,6 @@ instances :: life: value changed :: the stand-in stops at 0 / 0, which Roblox ta
 instances :: names: keys: signal :: what is read twice is one object here and two there. Rivet has no `rawequal`, and refuses an event as a key or warns of a new value
 instances :: names: keys: udim2 :: what is read twice is one object here and two there. Rivet has no `rawequal`, and refuses an event as a key or warns of a new value
 tweens :: again: tween again: cancelplayother :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: one P1 C1 P1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: one P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: one P2 P1 P1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: one P2 P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: one P2 | P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pairs: two P2 | P1 S1 P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pauses: one P2 | P1 | S1 | P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pauses: one P2 | P1 | S2 P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pauses: one P2 | P1 | S2 | P1 S1 | P2 | | :: says how long Roblox's own frames took, or what moved meanwhile
-tweens :: pauses: two P1 | P2 | S2 | P1 | | :: says how long Roblox's own frames took, or what moved meanwhile
 tweens :: tolerance: casts: boxes :: the test place: its own number, baseplate and screens
 tweens :: tolerance: casts: radius :: the test place: its own number, baseplate and screens
 tweens :: tolerance: casts: world :: the test place: its own number, baseplate and screens
