@@ -157,6 +157,11 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
             continue
         }
 
+        -- Where the chest is takes long to work out, and it is never this far from where they were last heard of.
+        if (other.near.body.at - eye).Magnitude > least + 10 * METRE {
+            continue
+        }
+
         let chest = shapes(stance_of(other), field)[2].at.Position + metres(0, 0.12, 0)
         let far = (chest - eye).Magnitude
 
