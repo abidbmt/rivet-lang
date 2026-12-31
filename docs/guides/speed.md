@@ -16,6 +16,7 @@ Rivet writes the fast Luau for you, so there is nothing to tune in how a line is
 | [The farm](../../examples/farm): 20 riflemen, all bots | 2.1 ms in the middle, 1.6 of it what the bots think; 4.2 ms at most in 99 steps of 100 | 24 December 2026 |
 | 200 fighters over `rivet.act`, all in a fight | 3.0 to 3.3 ms, and 4.3 with their messages | 24 December 2026 |
 | 200 soldiers with rifles | 4.8 ms on one core | 24 December 2026 |
+| The farm with 200 soldiers, all bots | 14 to 16 ms on five servers of eight, 18 on two and 25 on one; 18 to 21 on all eight before the [three savings](#do-it-less-often) of that day | 31 December 2026 |
 
 The farm's own limit is 4 ms in 99 steps of 100, which it is just over. Players watching cost more on top: eight of them about 0.8 ms (weighed off Roblox). Set a limit for your game too, early: it is easier to stay under a number than to get back under it.
 
@@ -149,6 +150,8 @@ end
 `(i + tick) % 6` is what spreads them. With `tick % 6 == 0` all would think in the same step, and that step would be as slow as before.
 
 The farm goes further. Its bots look around in turns like these, and make a plan only every quarter to half a second, each at its own moment. A person takes about as long to react, so nobody can tell.
+
+Who decides less often has to look that much further ahead. When the farm's bots went from 60 decisions a second to 30, they came 10 cm closer to a player who stopped before them than anybody may, and more of their bullets went into a wall: they stopped by where they were, not by where they would be at the next decision, and fired by where the rifle would point one step later. A fifth of the server's time was saved, and 96 fights before and after counted as many dead. Only two tests, each about one thing, saw it.
 
 Whoever does something every few frames has to begin at a different number than the others, or all take the same turn. The crypt's bodies far from the camera are worked out every second to fourth frame, and each counted from 0 as it came: so all eleven fell into one frame, and it took three times as long as the next. Counted from their own `id`, `frames % 3 == 0`, the frames over 5 ms fell from 193 to 39 in two minutes (off Roblox, 25 December 2026).
 
