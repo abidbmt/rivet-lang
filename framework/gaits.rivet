@@ -236,7 +236,14 @@ client fn most_wanted() -> Gait? {
     var wanted: Gait? = nil
 
     for (_, gait) in gaits {
-        if gait.steps.len() < POSES and gait.missed >= WORTH and gait.missed > (wanted?.missed ?? 0) {
+        if gait.steps.len() == POSES or gait.missed < WORTH {
+            continue
+        }
+
+        -- Of two that as many went without, the one that was asked for last: a map comes in another order each time.
+        let first = wanted
+
+        if first == nil or gait.missed > first.missed or (gait.missed == first.missed and gait.used > first.used) {
             wanted = gait
         }
     }

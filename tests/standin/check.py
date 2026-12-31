@@ -28,7 +28,7 @@ if "RIVET_PLACE_VERSION" not in os.environ:
     os.environ.update(RIVET_UNIVERSE_ID=str(place["universe"]), RIVET_PLACE_ID=str(place["scratch"]), RIVET_PLACE_VERSION=str(place["empty"]))
 PROBES = [
     "probe", "math", "calls", "random", "yields", "deep", "states", "light", "taglife", "roots", "move", "beside", "loads", "invokes",
-    "thin", "dead", "tweened", "tracks", "acted", "focus", "cursor", "leaves", "posted", "tag_order", "stopped",
+    "thin", "dead", "tweened", "tracks", "acted", "focus", "cursor", "pages", "leaves", "posted", "tag_order", "stopped",
 ]
 # These ask our game's own place: elsewhere a new server has room for fewer requests to its data stores.
 IN_THE_GAME = ["calls"]
@@ -74,7 +74,12 @@ def same(roblox, ours, rounded):
         x, y = (re.fullmatch(r"-?\d+\.(\d+)", v) for v in (x, y))
         return x and y and len(x[1]) == len(y[1]) and abs(float(x[0]) - float(y[0])) < 1.5 * 10 ** -len(x[1])
 
-    return roblox == ours or rounded and len(a) == len(b) and all(x == y or near(x, y) for x, y in zip(a, b))
+    def about(x, y):
+        """`~36/32,`: whole numbers that hang on how long Roblox's frames took. The question says so with its `~`."""
+        x, y = ((v, re.findall(r"\d+", v)) if re.fullmatch(r"\|?~\d+(/\d+)*,?", v) else None for v in (x, y))
+        return x and y and len(x[1]) == len(y[1]) and all(abs(int(p) - int(q)) <= 5 for p, q in zip(x[1], y[1]))
+
+    return roblox == ours or rounded and len(a) == len(b) and all(x == y or near(x, y) or about(x, y) for x, y in zip(a, b))
 
 
 def otherwise(name):

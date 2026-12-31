@@ -2,8 +2,14 @@ name: systems
 
 # The test server and the Luau that runs it, on Windows and macOS: whoever makes a game there runs it there. `tests` runs
 # on Linux only, and `release`, which runs everything on all three, once a night: on 2026-12-29 it had been red for a day.
+#
+# On main it tests nothing, and keeps the built Luau: what a pull request keeps, no other pull request can use. It does so
+# at every merge, also where nothing changed, because GitHub throws out what was asked for longest ago once the kept
+# builds are over 10 GB, and `tests` alone keeps 1.8 GB a merge.
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - .github/workflows/systems.yml
@@ -19,12 +25,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: systems-${{ github.event.pull_request.number }}
+  group: systems-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-# As in `tests`: nothing here reads the debug information.
+# As in `tests`: nothing here reads the debug information. The compiler is built without optimizing it, in a third of the
+# time, since the tests here take only 20 seconds. `_CL_` tells Microsoft's compiler to build several files at once, with
+# a `-` because Git's shell takes `/MP` for a path.
 env:
   CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_DEV_OPT_LEVEL: 0
+  _CL_: -MP
 
 jobs:
   standin:
@@ -43,7 +53,7 @@ jobs:
       - name: Check out the branch, merged with main
         env:
           TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
@@ -52,8 +62,10 @@ jobs:
             git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . && break
             find . -mindepth 1 -delete
           done
-          git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
-          git checkout --quiet FETCH_HEAD
+          if [ -n "$PR" ]; then
+            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git checkout --quiet FETCH_HEAD
+          fi
           git log -1 --format='Testing %h: %s'
 
       - name: Rust, at the release in rust-toolchain.toml
@@ -70,6 +82,7 @@ jobs:
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       - name: Rivet's own tests, and every question the test server is asked
+        if: github.event_name == 'pull_request'
         working-directory: compiler
         run: |
           cargo test --no-fail-fast --lib --test players || failed=1

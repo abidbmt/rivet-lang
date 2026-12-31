@@ -3,7 +3,10 @@
 -- wide the letter is for its height. Printed in 10,000ths of it.
 local TextService = game:GetService("TextService")
 local ANY = Vector2.new(1e6, 1e6)
-local SIZES = { 100, 97, 89, 83, 79, 73, 71, 67, 61, 59, 53, 47, 43, 41, 37, 31, 29, 23, 19 }
+local ALL = { 73, 100 }
+for size = 5, 60 do
+	table.insert(ALL, size)
+end
 local plain, more = {}, {}
 
 for c = 32, 126 do
@@ -37,16 +40,100 @@ local function whole_wide(letter: string, font: Enum.Font, size: number): number
 	)
 end
 
-local function wide(letter: string, font: Enum.Font): number
-	local low, high = 0, 10
-
-	for _, size in SIZES do
-		local whole = whole_wide(letter, font, size)
-		low = math.max(low, (whole - 1) / size)
-		high = math.min(high, whole / size)
+-- Where most of the ranges lie over each other, each given as its two ends, and how many do.
+local function most(ends: { { number } }): (number, number, number)
+	table.sort(ends, function(x, y)
+		return x[1] < y[1]
+	end)
+	local n, best, low, high = 0, 0, 0, 0
+	for i, x in ends do
+		n += x[2]
+		if n > best then
+			best, low, high = n, x[1], ends[i + 1][1]
+		end
 	end
+	return best, low, high
+end
 
-	return math.round(if high < low then high * 10000 else (low + high) * 5000)
+local function wide(letter: string, font: Enum.Font): number
+	local ends = {}
+	for _, size in ALL do
+		local whole = whole_wide(letter, font, size)
+		table.insert(ends, { (whole - 0.9) / size, 1 })
+		table.insert(ends, { (whole + 0.1) / size, -1 })
+	end
+	local _, low, high = most(ends)
+	return math.round((low + high) * 5000)
+end
+
+-- Beside certain others a letter is wider or narrower ("Ty", "ke"): Roblox adds that to its share and rounds it up then.
+-- So each pair is asked at each size, and what most of them allow is its number, the same one for as many as it fits.
+-- Gives lines: that number, and after each tab a letter and those that it stands before.
+local function beside(font: Enum.Font, shares: { number }): { string }
+	local alone = {}
+	for _, size in ALL do
+		alone[size] = {}
+		for n, letter in plain do
+			alone[size][n] = whole_wide(letter, font, size)
+		end
+	end
+	-- How wide `a` is before `b`. A space at the end doesn't count, so a bar follows it.
+	local bar = string.byte("|") - 31
+	local function before(a: number, b: number, size: number): number
+		if b == 1 then
+			return whole_wide(plain[a] .. " |", font, size) - alone[size][1] - alone[size][bar]
+		end
+		return whole_wide(plain[a] .. plain[b], font, size) - alone[size][b]
+	end
+	local found = {}
+	for a = 1, #plain do
+		for b = 1, #plain do
+			if a == 1 and b == 1 or before(a, b, 100) == alone[100][a] and before(a, b, 73) == alone[73][a] then
+				continue
+			end
+			local ends = {}
+			local none = 0
+			for _, size in ALL do
+				local whole = before(a, b, size)
+				local low, high = (whole - 0.9) * 10000 / size - shares[a], (whole + 0.1) * 10000 / size - shares[a]
+				table.insert(ends, { low, 1 })
+				table.insert(ends, { high, -1 })
+				none += if low < 0 and high >= 0 then 1 else 0
+			end
+			local best, low, high = most(ends)
+			if best > none then
+				low, high = math.ceil(low), math.floor(high)
+				if low > high then
+					low = high
+				end
+				table.insert(found, { a = a, b = b, low = low, high = high })
+			end
+		end
+	end
+	table.sort(found, function(x, y)
+		return if x.high ~= y.high then x.high < y.high elseif x.a ~= y.a then x.a < y.a else x.b < y.b
+	end)
+	local lines = {}
+	while #found > 0 do
+		local number = found[1].high
+		local groups, left = {}, {}
+		for _, x in found do
+			if x.low <= number then
+				groups[x.a] = (groups[x.a] or "") .. plain[x.b]
+			else
+				table.insert(left, x)
+			end
+		end
+		local line = { tostring(number) }
+		for a = 1, #plain do
+			if groups[a] then
+				table.insert(line, plain[a] .. groups[a])
+			end
+		end
+		table.insert(lines, table.concat(line, "\t"))
+		found = left
+	end
+	return lines
 end
 
 for _, font in Enum.Font:GetEnumItems() do
@@ -85,6 +172,7 @@ for _, font in Enum.Font:GetEnumItems() do
 	end
 
 	print("sizes", font.Name, game:GetService("HttpService"):JSONEncode(sizes))
+	print("beside", font.Name, game:GetService("HttpService"):JSONEncode(beside(font, out)))
 	task.wait()
 end
 

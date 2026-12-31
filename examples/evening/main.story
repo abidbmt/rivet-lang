@@ -1,7 +1,7 @@
 told who you are
   ScreenGui  "Told"
     UIScale
-    TextLabel  text "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."  at {0.5, 0}, {0.13, 0}  size {1, -340}, {0, 0}
+    TextLabel  text "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."  at {0.5, 0}, {0.13, 0}  size {1, -352}, {0, 0}
 the evening is over
   ScreenGui  "Over"
     UIScale
@@ -19,7 +19,7 @@ the evening is over
 the first words of a rifleman
   ScreenGui  "First"
     UIScale
-    Frame  at {0.5, 0}, {0.24, 0}  size {1, -340}, {0, 0}
+    Frame  at {0.5, 0}, {0.24, 0}  size {1, -352}, {0, 0}
       UIListLayout
       TextLabel  text "You are Rasmus Zeller, rifleman of Heron. The valley has to be ours before 20:30."  size {1, 0}, {0, 0}
       TextLabel  text "Go with Wolfgang Petersen, who leads you. Your squad leaves in 30 seconds."  size {1, 0}, {0, 0}
@@ -330,8 +330,8 @@ the map of a rifleman
 a wounded medic beside somebody who lies
   ScreenGui  "Near"
     UIScale
-    TextLabel  text "You are wounded, and limp. You have 12 minutes. Find a medic."  at {0.5, 0}, {0.27, 0}  size {1, -340}, {0, 0}
-    TextLabel  text "F  treat them      G  carry them"  at {0.5, 0}, {0.36, 0}  size {1, -340}, {0, 0}
+    TextLabel  text "You are wounded, and limp. You have 12 minutes. Find a medic."  at {0.5, 0}, {0.27, 0}  size {1, -352}, {0, 0}
+    TextLabel  text "F  treat them      G  carry them"  at {0.5, 0}, {0.36, 0}  size {1, -352}, {0, 0}
 how one looks round in the evening
   ScreenGui  "Settings"
     UIScale

@@ -26,7 +26,7 @@ local function grower(parent, s: UDim2, at: UDim2?): any
 	return make("Frame", { Size = s, Position = at or UDim2.new(), AutomaticSize = (Enum.AutomaticSize :: any)[along] }, parent)
 end
 local function list(parent, gap: number?, more): any
-	local l = make("UIListLayout", { Padding = UDim.new(gap or 0, 0), FillDirection = if along == "Y" then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal }, nil)
+	local l = make("UIListLayout", { Padding = UDim.new(gap or 0, 0), FillDirection = if along == "Y" then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder }, nil)
 	for k, v in more or {} do
 		l[k] = v
 	end
@@ -42,12 +42,20 @@ end
 local function scale(parent, by: number)
 	make("UIScale", { Scale = by }, parent)
 end
+-- Across is what counts, so along it is half as long again.
+local function shape(x, how: string)
+	make("UIAspectRatioConstraint", {
+		AspectRatio = if along == "Y" then 2 / 3 else 1.5, AspectType = (Enum.AspectType :: any)[how],
+		DominantAxis = if along == "Y" then Enum.DominantAxis.Width else Enum.DominantAxis.Height,
+	}, x)
+end
 local function folder(parent): any
 	return make("Folder", {}, parent)
 end
 
 -- What is in it.
 local INSIDE: { [string]: (any) -> () } = {
+	["nothing"] = function() end,
 	["a half"] = function(a) frame(a, size(0.5, 0)) end,
 	["a half and 20"] = function(a) frame(a, size(0.5, 20)) end,
 	["10 at a quarter"] = function(a) frame(a, size(0, 10), place(0.25, 0)) end,
@@ -57,6 +65,7 @@ local INSIDE: { [string]: (any) -> () } = {
 	["in the middle"] = function(a) frame(a, size(0, 10), place(0.5, 0)).AnchorPoint = Vector2.new(0.5, 0.5) frame(a, size(0, 30)) end,
 	["at the end"] = function(a) frame(a, size(0, 10), place(1, 0)).AnchorPoint = Vector2.one frame(a, size(0, 30)) end,
 	["one hidden"] = function(a) frame(a, size(0, 40)).Visible = false frame(a, size(0, 10)) end,
+	["a list, one of 25 at most, 10"] = function(a) list(a) local k = grower(a, size(0.5, 0)) limit(k, 0, 25) frame(k, size(0, 40)) frame(a, size(0, 10)) end,
 	["a list, gap a tenth"] = function(a) list(a, 0.1) frame(a, size(0, 10)) frame(a, size(0, 10)) end,
 	["a list, gap a tenth, 40 a half 10"] = function(a) list(a, 0.1) frame(a, size(0, 40)) frame(a, size(0.5, 0)) frame(a, size(0, 10)) end,
 	["a list in the middle"] = function(a) list(a, 0, { VerticalAlignment = Enum.VerticalAlignment.Center, HorizontalAlignment = Enum.HorizontalAlignment.Center }) frame(a, size(0, 10)) frame(a, size(0.5, 0)) end,
@@ -80,6 +89,12 @@ local INSIDE: { [string]: (any) -> () } = {
 	["one of 25 at most"] = function(a) local k = grower(a, size(0.5, 0)) limit(k, 0, 25) list(k, 0.1) frame(k, size(0, 5)) frame(k, size(0.5, 0)) end,
 	["a folder, 10 at a quarter"] = function(a) frame(folder(a), size(0, 10), place(0.25, 0)) frame(a, size(0.5, 0)) end,
 	["a folder with a list"] = function(a) local f = folder(a) list(f, 0.1) frame(f, size(0, 10)) frame(f, size(0.5, 0)) end,
+	["40, a picture in shape"] = function(a) frame(a, size(0, 40)) shape(frame(a, size(0, 0)), "ScaleWithParentSize") end,
+	["40, a half in shape"] = function(a) frame(a, size(0, 40)) shape(frame(a, size(0.5, 0)), "ScaleWithParentSize") end,
+	["a list, 40, a picture in shape"] = function(a) list(a) frame(a, size(0, 40)) shape(frame(a, size(0, 0)), "ScaleWithParentSize") end,
+	["a list, a picture in shape, 40"] = function(a) list(a, 0.1) shape(frame(a, size(0, 0)), "ScaleWithParentSize") frame(a, size(0, 40)) end,
+	["a list, a picture that fits, 40"] = function(a) list(a, 0.1) shape(frame(a, size(0, 80)), "FitWithinMaxSize") frame(a, size(0.5, 0)) end,
+	["one that grows, a picture in shape"] = function(a) local k = grower(a, size(0, 0)) list(k) frame(k, size(0, 20)) shape(frame(k, size(0, 0)), "ScaleWithParentSize") end,
 	["both ways"] = function(a) a.AutomaticSize = Enum.AutomaticSize.XY list(a, 0.1) frame(a, UDim2.new(0.5, 10, 0.5, 5)) frame(a, UDim2.fromOffset(20, 30)) end,
 }
 -- What is done to it.
@@ -93,6 +108,8 @@ local OUTSIDE: { [string]: (any) -> () } = {
 	["25 at most"] = function(a) limit(a, 0, 25) end,
 	["25 at least"] = function(a) limit(a, 25, 1000) end,
 	["padded, 25 at most"] = function(a) padding(a, 0, 8, 3) limit(a, 0, 25) end,
+	["padded, 25 at least"] = function(a) padding(a, 0, 8, 3) limit(a, 25, 1000) end,
+	["padded by a tenth, 25 at least"] = function(a) padding(a, 0.1, 0, 3) limit(a, 25, 1000) end,
 }
 
 local cases, wrong, unknown = 0, 0, 0
@@ -108,13 +125,19 @@ local function compare(name: string, a, what: (any) -> ())
 	end
 	local all = a:GetDescendants()
 	table.insert(all, 1, a)
+	-- What stands before and after it in the same list.
+	for _, k in a.Parent:GetChildren() do
+		if k ~= a and k:IsA("GuiObject") then
+			table.insert(all, 2, k)
+		end
+	end
 	local theirs, ours, off = {}, {}, false
 	for _, x in all do
 		if x:IsA("GuiObject") and x.Visible then
 			local at = laid.at[x]
-			local s, p = x.AbsoluteSize[along], x.AbsolutePosition[along] - a.AbsolutePosition[along]
+			local s, p = x.AbsoluteSize[along], x.AbsolutePosition[along] - a.Parent.AbsolutePosition[along]
 			local w = if along == "Y" then at.h else at.w
-			local q = if along == "Y" then at.y - laid.at[a].y else at.x - laid.at[a].x
+			local q = if along == "Y" then at.y - laid.at[a.Parent].y else at.x - laid.at[a.Parent].x
 			table.insert(theirs, string.format("%g@%g", s, p))
 			table.insert(ours, string.format("%g@%g", w, q))
 			off = off or math.abs(s - w) > 0.05 or math.abs(p - q) > 0.05
@@ -133,13 +156,17 @@ local function box(): any
 	return frame(make("ScreenGui", { IgnoreGuiInset = true }, holder.Parent), UDim2.fromOffset(100, 100))
 end
 
+local row = 0
 for _, axis in { "Y", "X" } do
 	along = axis
 	for outside, done in OUTSIDE do
 		for _, own in { size(0, 0), size(0, 30), size(0.5, 0), size(0.5, -10), size(0, 150) } do
+			row += 1
+			local turn = row
 			for inside, what in INSIDE do
-				-- A frame, a list without a canvas and one with: every second case is a list.
-				local canvas = if cases % 2 == 0 then nil elseif cases % 4 == 1 then 0 else 160
+				-- A frame, a list without a canvas and one with, by turns.
+				turn += 1
+				local canvas = if turn % 3 == 0 then nil elseif turn % 3 == 1 then 0 else 160
 				local a = make(if canvas then "ScrollingFrame" else "Frame", { Size = own, AutomaticSize = (Enum.AutomaticSize :: any)[along] }, box())
 				if canvas then
 					a.ScrollBarThickness, a.CanvasSize = 0, place(0, canvas)
@@ -151,6 +178,65 @@ for _, axis in { "Y", "X" } do
 		task.wait()
 	end
 end
+-- The same between two others in what puts them in order, pads or scales them. One in eight of these, others with each
+-- seed of check.py.
+local HELD: { [string]: (any) -> () } = {
+	["a list along"] = function(b) list(b) end,
+	["a list across"] = function(b) list(b, 0, { FillDirection = if along == "Y" then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical }) end,
+	["a row that wraps"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 4) }) end,
+	["a column that wraps"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Vertical, Wraps = true, Padding = UDim.new(0, 4) }) end,
+	["a row that wraps and stretches"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, ItemLineAlignment = Enum.ItemLineAlignment.Stretch }) end,
+	["a row that shares its room"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, HorizontalFlex = Enum.UIFlexAlignment.Fill }) end,
+	["a column that fills across"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Vertical, HorizontalFlex = Enum.UIFlexAlignment.Fill }) end,
+	["a row at the end"] = function(b) list(b, 0, { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom }) end,
+	["a grid"] = function(b) make("UIGridLayout", { CellSize = UDim2.fromOffset(60, 40) }, b) end,
+	["a padded box"] = function(b) padding(b, 0, 8, 3) end,
+	["a scaled box"] = function(b) scale(b, 0.5) end,
+}
+local roll = Random.new(RIVET_SEED + 5000)
+for _, axis in { "Y", "X" } do
+	along = axis
+	for held, holds in HELD do
+		for outside, done in OUTSIDE do
+			for _, own in { size(0, 0), size(0.5, 10), size(0.5, -10), size(1, 0) } do
+				for inside, what in INSIDE do
+					if roll:NextInteger(1, 8) > 1 then
+						continue
+					end
+					local b = box()
+					holds(b)
+					frame(b, UDim2.fromOffset(30, 20))
+					local a = grower(b, own)
+					frame(b, UDim2.fromOffset(20, 30))
+					done(a)
+					compare(`between two others in {held}, {own}, {outside}, {inside}`, a, what)
+				end
+			end
+		end
+		task.wait()
+	end
+end
+-- How many find room side by side, when they fill it to a hair or are together a hair too large for it.
+for _, axis in { "Y", "X" } do
+	along = axis
+	for _, n in { 2, 3, 6, 7 } do
+		for _, gap in { 0, 0.02 } do
+			for _, over in { 0, 0, 0, 0, 0, 0.0004, 0.0006, 0.004, 0.006 } do
+				local cell, room = size((1 + over - gap * (n - 1)) / n, 0, 7), roll:NextInteger(100, 900)
+				for _, class in { "UIListLayout", "UIGridLayout" } do
+					compare(`{n} beside each other in {room}, too large by {over} of it, gap {gap}, {class}`, frame(box(), UDim2.fromOffset(room, room)), function(a)
+						local l = if class == "UIListLayout" then list(a, gap, { Wraps = true })
+							else make("UIGridLayout", { CellSize = cell, CellPadding = place(gap, 0) }, a)
+						l.FillDirection = if along == "Y" then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+						for _ = 1, n * 2 do
+							frame(a, cell)
+						end
+					end)
+				end
+			end
+		end
+	end
+end
 -- Lists that scroll and keep their size, with shares in them.
 for _, axis in { "Y", "X" } do
 	along = axis
@@ -158,7 +244,7 @@ for _, axis in { "Y", "X" } do
 		for _, canvas in { UDim2.new(), UDim2.new(0.5, 0, 0.5, 20), UDim2.fromOffset(160, 160), UDim2.fromScale(2, 2) } do
 			for _, bar in { 0, 12 } do
 				for _, inset in { "None", "ScrollBar", "Always" } do
-					for _, pad in { false, true } do
+					for _, pad in { false, "8 and 3", "a tenth and 3" } do
 						for _, order in { "", "along", "across", "end" } do
 							for _, tall in { 10, 300 } do
 								local a = make("ScrollingFrame", {
@@ -166,7 +252,7 @@ for _, axis in { "Y", "X" } do
 									AutomaticCanvasSize = (Enum.AutomaticSize :: any)[grows], VerticalScrollBarInset = (Enum.ScrollBarInset :: any)[inset],
 								}, box())
 								if pad then
-									padding(a, 0, 8, 3)
+									padding(a, if pad == "8 and 3" then 0 else 0.1, if pad == "8 and 3" then 8 else 0, 3)
 								end
 								if order ~= "" then
 									local l = list(a)
