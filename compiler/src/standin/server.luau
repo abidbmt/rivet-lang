@@ -4176,14 +4176,22 @@ do
 			S.values.clear(r, key)
 		end
 	end
+	local sound, stirred = frames.sound, S.stirred
 	-- A part's or a bone's frame, as frames are.
 	function S.placed(i, r, key: string, v: any): boolean
 		local props, is, part = r.props, r.class.is, key == "CFrame"
 		local old = props[key]
-		if
-			old == nil or r.side ~= current or not (if part then is.BasePart else is.Bone)
-			or next(r.signals) ~= nil or next(r.prop_signals) ~= nil or not frames.sound(v)
-		then
+		if old == nil or r.side ~= current or not (if part then is.BasePart else is.Bone) then
+			return false
+		end
+		-- Whether there is anything in them, without a call.
+		for _ in r.signals do
+			return false
+		end
+		for _ in r.prop_signals do
+			return false
+		end
+		if not sound(v) then
 			return false
 		end
 		local other = old ~= v
@@ -4203,7 +4211,7 @@ do
 			end
 		end
 		if other then
-			S.stirred(i, r, key)
+			stirred(i, r, key)
 		end
 		return true
 	end
@@ -4256,7 +4264,13 @@ do
 			plain = kind_of(r.class, key, rule)
 			rule.plain_kind = plain
 		end
-		if plain ~= kind or r.side ~= current or r.side.heard_guis ~= nil or next(r.signals) ~= nil or next(r.prop_signals) ~= nil then
+		if plain ~= kind or r.side ~= current or r.side.heard_guis ~= nil then
+			return false
+		end
+		for _ in r.signals do
+			return false
+		end
+		for _ in r.prop_signals do
 			return false
 		end
 		local props = r.props
@@ -4275,7 +4289,7 @@ do
 		clear(r, key)
 		if old ~= v then
 			props[key] = v
-			S.stirred(i, r, key)
+			stirred(i, r, key)
 		end
 		return true
 	end
@@ -5155,7 +5169,7 @@ function methods.BulkMoveTo(_, parts: { any }, places: { any }, mode: any)
 			continue
 		elseif not rec[p].class.is.BasePart then
 			fail(`Can only call BulkMoveTo on BaseParts, partList[{k}] is a {rec[p].class.name}.`)
-		elseif roblox_typeof(at) ~= "CFrame" then
+		elseif getmetatable(at) ~= CF and roblox_typeof(at) ~= "CFrame" then
 			fail(`CFrame list must only contain CFrames, cframeList[{k}] is a {types.kind(at)}.`)
 		end
 	end
