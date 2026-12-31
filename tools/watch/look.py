@@ -112,13 +112,13 @@ def program():
 
 def counted(path):
     """What a view asks of a graphics card, from what the drawer counted: triangles by what they are for, without those that
-    Roblox leaves out (`look/src/hidden.rs`), and dots of what one sees through, such as glass, smoke and the rims of leaves."""
+    Roblox leaves out (`look/src/hidden.rs`), and dots of what has holes or lets one see through it: glass, smoke and leaves."""
     of = {word[0]: [int(n) for n in word[1:]] for word in (line.split("\t") for line in open(path))}
     corners = lambda *kinds: sum(of.get(kind, [0])[0] for kind in kinds) / 3
     of["glass"] = [a + b // 2 for a, b in zip(of.get("glass", [0] * 3), of.get("panes", [0] * 3))]  # panes are drawn twice here
     return {"solid": corners("seen", "leaves", "glass", "smoke") - corners("hidden"), "ground": corners("ground"),
             "shadows": corners("sun"), "lamps": corners("all lamps"),
-            "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "rims"))}
+            "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "leaves"))}
 
 
 def asked_of_the_card(row):
@@ -132,7 +132,8 @@ def asked_of_the_card(row):
 def measured():
     """How long the card of the owner's PC took for a view in the app, how many triangles Roblox itself counted there, and what our
     own drawer counts: the six views of our seven games (29 December 2026), and of a forest of 30,000 trees and a dense city
-    (31 December, `trials/forest` of the private repository). Our count of the city isn't kept, since its cars were made anew."""
+    (31 December, `trials/forest` of the private repository). The dots of leaves in our games were
+    counted again on 31 December, when the drawer began to draw leaves once and not twice; the forest's and the city's weren't. Our count of the city isn't kept, since its cars were made anew."""
     return list(csv.DictReader(open(os.path.join(HERE, "prices.tsv")), delimiter="\t"))
 
 

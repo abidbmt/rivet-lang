@@ -222,7 +222,7 @@ def known_cards():
         rows = [line.rstrip("\n").split("\t") for line in f if line[:1].isdigit()]
     cards = {int(n): (day, name, why) for n, day, name, why in rows}
     for n, x, z, whose, new in grounds():
-        cards[n] = ("", f"stone on the {whose}'s ground at {x} {z}", f"The places of {new} corners that no card has shown.")
+        cards[n] = ("", f"stone on the ground at {x} {z}", f"The places of {new} corners of the {whose}'s that no card before it has shown.")
     return cards
 
 
@@ -302,7 +302,7 @@ def cards(out, which=None):
 def round_of(place, only, known):
     """The list for whoever sits at the PC."""
     marks = set(only) & {104, 105, 106, 107}
-    waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5, 110: 5, 112: 6, 113: 6, 114: 6, 115: 6, 116: 6, 117: 5, 118: 5, 119: 5}
+    waits = {104: 6, 105: 6, 106: 6, 107: 6, 108: 5, 109: 5, 110: 5, 112: 6, 113: 6, 114: 6, 115: 6, 116: 6, 117: 5, 118: 5, 119: 5, 167: 4, 172: 5, 173: 3}
     # Two seconds for a picture beside the card's own wait: 34 cards took 124 s on 30 December 2026, by the times in their files.
     takes = sum(waits.get(n, 6 if n >= 120 else 1.8) + 2 for n in only) / 60
     copy = f"""5. Copy `marks.png`, which lies beside the place, to `content\\{MARKS.replace("/", chr(92))}` in the folder of the Studio that runs. It is a picture that `watch/corners.py` makes, 8 x 8 numbered squares. Nothing is uploaded.
@@ -433,7 +433,7 @@ def measure(out, keep=None):
     cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
     # Studio wrote the first ones down, each in the second that is its number. The later ones our own test server wrote down, and
     # `here.views` and its like say when each stood.
-    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs", "light")}
+    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs", "light", "leaves")}
     asked = [("cards", [f"{n} {n}" for n in cards if not any(str(n) in views for views in later.values())][part::3]) for part in range(3)]
     asked += [(name, [f"{n} {second}" for n, second in views.items()]) for name, views in later.items()]
     for name in ("cards", *later):

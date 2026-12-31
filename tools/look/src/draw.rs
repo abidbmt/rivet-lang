@@ -32,6 +32,9 @@ const SHADE: f32 = 0.093 * 800.;
 const SUNS: [f32; 3] = [24., 90., 700.];
 /// How wide what the sun sees is once it is softened.
 const SOFT: u32 = 1024;
+/// How strongly the color counts that a `SurfaceAppearance` lays over leaves. Read off card 169, three plants, each with its own color,
+/// right to 2 in a hundred. All other colors count in the square, also that of the flight's clouds, which one sees through.
+const TINT: f32 = 1.8;
 const LAMP: u32 = 512;
 /// What a lamp sees to one of its six sides: how wide, beside 1 before it, a little over the edge so that it can be softened
 /// there, and how near, in studs.
@@ -366,7 +369,6 @@ struct Pipes {
     near: wgpu::RenderPipeline,
     hides: wgpu::RenderPipeline,
     leafy: Kinds,
-    rims: Kinds,
     flying: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
@@ -1691,7 +1693,14 @@ impl Drawer {
                     y: part.placed.up.extend(part.size.y),
                     z: part.placed.back().extend(part.size.z),
                     at: part.placed.at.extend(part.mirrors),
-                    color: wide(linear(color), 1. - part.clear),
+                    color: wide(
+                        if kind.x == 2. && !bare && shape.holed && part.clear <= 0.02 {
+                            color.powf(TINT)
+                        } else {
+                            linear(color)
+                        },
+                        1. - part.clear,
+                    ),
                     kind: match part.paint {
                         Some(_) if kind.x == 2. => kind.with_x(7.),
                         None if kind.x == 2. && shape.holed => kind.with_x(6.),
@@ -2268,22 +2277,28 @@ impl Drawer {
             pass.set_pipeline(&self.pipes.sky);
             pass.draw(0..3, 0..1);
             Count::end(&self.count, &mut pass);
-            // What of the leaves is there for certain, and then their soft rims, among all else that one sees through.
+            // Leaves hide what is behind them, so they come before what one sees through, the nearest first.
             pass.set_vertex_buffer(0, corners.slice(..));
             Count::begin(&self.count, &mut pass, "leaves");
-            for c in calls.clear.iter().filter(|c| c.leaves) {
+            for c in calls.clear.iter().rev().filter(|c| c.leaves) {
                 pass.set_pipeline(self.pipes.leafy.of(c.kind));
                 pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
             pass.set_vertex_buffer(0, corners.slice(..));
-            let kind = |c: &Call| match (c.flies, c.leaves, c.glass) {
-                (true, ..) => ("smoke", &self.pipes.flying),
-                (_, true, _) => ("rims", self.pipes.rims.of(c.kind)),
-                (.., true) => ("panes", &self.pipes.glass[1]),
+            let kind = |c: &Call| match (c.flies, c.glass) {
+                (true, _) => ("smoke", &self.pipes.flying),
+                (_, true) => ("panes", &self.pipes.glass[1]),
                 _ => ("glass", &self.pipes.clear),
             };
-            for run in calls.clear.chunk_by(|a, b| kind(a).0 == kind(b).0) {
+            for run in calls
+                .clear
+                .iter()
+                .filter(|c| !c.leaves)
+                .cloned()
+                .collect::<Vec<_>>()
+                .chunk_by(|a, b| kind(a).0 == kind(b).0)
+            {
                 Count::begin(&self.count, &mut pass, kind(&run[0]).0);
                 for c in run {
                     if c.glass {
@@ -2882,7 +2897,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 alpha_to_coverage_enabled: w.outside
                     && w.blend.is_none()
                     && w.samples > 1
-                    && w.fs != Some("fs_near"),
+                    && !matches!(w.fs, Some("fs_near" | "fs_leafy")),
                 ..Default::default()
             },
             fragment: w.fs.map(|fs| wgpu::FragmentState {
@@ -3003,8 +3018,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),
-        leafy: each("fs_leafy", &[2, 6], (true, Greater), over),
-        rims: each("fs_rims", &[2, 6], (false, Greater), over),
+        leafy: each("fs_leafy", &[2, 6], (true, Greater), None),
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),
