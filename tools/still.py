@@ -236,7 +236,7 @@ def cards(out, which=None):
     turf = open(os.path.join(kit, "Turf.rbxmx")).read()
     stone = re.search(r'<Content name="ColorMap">.*?</Content>', open(os.path.join(kit, "Stone.rbxmx")).read())[0]
     squares = f'<Content name="ColorMap"><url>rbxasset://{MARKS}</url></Content>'
-    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0), ("StoneRegular", stone, 0)):
+    for name, picture, pattern in (("MarksOrganic", squares, 1), ("StoneOrganic", stone, 1), ("MarksRegular", squares, 0)):
         text = re.sub(r'\s*<Content name="(Normal|Roughness)Map">.*?</Content>', "", turf)
         text = re.sub(r'<Content name="ColorMap">.*?</Content>', picture, text)
         text = re.sub(r'(name="MaterialPattern">)\d', rf"\g<1>{pattern}", text)

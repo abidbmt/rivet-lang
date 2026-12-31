@@ -113,9 +113,9 @@
 111		a glow around things	How wide a `Highlight`'s line is, and how its two colors are mixed with what they lie on.
 112		stone on the ground where the farm is seen	Which part of the farm's stone lies at each of 3,600 corners of the ground, where the farm's pictures see it: its places read off a card and not off the pictures that are compared.
 113		stone on the ground where the evening is seen	The same where the evening's pictures see the ground, 2,448 studs aside.
-114		stone on the ground from twice as high	14,000 corners round the farm's: enough to see the rule in, if it has a pattern or repeats, and whether far ground has fewer corners.
+114		stone on the farm's whole ground, its south	The places of the southern 87 of the farm's 121 rows of corners, all 121 wide: with card 116 the whole ground of a game, also where none of its pictures looks. Enough to see a pattern in, and whether far ground has fewer corners.
 115		stone on steps, each a cell higher	Whether the height has a part in the rule, at eight heights and an odd place.
-116		stone on the ground, laid plainly	The same stone laid the plain way: its size and where it begins, to read the others by.
+116		stone on the farm's whole ground, its north	The northern 87 rows. 50 rows are on both cards, so each reading is checked by the other.
 117		things that throw a shadow, and don't	Whether leaves that throw a shadow get less of the sky's light than those that don't.
 118		a floor of Concrete from above	Which pieces of Roblox's own concrete lie where on a floor, and whether they begin at the block or in the world.
 119		a floor of Slate from above	The same for its slate, of which the crypt's floors are.

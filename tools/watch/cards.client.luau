@@ -766,9 +766,9 @@ for _, one in
 	{
 		{ "stone on the ground where the farm is seen", Vector3.new(0, 0, 64), 125, 8 },
 		{ "stone on the ground where the evening is seen", Vector3.new(-2448, 0, 124), 125, 8 },
-		{ "stone on the ground from twice as high", Vector3.new(0, 0, 64), 250, 16 },
+		{ "stone on the farm's whole ground, its south", Vector3.new(0, 0, 72), 250, 16 },
 		{ "stone on steps, each a cell higher", Vector3.new(-1000, 64, 420), 140, 8 },
-		{ "stone on the ground, laid plainly", Vector3.new(512, 0, 64), 26, 1 },
+		{ "stone on the farm's whole ground, its north", Vector3.new(0, 0, -72), 250, 16 },
 	} :: { { any } }
 do
 	picture(one[1], 6, function()
