@@ -1219,7 +1219,8 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
 }
 
 /// Whether two answers are the same, where `rounded` numbers may differ by one
-/// in their last digit.
+/// in their last digit, and those behind a `~` by five: they hang on how long
+/// Roblox's frames took.
 fn same_answer(roblox: &str, ours: &str, rounded: bool) -> bool {
     let digits = |s: &str| s.split_once('.').map_or(0, |(_, after)| after.len());
     let near = |a: &str, b: &str| match (a.parse::<f64>(), b.parse::<f64>()) {
@@ -1228,13 +1229,25 @@ fn same_answer(roblox: &str, ours: &str, rounded: bool) -> bool {
         }
         _ => false,
     };
+    let numbers = |s: &str| -> Option<Vec<i64>> {
+        let s = s.trim_start_matches('|').trim_end_matches(',');
+        s.strip_prefix('~')?
+            .split('/')
+            .map(|n| n.parse().ok())
+            .collect()
+    };
+    let about = |a: &str, b: &str| {
+        numbers(a).zip(numbers(b)).is_some_and(|(a, b)| {
+            a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| (x - y).abs() <= 5)
+        })
+    };
     roblox == ours
         || rounded
             && roblox.split(' ').count() == ours.split(' ').count()
             && roblox
                 .split(' ')
                 .zip(ours.split(' '))
-                .all(|(a, b)| a == b || near(a, b))
+                .all(|(a, b)| a == b || near(a, b) || about(a, b))
 }
 
 /// Without where in a file of questions an error was raised (`task.luau:12: `),

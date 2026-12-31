@@ -70,15 +70,15 @@ end)
 most("a text in a map", 1000, 1040, function(n)
 	return { ab = string.rep("x", n) }
 end)
-most("quotes", 480, 1040, function(n)
-	return string.rep('"', n)
-end)
 most("quotes in a list", 480, 1040, function(n)
 	return { string.rep('"', n) }
 end)
-most("new lines", 160, 1040, function(n)
-	return string.rep("\n", n)
-end)
+-- Of 539 and 540 new lines Roblox takes one message and not the next, the same one (31 December 2026).
+for _, kind in { { "new lines", "\n" }, { "quotes", '"' } } do
+	local name, one = kind[1], kind[2]
+	try(`530 {name}`, publish, key, string.rep(one, 530))
+	try(`550 {name}`, publish, key, string.rep(one, 550))
+end
 most("letters of two bytes in a list", 160, 520, function(n)
 	return { string.rep("é", n) }
 end)
