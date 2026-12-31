@@ -1,5 +1,5 @@
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.figure.{Drawn, Own, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
@@ -289,6 +289,35 @@ test("a bullet meets who stands and aims where the picture shows them") {
 
             expect(math.max(far[1], far[2], far[3]) < 0.02)
             expect(math.max(far[4], far[5]) < 0.06)
+        }
+    }
+}
+
+test("one's own legs take the steps that others see, and the hands stay on the rifle that the eye sees") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let (seen, mine, ruled) = (Drawn(), Drawn(), Drawn())
+
+    for i in 1..240 {
+        walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, 1)), how.walking, Limits())
+        let stance = Stance(feet: near.body.at, near: near, how: how)
+        let others = draw_body(seen, stance, ground, 1 / 60)
+        let eye = CFrame(near.body.eye(near.body.at, 0, how.walking))
+        let gun = eye * CFrame(0.3, -0.6, -1.2)
+        mine.own = Own(eye: eye, gun: gun, left: gun * CFrame(0, -0.1, -0.9), right: gun * CFrame(0, -0.2, 0.1))
+        ruled.own = mine.own
+        let own = draw_body(mine, stance, ground, 1 / 60)
+        let rules = draw_body(ruled, Stance(feet: near.body.at, near: near, how: Handling(walking: how.walking)), ground, 1 / 60)
+
+        if i > 90 {
+            for ankle in [16, 20] {
+                expect((others.joints[ankle].Position - own.joints[ankle].Position).Magnitude / METRE < 0.12)
+            }
+
+            -- Above the belt nothing else holds than for bodies without such steps.
+            for hand in [9, 13] {
+                expect((own.joints[hand].Position - rules.joints[hand].Position).Magnitude / METRE < 0.03)
+            }
         }
     }
 }
