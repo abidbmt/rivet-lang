@@ -1,6 +1,7 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::flies;
+use crate::hidden;
 use crate::measured::Measured;
 use crate::scene::{
     BOTH, Bar, Camera, Files, Laid, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
@@ -239,6 +240,8 @@ pub struct Drawing {
     light: Option<wgpu::Buffer>,
     count: Option<(Vec<&'static str>, wgpu::Buffer)>,
     of_lamps: u64,
+    /// The corners that Roblox leaves out, since something plain stands before them (`hidden.rs`).
+    hidden: u64,
 }
 
 /// A picture before its light: what is seen is sorted, and its shadows are drawn with it when it is first drawn.
@@ -273,6 +276,8 @@ struct Calls {
     /// The corners that all lamps with a shadow see, for `LOOK_COUNT`: Roblox draws a shadow for each of them, and here only
     /// the nearest have one.
     of_lamps: u64,
+    /// The corners that Roblox leaves out, since something plain stands before them (`hidden.rs`).
+    hidden: u64,
     /// What each of the `ones` is, for whoever asks whose dot it is.
     names: Vec<String>,
     /// Which of the `ones` each part is that a `Highlight` lights up.
@@ -1659,6 +1664,7 @@ impl Drawer {
         let mut holed: HashSet<u32> = HashSet::new();
         let mut panes: HashSet<u32> = HashSet::new();
         let mut firm = vec![];
+        let mut asked = vec![];
         for (name, parts) in by {
             let shape = &self.shapes[name];
             let lies = &self.lies[name];
@@ -1708,6 +1714,9 @@ impl Drawer {
                 // A stain lies flat on what it stains, and its edge is soft.
                 let stain = shape.holed && leaves && part.size.min_element() < 0.02 * far;
                 if sees(&seen, at, far) {
+                    if self.count.is_some() {
+                        asked.push((part, name, shape));
+                    }
                     if part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves {
                         clear.push(((at - eye).length(), lies.clone(), n));
                         let glass = kind.x == 0. && part.material == "Glass";
@@ -1744,6 +1753,9 @@ impl Drawer {
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
                 calls.of_lamps += (all.count() * lies.len()) as u64;
             }
+        }
+        if self.count.is_some() {
+            calls.hidden = hidden::corners(view, &seen[..4], &asked);
         }
         // The near ones first: a dot that something hides is then never colored.
         firm.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -2364,6 +2376,7 @@ impl Drawer {
             light,
             count: counted,
             of_lamps: calls.of_lamps,
+            hidden: calls.hidden,
         }
     }
 
@@ -2473,6 +2486,7 @@ impl Drawing {
                 }
             }
             all.insert("all lamps", [self.of_lamps, 0, 0]);
+            all.insert("hidden", [self.hidden, 0, 0]);
             all
         });
         let (wide, high) = (self.wide, self.high);
