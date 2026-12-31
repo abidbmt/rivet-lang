@@ -1408,7 +1408,9 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 			new_screens(side)
 		end
 		side.started = true
-		if options.client ~= nil then
+		if type(options.client) == "string" then
+			error(options.client, 0) -- its Luau can't be read
+		elseif options.client ~= nil then
 			follow(side)
 			I.loading = true
 			I.resume_on(side, coroutine.create(options.client), globals(side))

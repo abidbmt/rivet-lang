@@ -671,21 +671,25 @@ client fn key_row(slot: Slot) -> Frame {
     }
 }
 
--- Roblox cuts a text that grows with its words where the window it scrolls in would end, so a long one is several.
+-- Roblox cuts a text that grows with its words where the window it scrolls in would end, so a long one is several. Each ends
+-- where a name does.
 fn pieces(text: string) -> [string] {
     let all: [string] = []
     var piece = ""
 
     for word in string.split(text, " ") {
-        if piece != "" and string.len(piece) + string.len(word) > 120 {
+        piece = if piece == "" { word } else { "{piece} {word}" }
+
+        if string.len(piece) > 140 and string.find(word, "[,·]$") != nil {
             all.push(piece)
             piece = ""
         }
-
-        piece = if piece == "" { word } else { "{piece} {word}" }
     }
 
-    all.push(piece)
+    if piece != "" {
+        all.push(piece)
+    }
+
     all
 }
 

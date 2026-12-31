@@ -379,7 +379,11 @@ whose work is in the game
           TextLabel  text "The 100STYLE Dataset: some of its walks, runs and turns, changed. CC BY 4.0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "344 Audio, BluezoneCorp, Bottle Rocket Fx, Coll Anderson, Conor Bradley, Double Trouble Audio, Eiravaein Works, Epic Stock Media, Game Audio Factory, Gamemaster Audio, Glitchedtones, Hzandbits, InMotionAudio, InspectorJ, Jake Fielding, Joshua Reinhardt, Justsoundeffects, L.A. Sounds, Levan Nadashvili, Matt Script, Olivier Girardot, Phase 4 Libraries, Pole Position Production, RDGSFX002, Red Libraries, Robert Cordova, Rock The Speakerbox, Shapeforms, ShapingWaves, SmartSoundFX, SoundBits, SoundFxwizard, Soundopolis, Soundrangers, Sounds Great, Studio 23, The AudioVille, The Chris Alan, The Sound Keeper, TheLibrarybyEmptySea, Timothy McHugh, Tovusound, Wav Junction Sound Effects"  size {1, 0}, {0, 0}
+          TextLabel  text "344 Audio, BluezoneCorp, Bottle Rocket Fx, Coll Anderson, Conor Bradley, Double Trouble Audio, Eiravaein Works, Epic Stock Media, Game Audio Factory,"  size {1, 0}, {0, 0}
+          TextLabel  text "Gamemaster Audio, Glitchedtones, Hzandbits, InMotionAudio, InspectorJ, Jake Fielding, Joshua Reinhardt, Justsoundeffects, L.A. Sounds, Levan Nadashvili,"  size {1, 0}, {0, 0}
+          TextLabel  text "Matt Script, Olivier Girardot, Phase 4 Libraries, Pole Position Production, RDGSFX002, Red Libraries, Robert Cordova, Rock The Speakerbox, Shapeforms,"  size {1, 0}, {0, 0}
+          TextLabel  text "ShapingWaves, SmartSoundFX, SoundBits, SoundFxwizard, Soundopolis, Soundrangers, Sounds Great, Studio 23, The AudioVille, The Chris Alan, The Sound Keeper,"  size {1, 0}, {0, 0}
+          TextLabel  text "TheLibrarybyEmptySea, Timothy McHugh, Tovusound, Wav Junction Sound Effects"  size {1, 0}, {0, 0}
           TextLabel  text "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2026. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
@@ -424,7 +428,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Carnegie Mellon University"  size {1, 0}, {0, 0}
-          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: two people chopping wood and one with a bat measured from it, changed. Free to change and use, also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
+          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: two people chopping wood and one with a bat measured from it,"  size {1, 0}, {0, 0}
+          TextLabel  text "changed. Free to change and use, also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Adobe, Mixamo"  size {1, 0}, {0, 0}

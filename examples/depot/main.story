@@ -469,16 +469,22 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Airborne Sound, BlueZone, DavidDumais, Double Trouble Audio, Eiravaein Works, Fascinated Sound, Kpow Sounds, Pole Position, Sergey Eybog, Soundopolis"  size {1, 0}, {0, 0}
-          TextLabel  text "Guns, shells, blasts, the factory and the radio's noise, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+          TextLabel  text "Guns, shells, blasts, the factory and the radio's noise, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC,"  size {1, 0}, {0, 0}
+          TextLabel  text "free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "hexgrad"  size {1, 0}, {0, 0}
           TextLabel  text "The radio's words, said by Kokoro-82M with its stock voices: a program's, and no real person's. Apache 2.0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"  size {1, 0}, {0, 0}
+          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree,"  size {1, 0}, {0, 0}
+          TextLabel  text "Tovusound"  size {1, 0}, {0, 0}
           TextLabel  text "Rifles, cries and the wind: the farm's, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
-          TextLabel  text "A car's engine and its end, and birds: the road's, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
+          TextLabel  text "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic,"  size {1, 0}, {0, 0}
+          TextLabel  text "Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"  size {1, 0}, {0, 0}
+          TextLabel  text "A car's engine and its end, and birds: the road's, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024. Sonniss GameAudioGDC,"  size {1, 0}, {0, 0}
+          TextLabel  text "free in games"  size {1, 0}, {0, 0}

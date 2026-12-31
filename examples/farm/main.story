@@ -448,7 +448,8 @@ whose work is in the game
           TextLabel  text "The hands of fps animated carbine; the rifle and all the moves are our own · The hands of fps animated carbine, without their sleeves; the rifle is our own. CC BY 4.0"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"  size {1, 0}, {0, 0}
+          TextLabel  text "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, SculpTunes, Pole Position, Tovusound, The Sound Pack Tree"  size {1, 0}, {0, 0}
           TextLabel  text "The sounds in it, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
@@ -461,7 +462,8 @@ whose work is in the game
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Carnegie Mellon University"  size {1, 0}, {0, 0}
-          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed. Free to change and use, also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
+          TextLabel  text "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed. Free to change and use,"  size {1, 0}, {0, 0}
+          TextLabel  text "also in what is sold; the recordings themselves may not be resold"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextLabel  text "Versilian Studios (the recordings: Sam Gossner, Simon Dalzell)"  size {1, 0}, {0, 0}
@@ -472,7 +474,10 @@ whose work is in the game
           TextLabel  text "Military Male 04 of Microsoft Rocketbox, changed; the rifle he carries is our own. MIT"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"  size {1, 0}, {0, 0}
+          TextLabel  text "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio,"  size {1, 0}, {0, 0}
+          TextLabel  text "Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree,"  size {1, 0}, {0, 0}
+          TextLabel  text "Tovusound"  size {1, 0}, {0, 0}
           TextLabel  text "The sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024. Sonniss GameAudioGDC, free in games"  size {1, 0}, {0, 0}
         Frame  size {1, 0}, {0, 0}
           UIListLayout
