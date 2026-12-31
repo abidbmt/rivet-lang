@@ -238,8 +238,9 @@ fn make_room(body: Program) {
 
     if into == 0 {
         body.side = 0
-    } else if body.side == 0 {
-        -- Past them on the side that brings one on, if there is room between them and a wall.
+    } else if body.side == 0 or body.side * left.Dot(way) < -0.6 * into {
+        -- Past them on the side that brings one on, if there is room between them and a wall. And on that side too once the
+        -- way leads there more than at them: the other side would hold one on the spot, half on and half aside.
         let first = if left.Dot(way) < -0.1 { -1 } else { 1 }
         let there = other.near.body.at + left * first * 0.8 * METRE
         body.side = if field.blocked(there, 0.27 * METRE, there.Y + 0.4 * METRE, there.Y + 1.6 * METRE) { -first } else { first }
