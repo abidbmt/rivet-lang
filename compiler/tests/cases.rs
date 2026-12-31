@@ -1190,10 +1190,20 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     if let Some(died) = out.lines().find(|l| l.starts_with(rivet::tests::DIED)) {
         return vec![format!("{name}: {died}")];
     }
-    let ours: std::collections::HashMap<&str, &str> =
-        out.lines().filter_map(|l| l.split_once(" =")).collect();
-    let (mut wrong, mut unknown) = (Vec::new(), 0);
-    for (question, roblox) in read("roblox").lines().filter_map(|l| l.split_once(" =")) {
+    let said = answers_in(&out);
+    let ours: std::collections::HashMap<&str, &str> = said.iter().copied().collect();
+    let theirs = read("roblox");
+    let theirs = answers_in(&theirs);
+    // Some questions have "not a number" in their name, which another system prints otherwise.
+    let here = |(q, _): &&(&str, &str)| !elsewhere || !q.contains("nan");
+    let there: Vec<_> = theirs.iter().filter(here).copied().collect();
+    let own: Vec<_> = said.iter().filter(here).copied().collect();
+    let mut wrong: Vec<String> = beyond(&there, &own, &out)
+        .into_iter()
+        .map(|w| format!("{name}: {w}"))
+        .collect();
+    let mut unknown = 0;
+    for (question, roblox) in theirs {
         let answer = ours.get(question).map_or("(nothing)", |a| a.trim());
         let rounded = headed || ["surface", "games", "casts"].contains(&name);
         // A processor by ARM gives `0 / 0` the other sign, and Windows writes it `-nan(ind)`.
@@ -1217,6 +1227,72 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
         ));
     }
     wrong
+}
+
+/// The answers in what a file of questions printed, each with its question, as `keyed` in `check.py` finds them.
+fn answers_in(text: &str) -> Vec<(&str, &str)> {
+    text.lines()
+        .filter(|l| !l.starts_with(['[', ' ', '\t']))
+        .filter_map(|l| l.split_once(" ="))
+        .collect()
+}
+
+/// What is wrong with our answers beside their words: one that Roblox never gave, one given twice, one in another place,
+/// and an error after the last. `differing` in `check.py` has the same rules.
+fn beyond(theirs: &[(&str, &str)], ours: &[(&str, &str)], out: &str) -> Vec<String> {
+    use std::collections::HashSet;
+    let asked: HashSet<&str> = theirs.iter().map(|(q, _)| *q).collect();
+    let mut seen = HashSet::new();
+    let mut wrong = Vec::new();
+    for (question, answer) in ours {
+        if !seen.insert(*question) {
+            wrong.push(format!(
+                "{question}\nanswered twice, the second time:{answer}"
+            ));
+        } else if !asked.contains(question) && !answer.contains("the stand-in") {
+            wrong.push(format!(
+                "{question}\nRoblox:   (nothing)\nstand-in:{answer}"
+            ));
+        }
+    }
+    let theirs = theirs.iter().map(|(q, _)| *q).filter(|q| seen.contains(q));
+    let ours = ours.iter().map(|(q, _)| *q).filter(|q| asked.contains(q));
+    if let Some((roblox, own)) = theirs.zip(ours).find(|(a, b)| a != b) {
+        wrong.push(format!(
+            "Roblox answers `{roblox}` next, and the stand-in `{own}`"
+        ));
+    }
+    if let Some(end) = out
+        .lines()
+        .rfind(|l| !l.is_empty() && !l.starts_with("[warning] "))
+        && end.starts_with("[error] ")
+    {
+        wrong.push(format!("an error after the last answer: {end}"));
+    }
+    wrong
+}
+
+/// `beyond` finds what it is there for. Until 2026-12-31 each of these passed.
+#[test]
+fn answers_beside_robloxs_are_wrong_too() {
+    let asked = "one = 1\ntwo = 2\nthree = 3";
+    let found = |ours: &str| beyond(&answers_in(asked), &answers_in(ours), ours).len();
+    assert_eq!(found(asked), 0);
+    assert_eq!(
+        found("one = 1\n[error] a thread's own\ntwo = 2\nthree = 3"),
+        0
+    );
+    assert_eq!(
+        found("one = 1\ntwo = 2\nthree = 3\nfour = the stand-in can't"),
+        0
+    );
+    assert_eq!(found("two = 2\none = 1\nthree = 3"), 1);
+    assert_eq!(found("one = 1\ntwo = 2\nthree = 3\nthree = 3"), 1);
+    assert_eq!(found("one = 1\ntwo = 2\nthree = 3\nfour = 4"), 1);
+    assert_eq!(
+        found("one = 1\ntwo = 2\nthree = 3\n[error] task.luau: x"),
+        1
+    );
 }
 
 /// Whether two answers are the same, where `rounded` numbers may differ by one
@@ -1312,14 +1388,13 @@ fn answers_as_roblox_did(name: &str) {
             None => line.to_string(),
         })
         .collect();
-    let differ: Vec<String> = roblox
-        .lines()
-        .zip(
-            answers
-                .iter()
-                .map(String::as_str)
-                .chain(std::iter::repeat("(nothing)")),
-        )
+    // What the stand-in says after Roblox's last answer is as wrong as what it leaves out.
+    let robloxs: Vec<&str> = roblox.lines().collect();
+    let differ: Vec<String> = (0..robloxs.len().max(answers.len()))
+        .map(|i| {
+            let ours = answers.get(i).map_or("(nothing)", String::as_str);
+            (robloxs.get(i).copied().unwrap_or("(nothing)"), ours)
+        })
         .filter(|(r, s)| r != s)
         .map(|(r, s)| format!("Roblox:   {r}\nstand-in: {s}"))
         .collect();
