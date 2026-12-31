@@ -463,7 +463,10 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // The ground mirrors its sky as if it were half as far from the roughest: read off the evening's mud and tracks.
   let dull = select(rough, 0.5 + 0.5 * rough, ground_);
   let share = thrown_back(dull, nv);
-  let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + select(0.0, 0.01, banded_);
+  // And it mirrors a hundredth of the sky more than the table says: grass, mud and track alike, read off two views of the evening,
+  // and it holds in a third and in the farm's.
+  let more = select(select(0.0, 0.01, banded_), 0.012, ground_);
+  let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
   var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);

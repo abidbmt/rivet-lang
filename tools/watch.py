@@ -599,7 +599,7 @@ def check(job, game, play, out):
         more += [f"Not in the picture, {one}." for one in unknown]
         takes = card_takes([os.path.join(record + ".shots", f"{look['n']}.count") for look in drawn])
         more.append(f"The graphics card of the owner's PC would take about {', '.join(f'{ms:.1f}' for ms in takes)} ms for these: "
-                    "a guess, 15 % off in the mean and 47 % at worst.")
+                    "a guess, 15 % off in the mean and 49 % at worst.")
         # What `seen.luau` couldn't write down.
         with open(record, errors="replace") as lines:
             lost = dict.fromkeys(line[2:].strip().replace("\t", ": ", 1) for line in lines if line.startswith("!\t"))

@@ -222,7 +222,7 @@ def known_cards():
         rows = [line.rstrip("\n").split("\t") for line in f if line[:1].isdigit()]
     cards = {int(n): (day, name, why) for n, day, name, why in rows}
     for n, x, z, whose, new in grounds():
-        cards[n] = ("", f"stone on the {whose}'s ground at {x} {z}", f"The places of {new} corners that no card has shown.")
+        cards[n] = ("", f"stone on the ground at {x} {z}", f"The places of {new} corners of the {whose}'s that no card before it has shown.")
     return cards
 
 
@@ -433,7 +433,7 @@ def measure(out, keep=None):
     cards = sorted(int(name[:-4]) for name in os.listdir(here) if name.endswith(".jpg"))
     # Studio wrote the first ones down, each in the second that is its number. The later ones our own test server wrote down, and
     # `here.views` and its like say when each stood.
-    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs", "light")}
+    later = {name: dict(line.split() for line in open(os.path.join(here, name + ".views"))) for name in ("here", "puffs", "light", "leaves")}
     asked = [("cards", [f"{n} {n}" for n in cards if not any(str(n) in views for views in later.values())][part::3]) for part in range(3)]
     asked += [(name, [f"{n} {second}" for n, second in views.items()]) for name, views in later.items()]
     for name in ("cards", *later):

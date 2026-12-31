@@ -1,4 +1,5 @@
-# Which number Roblox gives a corner of the ground: read off its pictures of cards 112 to 114 and 116, and 87 off the farm and the evening.
+# Which number Roblox gives a corner of the ground: read off its pictures of cards 112 to 114, 116 and 120 to 166, and 87 off
+# the farm and the evening. All of the farm's ground but 4 corners is here, and 98.6 % of the evening's.
 # x, y and z of the first corner of a row, counted in cells of 4 studs, then two digits a corner to the right. Several numbers give
 # the same place in the picture (`spot` in src/draw.rs): this is the least of them. `--` was not read.
 -396 0 -271 fb

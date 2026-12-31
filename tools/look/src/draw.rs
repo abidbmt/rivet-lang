@@ -32,8 +32,8 @@ const SHADE: f32 = 0.093 * 800.;
 const SUNS: [f32; 3] = [24., 90., 700.];
 /// How wide what the sun sees is once it is softened.
 const SOFT: u32 = 1024;
-/// How strongly the color counts that a `SurfaceAppearance` lays over its picture. Read off card 169, three plants, each with its
-/// own color, right to 2 in a hundred. All other colors count in the square.
+/// How strongly the color counts that a `SurfaceAppearance` lays over leaves. Read off card 169, three plants, each with its own color,
+/// right to 2 in a hundred. All other colors count in the square, also that of the flight's clouds, which one sees through.
 const TINT: f32 = 1.8;
 const LAMP: u32 = 512;
 /// What a lamp sees to one of its six sides: how wide, beside 1 before it, a little over the edge so that it can be softened
@@ -1694,7 +1694,7 @@ impl Drawer {
                     z: part.placed.back().extend(part.size.z),
                     at: part.placed.at.extend(part.mirrors),
                     color: wide(
-                        if kind.x == 2. && !bare {
+                        if kind.x == 2. && !bare && shape.holed && part.clear <= 0.02 {
                             color.powf(TINT)
                         } else {
                             linear(color)
@@ -1737,17 +1737,12 @@ impl Drawer {
                         firm.push((part.off(eye), lies, n, leaves));
                     }
                 }
-                if shape.holed
-                    && leaves
-                    && !stain
-                    && part.clear <= 0.02
-                    && (at - eye).length() < 100. + far
-                    && sees(&seen, at, far)
-                {
-                    call(&mut calls.dims, lies, n, true, 0);
-                }
                 if !part.casts || part.clear > 0.5 || stain {
                     continue;
+                }
+                if shape.holed && leaves && (at - eye).length() < 100. + far && sees(&seen, at, far)
+                {
+                    call(&mut calls.dims, lies, n, true, 0);
                 }
                 for (k, sun) in suns.iter().enumerate() {
                     // From far away only what is large still throws a shadow that one sees.
