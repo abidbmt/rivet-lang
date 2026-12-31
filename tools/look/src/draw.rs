@@ -939,6 +939,24 @@ impl Drawer {
             }
             self.colored.insert(id, layer);
         }
+        // Its bumps, how rough and how much of a metal it is: the road's rifle was drawn without them, and nobody was told.
+        for (name, color, _) in &new {
+            let worn = &scene.worn[name];
+            let gone = [&worn.bumps, &worn.rough, &worn.metal]
+                .into_iter()
+                .find(|id| !id.is_empty() && !self.pictures.contains_key(*id));
+            let skins = scene.skins.iter().map(|s| &s.part);
+            let bare = |p: &Part| {
+                let own = self.shapes.get(&p.shape).is_some_and(|s| s.rough.is_some());
+                p.wears == *name && (self.colored[color].is_some() || !own)
+            };
+            if let Some(id) = gone
+                && scene.parts.values().chain(skins).any(bare)
+            {
+                self.missing
+                    .insert(format!("the picture {id}, which a mesh wears"), 1);
+            }
+        }
         let (mut names, mut list) = (vec![], vec![]);
         for (all, _) in bumps {
             let own = [read.next(), read.next(), read.next()].map(Option::flatten);
