@@ -840,8 +840,8 @@ local function state_of(n: number): ({ string }, number)
 end
 
 -- Every picture there is comes in before the first is taken, and what doesn't is named.
-local Content = game:GetService("ContentProvider")
-Content:PreloadAsync({ game:GetService("MaterialService"), Lighting }, function(id: string, how: Enum.AssetFetchStatus)
+local Files = game:GetService("ContentProvider")
+Files:PreloadAsync({ game:GetService("MaterialService"), Lighting }, function(id: string, how: Enum.AssetFetchStatus)
 	if how ~= Enum.AssetFetchStatus.Success then
 		print(`STILL LACKS {id} {how.Name}`)
 	end
@@ -865,6 +865,158 @@ for n = 120, 120 + 999 do
 		end
 	end)
 end
+
+-- How a rim of leaves is drawn. In the games' pictures a dot of a leaf is there by quarters, never softly: five steps. Which share
+-- of a picture gives which step? Pictures that are made here, white where they are there, before black, so that no file is needed:
+-- a slope over many dots and over few, dots that lie so close that one of the screen holds many, and two sheets over each other.
+local Assets = game:GetService("AssetService")
+local square: any
+local function cut_out(size: number, there: (number, number) -> number, color: Color3, wide_: number, high: number, where: CFrame, mode: string?): any
+	if square == nil then
+		square = Assets:CreateEditableMesh()
+		local points, normal = {}, square:AddNormal(Vector3.zAxis)
+		for i, to in { Vector2.new(0, 0), Vector2.new(0, 1), Vector2.new(1, 1), Vector2.new(1, 0) } do
+			points[i] = { square:AddVertex(Vector3.new(to.X - 0.5, 0.5 - to.Y, 0)), square:AddUV(to) }
+		end
+		for _, three in { { 1, 2, 3 }, { 1, 3, 4 } } do
+			local face = square:AddTriangle(points[three[1]][1], points[three[2]][1], points[three[3]][1])
+			square:SetFaceNormals(face, { normal, normal, normal })
+			square:SetFaceUVs(face, { points[three[1]][2], points[three[2]][2], points[three[3]][2] })
+		end
+	end
+	local image = Assets:CreateEditableImage({ Size = Vector2.new(size, size) })
+	local dots = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local to = (y * size + x) * 4
+			buffer.writeu32(dots, to, 0xFFFFFF)
+			buffer.writeu8(dots, to + 3, math.clamp(math.round(there(x, y) * 255), 0, 255))
+		end
+	end
+	image:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), dots)
+	local one = Assets:CreateMeshPartAsync(Content.fromObject(square))
+	one.Anchored, one.CastShadow, one.Material, one.Color = true, false, Enum.Material.SmoothPlastic, white
+	one.Size, one.CFrame = Vector3.new(wide_, high, 0.01), where
+	local worn = Assets:CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(image) })
+	worn.AlphaMode = (Enum.AlphaMode :: any)[mode or "Transparency"]
+	worn.Color = color
+	worn.Parent = one
+	one.Parent = shown
+	return one
+end
+picture("the rim of what has holes", 4, function()
+	light(EVEN)
+	part({ Size = Vector3.new(60, 40, 1), CFrame = at * CFrame.new(0, 0, -20), Color = black })
+	-- So near that a stud is this many dots of the screen: a picture's dot can then be as large as one of those.
+	local dots = 720 / math.tan(math.rad(35)) / 10
+	local function put(name: string, x: number, y: number, size: number, wide_: number, high: number, there: (number, number) -> number, color: Color3?, mode: string?, near: number?)
+		local where = at * CFrame.new((x + wide_ / 2 - 1280) / dots, (720 - y - high / 2) / dots, -10 + (near or 0))
+		local fine, one = pcall(cut_out, size, there, color or white, wide_ / dots, high / dots, where, mode)
+		if not fine then
+			print(`STILL LACKS rim {name}: {one}`)
+			return part({ Size = Vector3.one * 0.01, CFrame = where })
+		end
+		ask(one.Position, wide_ / dots / 2, "rim " .. name)
+		return one
+	end
+	local function slope(x: number): number
+		return x / 255
+	end
+	put("256 over 1024", 40, 40, 256, 1024, 100, slope)
+	put("256 over 256", 40, 180, 256, 256, 100, slope)
+	put("256 over 64", 340, 180, 256, 64, 100, slope)
+	put("256 over 16", 440, 180, 256, 16, 100, slope)
+	put("256 over 1024, Overlay", 40, 320, 256, 1024, 100, slope, white, "Overlay")
+	put("256 over 1024, part 0.5 clear", 40, 460, 256, 1024, 100, slope).Transparency = 0.5
+	-- Each line of 32 has 1 to 8 dots of 9 that are there. Small enough, a dot of the screen holds as many as its share.
+	local function shares(x: number, y: number): number
+		return if (x * 5 + y * 3) % 9 < 1 + y // 32 then 1 else 0
+	end
+	for i, small in { 1, 2, 4, 8 } do
+		put(`shares, {small} times smaller`, 1160 + ({ 0, 280, 420, 500 })[i], 40, 256, 256 / small, 256 / small, shares)
+	end
+	for i = 0, 7 do
+		put(`even {i + 1} of 9`, 1160 + i * 60, 320, 16, 50, 50, function()
+			return (i + 1) / 9
+		end)
+	end
+	-- Red before green, their slopes the same way and against each other.
+	put("behind", 40, 640, 256, 1024, 100, slope, Color3.new(0, 1, 0))
+	put("before", 40, 640, 256, 1024, 100, slope, Color3.new(1, 0, 0), nil, 0.05)
+	put("behind, against", 40, 780, 256, 1024, 100, function(x)
+		return 1 - slope(x)
+	end, Color3.new(0, 1, 0))
+	put("before, against", 40, 780, 256, 1024, 100, slope, Color3.new(1, 0, 0), nil, 0.05)
+	-- The same slanted, so that its rim runs across the dots, and a round hole.
+	for i, how in { 0, 12, 45 } do
+		put(`ring, {how} degrees`, 1160 + (i - 1) * 320, 460, 64, 256, 256, function(x, y)
+			return math.clamp((Vector2.new(x - 31.5, y - 31.5).Magnitude - 12) / 8, 0, 1)
+		end).CFrame *= CFrame.Angles(0, 0, math.rad(how))
+	end
+end)
+-- The leaves of the farm before white, six times, each twice as far as the one before: how dense they stay as they get small.
+local LEAVES = { "HedgeB", "TreeLeaves", "SwardB" }
+for _, back in { { "white", white }, { "black", black } } do
+	picture(`leaves near and far, before {back[1]}`, 5, function()
+		light(EVEN)
+		part({ Size = Vector3.new(2000, 1400, 1), CFrame = at * CFrame.new(0, 0, -800), Color = back[2] })
+		for j, name in LEAVES do
+			for i, far in { 16, 32, 64, 128, 256, 512 } do
+				local many = ({ 1, 2, 3, 5, 7, 7 })[i]
+				for k = 0, many * many - 1 do
+					local x = (i - 3.5) * 0.4 * far + (k % many - (many - 1) / 2) * 6.5
+					local y = (2 - j) * 0.44 * far + (k // many - (many - 1) / 2) * 6.5
+					local copy = thing(name, 6, at * CFrame.new(x, y, -far) * CFrame.Angles(math.rad(20), 0.5 + k * 0.7, 0))
+					if k == many * many // 2 then
+						ask(copy.Position, 3, `leaves {name} {far}`)
+					end
+				end
+			end
+		end
+	end)
+end
+-- From some distance on leaves lose the picture of how rough they are, and the sun shines at their corners alone. The same leaves,
+-- each farther and as much larger, so that only the distance differs. In a forest ours had white flecks there, and Roblox none.
+for _, side in { { "toward the sun", 1 }, { "away from the sun", -1 } } do
+	picture(`leaves far away, {side[1]}`, 5, function()
+		light({ Brightness = 3, ClockTime = 16, OutdoorAmbient = grey(0.2) })
+		task.wait()
+		at = CFrame.lookAlong(MIDDLE.Position, (flat(sun()) * side[2] + Vector3.new(0, 0.1, 0)).Unit)
+		hold()
+		for j, name in LEAVES do
+			for i, far in { 300, 600, 900, 1150, 1400, 1800 } do
+				local copy = thing(name, 0.34 * far, at * CFrame.new((i - 3.5) * 0.4 * far, (2 - j) * 0.44 * far, -far) * CFrame.Angles(math.rad(20), 0.5, 0))
+				ask(copy.Position, 0.15 * far, `leaves {name} {far}`)
+			end
+		end
+	end)
+end
+-- The shadow that leaves throw, from two heights: whether its rim has the same steps, and which share of a picture throws one.
+picture("the shadow of leaves", 5, function()
+	light({ Brightness = 3, ClockTime = 13, OutdoorAmbient = grey(0.3) })
+	at = MIDDLE * CFrame.new(0, 26, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	hold()
+	part({ Size = Vector3.new(80, 1, 60), CFrame = MIDDLE * CFrame.new(0, -0.5, 0) })
+	for i, name in LEAVES do
+		for k, up in { 1, 6 } do
+			local copy = thing(name, 7, MIDDLE * CFrame.new((i - 2) * 13, 3 + up, (k - 1.5) * 15))
+			copy.CastShadow = true
+			ask(copy.Position, 3, `shadow {name} {up} up`)
+		end
+	end
+end)
+-- What Roblox itself gives fire, smoke and sparks to wear, before black and before white, with no light of its own and with all.
+picture("Roblox's own flame, smoke and spark", 3, function()
+	light(EVEN)
+	for k, back in { black, grey(0.5) } do
+		part({ Size = Vector3.new(40, 6, 1), CFrame = at * CFrame.new(0, 6 - 3 * (2 * k - 1), -14), Color = back })
+	end
+	for k = 1, 10 do
+		local name = ({ "fire_main", "fire_main", "fire_main", "smoke_main", "sparkles_main" })[(k - 1) % 5 + 1]
+		local own_light = ({ 0, 0.5, 1, 0, 1 })[(k - 1) % 5 + 1]
+		puff(k, `rbxasset://textures/particles/{name}.dds`, { LightEmission = own_light, Size = NumberSequence.new(4), Name = `{name} light {own_light}` })
+	end
+end)
 
 task.wait(3)
 local level = "unknown"
@@ -905,11 +1057,11 @@ local function show(n: number)
 	end
 	task.wait(one[2])
 	local since = os.clock()
-	while Content.RequestQueueSize > 0 and os.clock() - since < 15 do
+	while Files.RequestQueueSize > 0 and os.clock() - since < 15 do
 		task.wait()
 	end
-	if Content.RequestQueueSize > 0 then
-		print(`STILL WRONG {n} {Content.RequestQueueSize} files are still on their way`)
+	if Files.RequestQueueSize > 0 then
+		print(`STILL WRONG {n} {Files.RequestQueueSize} files are still on their way`)
 	end
 	local lines, sum = state_of(n)
 	print(`STILL CARD {n} {one[1]}`)

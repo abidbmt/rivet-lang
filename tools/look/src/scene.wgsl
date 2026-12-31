@@ -428,9 +428,11 @@ fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
 const PLAIN = vec2f(3000.0, 6000.0);
 const PLAINER = 1.35;
 
+var<private> cut: bool = false; // whether this dot belongs to leaves, whose rims have five steps (`fs_leafy`)
 var<private> leafy: bool = false; // whether this dot wears a picture with holes, such as leaves, grass and stains
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
+const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
 // How long the way that a place faces is, as it comes out between two corners that face different ways. Roblox doesn't make it as
 // long as one before it weighs the sun with it: read off the road's far oaks, flat pictures whose left and right side look apart,
@@ -495,7 +497,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
     by_sun = true;
-    let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * LEAF, leafy);
+    let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
       + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w);
@@ -626,9 +628,6 @@ fn bumped(up: vec3f, w: vec3f, uv: vec2f, bump: vec2f) -> vec3f {
   return leaned(up, t * k, -s * k, bump);
 }
 
-// Leaves are drawn twice. What is there for at least this much hides what is behind it. The rest is a rim that one sees
-// through, and is drawn after the sky.
-const FIRM = 0.8;
 // What is worn is read from a slightly smaller picture than its size on the screen asks for: far leaves grow dense as in
 // the app. So is a material's color, or stone looks dirty: the farm's house had a fifth more contrast from dot to dot than in
 // Roblox, the crypt's floor a quarter. So close that its picture is seen at full size nothing is off, read off the evening's
@@ -636,8 +635,18 @@ const FIRM = 0.8;
 const BIAS = 0.4;
 
 @fragment fn fs(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, 1.01); }
-@fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, FIRM, 1.01); }
-@fragment fn fs_rims(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f { return shown(f, front, 0.01, FIRM); }
+// Leaves hide what is behind them, also at their rims: each of the four parts of a dot is there or isn't, so that a rim has five
+// steps, with their borders at an eighth, three, five and seven of how solid the picture is. Read off card 167, a wedge from nothing
+// to solid. Two rims one behind the other have the same parts, or a hedge would be too dense.
+struct Leaf { @location(0) c: vec4f, @builtin(sample_mask) there: u32 }
+const RIMS = array<u32, 5>(0u, 1u, 9u, 11u, 15u);
+@fragment fn fs_leafy(f: F, @builtin(front_facing) front: bool) -> Leaf {
+  cut = true;
+  let c = shown(f, front, 0.01, 1.01);
+  let k = u32(clamp(c.a * 4.0 + 0.5, 0.0, 4.0));
+  if (k == 0u) { discard; }
+  return Leaf(vec4f(c.rgb, 1.0), RIMS[k]);
+}
 
 // What is wholly farther away than this gets the sun's shine at its corners alone (`corner_shine`): the plate that begins 850 studs
 // off doesn't (card 103), and the one from about 1,280 on does. The racer's sea shows the edge between two pieces as a line.
@@ -646,10 +655,11 @@ const DULL = 1024.0;
 // So far away, what wears a picture has lost the ones of its bumps and its gloss: read off the road's hedges and gravel, in one step
 // between 1,150 and 1,250 studs. How rough it is for what it mirrors.
 const DULLED = 0.8;
-// How far off the nearest corner, edge or side of a thing's box lies.
+// How far off the box lies that a thing takes along the world's axes. Read off card 170: a hedge and a tree whose boxes along their
+// own axes begin 694 and 739 studs off have none of the sun's light on their back and some, and along the world's 565 and 615.
 fn off_whole(q: One) -> f32 {
-  let to = W.eye.xyz - q.p.xyz;
-  return length(max(abs(vec3f(dot(to, q.x.xyz), dot(to, q.y.xyz), dot(to, q.z.xyz))) - 0.5 * vec3f(q.x.w, q.y.w, q.z.w), vec3f(0.0)));
+  let half = 0.5 * (abs(q.x.xyz) * q.x.w + abs(q.y.xyz) * q.y.w + abs(q.z.xyz) * q.z.w);
+  return length(max(abs(W.eye.xyz - q.p.xyz) - half, vec3f(0.0)));
 }
 // Whether all of a thing lies farther off than that. The corners of a skin are laid out beforehand and its box stays at the middle
 // of the world, so a place on the thing is asked, too: the rifle in one's own hands was a far thing without.
@@ -702,7 +712,9 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let over = cross(up, t);
     n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
-    let t = worn_at(f.uv, i32(q.mat.y), BIAS);
+    // Leaves are read from one picture for both ways, however flat one looks along them: read off cards 168 and 169.
+    let step_ = max(length(dpdx(f.uv)), length(dpdy(f.uv))) * exp2(0.3);
+    let t = select(worn_at(f.uv, i32(q.mat.y), BIAS), coarse_at(f.uv, i32(q.mat.y), step_), cut);
     if (kind == 7) { // over the part's own color, which shows where the picture is clear
       base = mix(ones[f.i + 1u].color.rgb, base * WORN * t.rgb, t.a);
     } else {

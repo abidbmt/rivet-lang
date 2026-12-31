@@ -184,6 +184,7 @@ pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
                     }
                     match of {
                         Of::Colors => {
+                            dense(&mut out);
                             for p in &mut out {
                                 one_color(p, own.map(|own| (BLOCK * p.width()).div_ceil(own)));
                             }
@@ -204,6 +205,44 @@ pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
             .map(|r| r.join().expect("a picture is made smaller"))
             .collect()
     })
+}
+
+/// How solid a dot has to be to count as there, when a picture is made smaller: just less than the 7/8 from which on all four parts
+/// of a dot of the screen are there (`fs_leafy`).
+const SOLID: f32 = 0.87;
+
+/// What is cut out of a picture stays as dense when it gets smaller: Roblox makes each smaller one more solid, until as many of its
+/// dots count as there as in the large one. Read off card 168, leaves from 16 to 512 studs before white: without it half of a hedge
+/// was gone at 256 studs, and with it as much is there to within 4 in a hundred, of grass to within 11, and at 512 studs 25. At 0.8
+/// and at 0.9 it fits worse. A picture that is nearly nowhere solid is left alone, or the flight's sea was wrong; where between 2 and
+/// 16 in a hundred the border lies is a guess.
+fn dense(steps: &mut [RgbaImage]) {
+    // How many dots are so solid, from the most solid ones down.
+    let solid = |p: &RgbaImage| {
+        let mut many = [0usize; 256];
+        p.pixels().for_each(|d| many[d[3] as usize] += 1);
+        many
+    };
+    let all = |p: &RgbaImage| (p.width() * p.height()) as f32;
+    let least = SOLID * 255.;
+    let first =
+        solid(&steps[0])[least as usize + 1..].iter().sum::<usize>() as f32 / all(&steps[0]);
+    if !(0.05..1.).contains(&first) {
+        return;
+    }
+    for p in &mut steps[1..] {
+        let (mut left, mut at) = ((first * all(p)).round() as usize, 255);
+        for (a, many) in solid(p).iter().enumerate().rev() {
+            at = a.max(1);
+            if *many >= left {
+                break;
+            }
+            left -= many;
+        }
+        let by = (least / at as f32).min(8.);
+        p.pixels_mut()
+            .for_each(|d| d[3] = (d[3] as f32 * by).round().min(255.) as u8);
+    }
 }
 
 /// Roblox squeezes each picture in blocks of so many dots, each of its smaller ones by itself.
