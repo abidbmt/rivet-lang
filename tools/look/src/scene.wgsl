@@ -145,6 +145,8 @@ struct Near { @location(0) c: vec4f, @builtin(sample_mask) whole: u32 }
 // Roblox's own concrete is a little rougher than its picture says (0.04), and mirrors a little more of its sky (0.01). Read off the depot's
 // floor and the racer's track in Studio, right for the app's too, and nobody knows why.
 var<private> banded_: bool = false;
+var<private> by_sun: bool = false;
+var<private> ground_: bool = false;
 fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
   let r = abs(rough);
@@ -154,6 +156,16 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
   let away = clamp(1.0 - dot(h, v), 0.0, 1.0);
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
+  // The sun on a material of our own, on a thing or on the ground: one rule for all of them, read off half a million dots of card
+  // 51, where grass, mud, track, stone and wood lie as in Roblox. Its shine is wider than the picture says (the 0.108). Read off
+  // the card alone it was right for the road's yard to a tenth. Then it was fitted to both and to the farm's walls, and it held on
+  // the evening and on four views of the road that no number comes from. How it grows toward the sun (0.3) is off the farm's ground.
+  if (of_ours && by_sun && !banded_) {
+    let wide = min(r * r * r * r + 0.108, 1.0);
+    let e = nh * nh * (wide - 1.0) + 1.0;
+    let leans = 0.5 * (max(dot(n, l), 0.0) + max(dot(n, v), 0.0)) + 0.01;
+    return f * (0.325 + 0.267 * pow(r, 5.48)) * wide / (e * e) * pow(leans, -0.569) * (1.0 + 0.3 * away);
+  }
   // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
   // the mud of card 51.
   var more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0));
@@ -446,12 +458,14 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
 
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
-  let share = thrown_back(rough, nv);
+  // The ground mirrors its sky as if it were half as far from the roughest: read off the evening's mud and tracks.
+  let dull = select(rough, 0.5 + 0.5 * rough, ground_);
+  let share = thrown_back(dull, nv);
   let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + select(0.0, 0.01, banded_);
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
   var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
-  c += mirrored * mix(sky_at(turned, washed(rough)), sky_on(turned), smoothstep(0.6, 0.9, rough)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  c += mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0) * long;
   let part = i32(W.tune[4].w);
@@ -480,15 +494,17 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
     let got = W.tune[0].x * nl * sun_seen(w);
+    by_sun = true;
     let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * LEAF, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
       + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w);
   }
+  by_sun = false;
   // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
   // crypt, right to 4 % from every side. That floor is the only one so rough under a lamp. Fabric and what wears a picture don't
   // have it.
-  let by_lamp = select(1.0, 1.0 + 1.45 * pow(rough, 16.0), of_ours);
+  let by_lamp = select(1.0, 1.0 + 1.45 * pow(rough, 16.0), of_ours && !ground_);
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let d = l.at.xyz - w;
@@ -888,8 +904,9 @@ struct G {
   let base = g.color / sum * W.tune[1].y;
   let bump = g.bump / sum;
   let n = leaned(up, t, b, bump.xy);
-  // The ground shines less than a part of the same material: read off card 56, and the farm and the evening got closer too.
-  let rough = 1.0 - 0.5 * (1.0 - g.rough / sum);
+  of_ours = true;
+  ground_ = true;
+  let rough = g.rough / sum;
   return vec4f(kept(through_air(lit(f.w, up, n, v, base, rough, 0.0), far, -v)), 1.0);
 }
 
