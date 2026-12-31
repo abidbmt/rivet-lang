@@ -885,7 +885,7 @@ return function(S, sides)
 	end
 
 	-------------------------------------------------------------------
-	-- What flies: how an emitter is set (F), again when that changes, how fast its time runs (k), if not as ours, and what
+	-- What flies: how an emitter is set (F), again when that changes, how fast its time runs (k), if not as ours, when it is gone (x), and what
 	-- it let go (f): how many, within how long a time up to when, and from where. `watch.py` has the stand-in keep each `Emit` in `S.fumes`.
 	-------------------------------------------------------------------
 
@@ -1053,8 +1053,11 @@ return function(S, sides)
 	-- What flies all the time, a share for each look. One that is new flew before, as long as its particles live.
 	local function flown(side, now: number)
 		for i in emitters do
-			if rec[i] ~= nil then
+			if rec[i] ~= nil and rec[i].parent ~= nil then
 				pace_of(i)
+			else
+				say("x", id_of(i))
+				emitters[i] = nil
 			end
 		end
 		for _, one in S.fumes do

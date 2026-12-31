@@ -228,7 +228,9 @@ impl Flight {
         let off = [0; 3].map(|_| luck.off(1.));
         let size = curve(&e.sizes, t, off[0]).max(0.);
         let shows = 1. - curve(&e.clear, t, off[1]).clamp(0., 1.);
-        let long = 2_f32.powf(curve(&e.squash, t, off[2]));
+        // Read off card 58: a `Squash` of 0.5 makes it 1.5 times as high and as narrow, 1 twice, and -1 the other way round.
+        let squash = curve(&e.squash, t, off[2]);
+        let long = (1. + squash.abs()).powf(squash.signum());
         let angle = (luck.within(e.turned) + luck.within(e.turns) * age).to_radians();
         if size <= 0. || shows <= 0.002 {
             return None;
@@ -251,17 +253,19 @@ impl Flight {
             _ => (eye.right, eye.up),
         };
         let (sin, cos) = angle.sin_cos();
+        // Roblox draws it twice as wide and as high as its `Size`: known cards 58 to 60, where marks stand a `Size` apart.
         // One that is drawn in front of where it is looks as large as before.
         let near = (1. - e.front / far).max(0.05);
         let (x, y) = (
-            (x * cos + y * sin) * size / long / 2. * near,
-            (y * cos - x * sin) * size * long / 2. * near,
+            (x * cos + y * sin) * size / long * near,
+            (y * cos - x * sin) * size * long * near,
         );
         let at = at + to_eye * e.front.min(far * 0.95);
         let c = linear(color);
         let corner = |u: f32, v: f32| Corner {
             at: (at + x * u + y * v).into(),
-            up: to_eye.into(),
+            // As long as it is large: it fades out so far before a wall.
+            up: (to_eye * size).into(),
             uv: [(u + 1.) / 2., (1. - v) / 2.],
             color: [c.x, c.y, c.z, shows],
         };
@@ -302,16 +306,16 @@ pub fn own(name: &str) -> Option<RgbaImage> {
             let edge = (1. - far + (thick - 0.5) * 0.9).clamp(0., 1.);
             (
                 0.8 + thick * 0.2,
-                edge * edge * (3. - 2. * edge) * (1. - far).clamp(0., 0.25) * 4.,
+                edge * edge * (3. - 2. * edge) * (1. - far).clamp(0., 0.25) * 2.16,
             )
         }),
         "sparkles_main" => Box::new(|x, y| {
             let far = (x * x + y * y).sqrt();
             let rays =
-                (1. - x.abs()) * (-y.abs() * 24.).exp() + (1. - y.abs()) * (-x.abs() * 24.).exp();
+                (1. - x.abs()) * (-y.abs() * 11.).exp() + (1. - y.abs()) * (-x.abs() * 11.).exp();
             (
                 1.,
-                (rays + (-far * far * 30.).exp()) * (1. - far).clamp(0., 1.),
+                (rays + (-far * far * 13.).exp()) * (1. - far).clamp(0., 1.),
             )
         }),
         "plain" => Box::new(|_, _| (1., 1.)),
@@ -328,6 +332,16 @@ pub fn own(name: &str) -> Option<RgbaImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ours_hide_as_much_as_roblox_s() {
+        for (name, much) in [("smoke_main", 0.13), ("sparkles_main", 0.094)] {
+            let own = own(name).expect("we have one");
+            let mean =
+                own.pixels().map(|p| p.0[3] as f32 / 255.).sum::<f32>() / own.pixels().len() as f32;
+            assert!((mean - much).abs() < 0.01, "{name}: {mean}");
+        }
+    }
 
     const EYE: Placed = Placed {
         at: Vec3::new(0., 0., 10.),
@@ -356,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn one_that_stands_still_is_as_large_as_it_says_until_its_life_is_over() {
+    fn one_that_stands_still_is_twice_as_large_as_it_says_until_its_life_is_over() {
         let puff = puffs("0 0", ["0 0 0", "0"], "1");
         let (far, corners) = puff.corners(2., &EYE);
         assert!((far - 10.).abs() < 1e-3);
@@ -365,7 +379,7 @@ mod tests {
             let all = corners.iter().map(|c| c.at[k]);
             all.clone().fold(f32::MIN, f32::max) - all.fold(f32::MAX, f32::min)
         };
-        assert!((wide(0) - 2.).abs() < 1e-3 && (wide(1) - 2.).abs() < 1e-3);
+        assert!((wide(0) - 4.).abs() < 1e-3 && (wide(1) - 4.).abs() < 1e-3);
         assert!(puff.corners(0.9, &EYE).1.is_empty(), "not before it left");
         assert!(puff.corners(3.1, &EYE).1.is_empty());
         assert!(puff.over(3.1) && !puff.over(2.9));
