@@ -1,5 +1,5 @@
 use rivet.boxes.{Boxes}
-use rivet.figure.{Drawn, Pose, draw_body}
+use rivet.figure.{Drawn, Own, Pose, draw_body}
 use rivet.metre.{METRE}
 use rivet.person.{Person, Stance}
 use rivet.rifle.{Handling}
@@ -18,6 +18,9 @@ struct Goes {
     name: string
     hands: WalkHands
     sight: bool = false
+
+    -- To a side or back, where the rules find a place for each foot.
+    steps: bool = false
 }
 
 let WAYS = [
@@ -25,6 +28,9 @@ let WAYS = [
     Goes(name: "runs", hands: WalkHands(there: true, walk: Vector2(0, 1), run: true)),
     Goes(name: "creeps", hands: WalkHands(there: true, walk: Vector2(0, 1), crouch: true)),
     Goes(name: "aims", hands: WalkHands(there: true, walk: Vector2(0, 1), aim: true), sight: true),
+    Goes(name: "goes left", hands: WalkHands(there: true, walk: Vector2(-1, 0), aim: true), sight: true, steps: true),
+    Goes(name: "goes right", hands: WalkHands(there: true, walk: Vector2(1, 0)), steps: true),
+    Goes(name: "goes back", hands: WalkHands(there: true, walk: Vector2(0, -1), aim: true), sight: true, steps: true),
 ]
 
 -- Seconds of going one way, after a second and a half of it.
@@ -61,14 +67,19 @@ test("a bullet meets who goes where the picture shows them") {
             }
         })
 
-        expect(far[1] < if goes.sight { 0.14 } else { 0.06 })
-        expect(far[2] < if goes.sight { 0.14 } else { 0.06 })
-        expect(far[3] < 0.08 and far[4] < 0.08)
+        expect(math.max(far[1], far[2]) < 0.055)
+
+        -- The feet of who steps to a side or back find their own places.
+        expect(math.max(far[3], far[4]) < if goes.steps { 0.1 } else { 0.045 })
     }
 }
 
 test("a foot that carries stays where it is, and neither goes into the ground") {
     for goes in WAYS {
+        if goes.steps {
+            continue
+        }
+
         let was = [Vector3.zero, Vector3.zero]
         let slid = [0.0, 0.0]
 
@@ -202,4 +213,111 @@ test("who gets up comes to the knee over his hand and foot, which stay where the
 
     -- As long as he comes off how the rules have him lie: later it is a hand's breadth at most.
     expect(math.max(far[1], far[2]) < 0.25)
+}
+
+test("who starts leans into it, who halts leans back over the foot ahead of him, and both come to rest") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let figure = Drawn()
+    let leans = [0.0, 0.0, 0.0]
+    var ahead = 0.0
+    var rests = 0.0
+    var before: [CFrame] = []
+
+    for i in 1..300 {
+        walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, if i > 60 and i < 180 { 1 } else { 0 })), Walking(stop_in: 0.3, full_speed_in: 0.38), Limits())
+        let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+        let trunk = pose.joints[4].Position - pose.joints[1].Position
+        let lean = math.deg(math.atan2(-trunk.Z, trunk.Y))
+
+        if i == 60 {
+            leans[1] = lean
+        } else if i > 60 and i < 90 {
+            leans[2] = math.max(leans[2], lean - leans[1])
+        } else if i > 180 and i < 215 {
+            leans[3] = math.min(leans[3], lean - leans[1])
+            ahead = math.max(ahead, (pose.joints[1].Position.Z - math.min(pose.joints[17].Position.Z, pose.joints[21].Position.Z)) / METRE)
+        } else if i == 270 {
+            before = pose.joints
+        }
+    }
+
+    for (i, joint) in figure.pose.joints.enumerate() {
+        rests = math.max(rests, (joint.Position - before[i].Position).Magnitude / METRE)
+    }
+
+    expect(leans[2] > 15 and leans[2] < 35)
+    expect(leans[3] < -8 and leans[3] > -25)
+    expect(ahead > 0.15)
+    expect(rests < 0.03)
+}
+
+test("who lies has his belly on the ground and not in it, at rest and in a crawl") {
+    for crawls in [0.0, 1.0] {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+
+        for i in 1..330 {
+            walk(near.body, ground, WalkHands(there: true, prone: true, walk: Vector2(0, crawls)), how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+
+            -- With the vest and its pouches he is 20 centimetres thick before the belly.
+            if i > 200 {
+                expect(pose.joints[1].Position.Y / METRE > 0.175)
+                expect(pose.joints[2].Position.Y / METRE > 0.175)
+            }
+        }
+    }
+}
+
+test("a bullet meets who stands and aims where the picture shows them") {
+    for goes in [Goes(name: "stands", hands: WalkHands(there: true)), Goes(name: "stands and aims", hands: WalkHands(there: true, aim: true), sight: true)] {
+        for (pitch, lean) in [(0.0, 0.0), (0.5, 0.0), (-0.5, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            let far = [0.0, 0.0, 0.0, 0.0, 0.0]
+            goes.hands.lean = lean
+
+            gone(goes, 3, |pose, near| {
+                near.body.pitch = pitch
+                let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+                let shown = [pose.joints[HEAD] * Vector3(0, 0.37, -0.05), middle_of(pose, 4, 3), middle_of(pose, 3, 1), middle_of(pose, 14, 15), middle_of(pose, 18, 19)]
+
+                for (i, limb) in [limbs[1], limbs[2], limbs[3], limbs[4], limbs[6]].enumerate() {
+                    far[i] = (limb.at.Position - shown[i]).Magnitude / METRE
+                }
+            })
+
+            expect(math.max(far[1], far[2], far[3]) < 0.02)
+            expect(math.max(far[4], far[5]) < 0.06)
+        }
+    }
+}
+
+test("one's own legs take the steps that others see, and the hands stay on the rifle that the eye sees") {
+    let near = Person()
+    near.arms.grip = .Ready
+    let (seen, mine, ruled) = (Drawn(), Drawn(), Drawn())
+
+    for i in 1..240 {
+        walk(near.body, ground, WalkHands(there: true, walk: Vector2(0, 1)), how.walking, Limits())
+        let stance = Stance(feet: near.body.at, near: near, how: how)
+        let others = draw_body(seen, stance, ground, 1 / 60)
+        let eye = CFrame(near.body.eye(near.body.at, 0, how.walking))
+        let gun = eye * CFrame(0.3, -0.6, -1.2)
+        mine.own = Own(eye: eye, gun: gun, left: gun * CFrame(0, -0.1, -0.9), right: gun * CFrame(0, -0.2, 0.1))
+        ruled.own = mine.own
+        let own = draw_body(mine, stance, ground, 1 / 60)
+        let rules = draw_body(ruled, Stance(feet: near.body.at, near: near, how: Handling(walking: how.walking)), ground, 1 / 60)
+
+        if i > 90 {
+            for ankle in [16, 20] {
+                expect((others.joints[ankle].Position - own.joints[ankle].Position).Magnitude / METRE < 0.12)
+            }
+
+            -- Above the belt nothing else holds than for bodies without such steps.
+            for hand in [9, 13] {
+                expect((own.joints[hand].Position - rules.joints[hand].Position).Magnitude / METRE < 0.03)
+            }
+        }
+    }
 }

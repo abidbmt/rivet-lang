@@ -12,6 +12,7 @@ the network. Exits 1 when an answer differs. With $RIVET set, that Rivet answers
 Roblox is asked in an empty game as `rivet place` makes one: the version `empty` of our private place
 (tools/roblox-test-place.json; `tools/roblox-values.py --begins` makes a new one), or $RIVET_PLACE_VERSION's, if that is set.
 """
+import datetime
 import itertools
 import json
 import os
@@ -43,7 +44,7 @@ HEADED = [
     "wakes", "instances", "tweens", "library", "values", "letters", "pivots", "screens", "services", "odd", "clones",
     "clocks", "chance", "daily", "shops", "turns", "fights", "numbers", "kinds", "nearest", "rigs", "ends", "places",
     "edges", "named", "reasons", "tried", "everyday", "fans", "boxes", "tables", "small", "heard", "turned", "odds", "bent", "rounds", "reset", "rights", "marks", "miscalled",
-    "canvas", "ordered",
+    "canvas", "ordered", "hid",
 ]
 OR_SAYS_SO += HEADED
 if twice := {n for n in OR_SAYS_SO + PROBES if (OR_SAYS_SO + PROBES).count(n) > 1}:
@@ -89,6 +90,16 @@ def otherwise(name):
     return {question for file, question, _ in rows if file == name}
 
 
+def asked_of(name, version):
+    """Writes down which Roblox answered a file, and when: an answer holds for the version that gave it."""
+    at = os.path.join(HERE, "asked.tsv")
+    with open(at, encoding="utf-8") as f:
+        head, *rows = f.read().splitlines()
+    rows = [row for row in rows if row.split("\t")[0] != name] + [f"{name}\t{version}\t{datetime.date.today()}"]
+    with open(at, "w", encoding="utf-8") as f:
+        f.write("\n".join([head, *sorted(rows)]) + "\n")
+
+
 def whole(name):
     """The path of a file of questions as it is run, with its beginning."""
     probe = os.path.join(HERE, name + ".luau")
@@ -112,11 +123,52 @@ def answers(text):
     ]
 
 
+def read(name, text):
+    """The answers in what one side printed: by their questions, or, where each has to be Roblox's, line by line."""
+    return keyed(text) if name in OR_SAYS_SO else answers(text)
+
+
+def differing(name, printed, local):
+    """Each answer that differs, with Roblox's beside it, and how often the stand-in says that it doesn't know.
+
+    What the stand-in says beyond Roblox's answers differs too, and so do answers in another order and an error after
+    the last one: `planted.py` plants each of these, and `wrong_answers` in compiler/tests/cases.rs has the same rules."""
+    roblox, stand_in, known = read(name, printed), read(name, local), otherwise(name)
+    if name in OR_SAYS_SO:
+        pairs = [(f"{q} = {a}", f"{q} = {stand_in.get(q, '(nothing)')}") for q, a in roblox.items()]
+        pairs += [(f"{q} = (nothing)", f"{q} = {a}") for q, a in stand_in.items() if q not in roblox]
+        orders = [q for q in roblox if q in stand_in], [q for q in stand_in if q in roblox]
+        pairs += [(f"next comes = {a}", f"next comes = {b}") for a, b in zip(*orders) if a != b][:1]
+    else:
+        pairs = list(itertools.zip_longest(roblox, stand_in, fillvalue="(nothing)"))
+    differ, unknown = [], 0
+    for a, b in pairs:
+        if a.partition(" =")[0] in known or same(a, b, name in ROUNDED):
+            continue
+        if name in OR_SAYS_SO and "the stand-in" in b:
+            unknown += not a.endswith(" = (nothing)")
+        else:
+            differ.append((a, b))
+    if (end := last_error(local)) and end != last_error(printed):
+        differ.append((last_error(printed) or "(nothing)", end))
+    return differ, unknown
+
+
+def last_error(text):
+    """The error that stands after the last answer, if one does: it ended the questions before their time."""
+    end = [line for line in text.split("\n") if line and not line.startswith(("    ", "[warning] ", "[WARNING] "))][-1:]
+    return re.sub(r"\S*:\d+: ", "", end[0]).lower() if end and end[0].lower().startswith("[error] ") else None
+
+
 def check(name):
     """How many answers of one file of questions differ."""
     probe = whole(name)
+    # Roblox says its version too. Its line begins as one of the log does, so nothing takes it for an answer.
+    asks = os.path.join(tempfile.mkdtemp(prefix="rivet-asks-"), name + ".luau")
+    with open(probe, encoding="utf-8") as f, open(asks, "w", encoding="utf-8") as out:
+        out.write(f.read().rstrip("\n") + "\nprint(`[warning] version {version()}`)\n")
     ran = subprocess.run(
-        [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), probe],
+        [sys.executable, os.path.join(ROOT, "tools", "roblox-run.py"), asks],
         capture_output=True, text=True,
         env={k: v for k, v in os.environ.items() if name not in IN_THE_GAME or k not in ("RIVET_PLACE_ID", "RIVET_PLACE_VERSION")},
     )
@@ -126,31 +178,21 @@ def check(name):
         [built, "standin", probe] if built else ["cargo", "run", "--quiet", "--", "standin", probe],
         cwd=os.path.join(ROOT, "compiler"), capture_output=True, text=True,
     )
-    loose = name in OR_SAYS_SO
-    roblox, stand_in = (keyed if loose else answers)(printed), (keyed if loose else answers)(local.stdout)
-    if ran.returncode != 0 or not roblox:
+    if ran.returncode != 0 or not read(name, printed):
         sys.exit(f"{name}.luau did not run on Roblox:\n{ran.stdout}{ran.stderr}")
+    roblox = read(name, printed)
     with open(os.path.join(HERE, name + ".roblox"), "w") as f:
-        f.write("\n".join(f"{q} = {a}" for q, a in roblox.items()) if loose else "\n".join(roblox))
+        f.write("\n".join(f"{q} = {a}" for q, a in roblox.items()) if name in OR_SAYS_SO else "\n".join(roblox))
         f.write("\n")
-    if not stand_in:
+    if version := re.search(r"^\[warning\] version (\S+)$", printed, re.M):
+        asked_of(name, version[1])
+    if not read(name, local.stdout):
         sys.exit(f"{name}.luau did not run on the stand-in:\n{local.stderr}")
-    if loose:
-        pairs = [(f"{q} = {a}", f"{q} = {stand_in.get(q, '(nothing)')}") for q, a in roblox.items()]
-    else:
-        pairs = list(itertools.zip_longest(roblox, stand_in, fillvalue="(nothing)"))
-    differ, unknown = 0, 0
-    known = otherwise(name)
-    for a, b in pairs:
-        if a.partition(" =")[0] in known:
-            continue
-        if loose and not same(a, b, name in ROUNDED) and "the stand-in" in b:
-            unknown += 1
-        elif not same(a, b, name in ROUNDED):
-            differ += 1
-            print(f"Roblox:   {a}\nstand-in: {b}\n")
-    print(f"{name}: {len(roblox)} answers, {differ} differ" + (f", {unknown} times it says that it doesn't know" if loose else ""))
-    return differ
+    differ, unknown = differing(name, printed, local.stdout)
+    for a, b in differ:
+        print(f"Roblox:   {a}\nstand-in: {b}\n")
+    print(f"{name}: {len(roblox)} answers, {len(differ)} differ" + (f", {unknown} times it says that it doesn't know" if name in OR_SAYS_SO else ""))
+    return len(differ)
 
 
 if __name__ == "__main__":

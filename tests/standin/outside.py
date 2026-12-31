@@ -29,6 +29,10 @@ COMMIT = "8cc8cd31e2da89ea6656e9e81cf44c2d0c0125a8"
 FROM = os.environ.get("R_ENGINE") or os.path.expanduser(f"~/.cache/rivet-outside/{COMMIT}")
 SAYS_SO = re.compile(r"the stand-in|which is no number")
 GAP = "--gap-- "
+# What Roblox writes into its log beside a file's own answers. An `[error]` is none of it: it ends a thread of the file.
+LOGGED = re.compile(r"\[(?:warning|ERROR)\] ")
+STOPS = ("[error] ", "--late--")
+NOTHING = "(nothing)"
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?")
 
 
@@ -49,6 +53,8 @@ def fetch():
 
 
 def lines(text):
+    # Where Luau itself died, its stack is no answer: the line above it is what stopped the file.
+    text = text.split("\nstacktrace:\n")[0]
     return [line for line in text.split("\n") if line and not line.startswith("# ")]
 
 
@@ -68,7 +74,9 @@ def ask(name, prelude, folder, rivet):
         said, wrong = runs.communicate()
     with open(at[:-5] + ".out", "wb") as f:
         f.write(said + wrong)
-    return lines(said.decode("utf-8", "replace"))
+    # A stand-in that dies says why beside its answers.
+    died = lines(wrong.decode("utf-8", "replace"))
+    return lines(said.decode("utf-8", "replace")) + [f"[error] {line}" for line in died[:1]]
 
 
 def near(a, b):
@@ -108,11 +116,6 @@ def placed(line, theirs):
     return said or line
 
 
-def honest(ours):
-    """Whether a file that gave no answer stopped at something that the stand-in says it doesn't have."""
-    return any(line.startswith(GAP) or SAYS_SO.search(line) for line in ours)
-
-
 def fits(reason, name, theirs, ours):
     """A reason is for one answer by how it begins, or for answers of one shape: `Roblox's => ours`, both as patterns."""
     if reason[0] != name:
@@ -122,11 +125,25 @@ def fits(reason, name, theirs, ours):
     return re.fullmatch(reason[1], f"{theirs} => {ours}") is not None
 
 
-def compare(theirs, ours):
-    """How many are the same, not known and never asked, and each that is wrong with what it should be."""
+def left_out(text):
+    """How many lines a record leaves out since Roblox didn't give them alike each time: its own header says so."""
+    said = re.search(r"^# .*only the (\d+) of (\d+) lines all", text, re.M)
+    return int(said[2]) - int(said[1]) if said else 0
+
+
+def compare(theirs, ours, unsteady=0):
+    """How many are the same, not known and never asked, and each that is wrong with what it should be.
+
+    Every line of ours has to be accounted for, as every one of theirs has: one that Roblox never gave, one given once
+    more, one in another place and an error of its own are wrong. An answer of theirs that is missing was "never asked"
+    only below something that the stand-in says it lacks. Above that, or in a file without it, it's wrong too. Of what
+    is more than theirs, as many as the record itself says it left out (`unsteady`) and what goes to Roblox's log, which
+    no record holds, are counted. tests/standin/planted.py holds this to it."""
     count, wrong, unsure, told = collections.Counter(), [], set(), []
-    heard = False
+    heard, gap = False, None
     for line in ours:
+        if gap is None and (line.startswith(GAP) or SAYS_SO.search(line)):
+            gap = len(told)
         if line.startswith(GAP):
             heard = True
             continue
@@ -136,24 +153,50 @@ def compare(theirs, ours):
         heard = heard and SAYS_SO.search(line) is not None
         told.append(line)
     ours = [placed(line, theirs) for line in told]
+    missing, more = [], []
     for what, a, b, c, d in difflib.SequenceMatcher(None, theirs, ours, autojunk=False).get_opcodes():
         if what == "equal":
             count["same"] += b - a
             continue
-        left = ours[c:d]
+        left, at = list(range(c, d)), c
         for line in theirs[a:b]:
-            mine = next((o for o in left if o.split(" ")[0] == line.split(" ")[0]), None)
+            mine = next((k for k in left if ours[k].split(" ")[0] == line.split(" ")[0]), None)
             if mine is None:
-                count["never asked"] += 1
+                missing.append((line, at))
                 continue
             left.remove(mine)
-            if SAYS_SO.search(mine) or mine in unsure:
+            at = max(at, mine + 1)
+            if SAYS_SO.search(ours[mine]) or ours[mine] in unsure:
                 count["not known"] += 1
-            elif near(line, mine):
+            elif near(line, ours[mine]):
                 count["same"] += 1
             else:
-                wrong.append((line, mine))
-    return count, wrong
+                wrong.append((line, ours[mine]))
+        more += left
+    extra = []
+    for line in (ours[k] for k in more):
+        elsewhere = next((m for m in missing if m[0] == line), None)
+        if elsewhere:
+            missing.remove(elsewhere)
+            wrong.append((line, f"(in another place) {line}"))
+        elif SAYS_SO.search(line) or line in unsure:
+            count["not known"] += 1
+        elif LOGGED.match(line):
+            count["in the log alone"] += 1
+        elif unsteady and line not in theirs and not line.startswith(STOPS):
+            unsteady -= 1
+            count["of those that Roblox gives in several ways"] += 1
+        else:
+            extra.append((NOTHING, line))
+    lost = [line for line, at in missing if gap is None or at < gap]
+    if len(missing) > len(lost):
+        count["never asked"] += len(missing) - len(lost)
+    if lost:
+        end = ours[-1] if ours else "nothing"
+        wrong.append((lost[0], f"({len(lost)} answers missing, and ours ends with: {end})"))
+        if extra and extra[-1][1] == end:
+            extra.pop()
+    return count, wrong + extra
 
 
 def main():
@@ -181,11 +224,9 @@ def main():
     total, bad, used, server = collections.Counter(), 0, set(), server_answers()
     for name in names:
         with open(os.path.join(home, "expected/server", name + ".txt"), encoding="utf-8", errors="replace") as f:
-            theirs = on_the_server(lines(f.read()), server.get(name, []))
-        count, wrong = compare(theirs, answers[name])
+            text = f.read()
+        count, wrong = compare(on_the_server(lines(text), server.get(name, [])), answers[name], left_out(text))
         total += count
-        if not count["same"] and not wrong and theirs and not honest(answers[name]):
-            wrong = [(theirs[0], f"(none of its {len(theirs)} answers: {(answers[name] or ['nothing'])[-1]})")]
         for theirs, ours in wrong:
             why = next((k for k, reason in enumerate(reasons) if fits(reason, name, theirs, ours)), None)
             if why is not None:
@@ -204,4 +245,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

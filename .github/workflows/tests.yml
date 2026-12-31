@@ -286,6 +286,10 @@ jobs:
       - name: The search of our pages still finds what was once missed
         run: python3 tools/known.py --check
 
+      # Three programs hold the test server's answers to Roblox's. Until 2026-12-31 none saw an event that came twice.
+      - name: Who compares answers with Roblox's finds each planted fault
+        run: python3 tests/standin/planted.py
+
       # Also for a pull request of a game alone.
       - name: No two games hold the same twenty lines
         run: python3 tools/twice.py

@@ -396,3 +396,44 @@ test("who stands and is shot from behind doesn't stay on his knees") {
         expect(went.spins < 90)
     }
 }
+
+test("who is shot while he lies stays down: neither hips nor feet are thrown up") {
+    let ground = Boxes(ground: "grass", stops: |_| true)
+
+    var wrong = 0
+
+    for (name, crawls) in [("lies", 0.0), ("crawls", 1.0)] {
+        for (from, way) in [("ahead", Vector3(0, 0, 1)), ("behind", Vector3(0, 0, -1)), ("the left", Vector3(1, 0, 0)), ("the right", Vector3(-1, 0, 0))] {
+            for (steps, lives) in [(180, false), (195, false), (190, true)] {
+                let near = Person()
+                near.arms.grip = .Ready
+                let figure = Drawn()
+
+                for _ in 1..steps {
+                    walk(near.body, ground, WalkHands(there: true, prone: true, walk: Vector2(0, crawls)), how.walking, Limits())
+                    let _ = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+                }
+
+                let before = figure.pose.joints
+                near.posture = .Lies(way, lives: lives)
+                var hips = 0.0
+                var feet = 0.0
+                var head = 0.0
+
+                for _ in 1..90 {
+                    let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+                    hips = math.max(hips, (pose.joints[HIPS].Position.Y - before[HIPS].Position.Y) / METRE)
+                    feet = math.max(feet, math.max(pose.joints[16].Position.Y, pose.joints[20].Position.Y) / METRE)
+                    head = math.max(head, (pose.joints[HEAD].Position.Y - before[HEAD].Position.Y) / METRE)
+                }
+
+                if hips > 0.06 or head > 0.06 or feet > 0.2 {
+                    print(string.format("%s, shot from %s, %s: hips %.2f up, head %.2f up, a foot at %.2f metres", name, from, if lives { "lives" } else { "dies" }, hips, head, feet))
+                    wrong += 1
+                }
+            }
+        }
+    }
+
+    expect(wrong == 0)
+}

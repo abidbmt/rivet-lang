@@ -243,7 +243,8 @@ pub struct Ready {
 #[derive(Default)]
 struct Calls {
     seen: Vec<Call>,
-    /// The leaves that throw a shadow: they darken what is beside them, too, and grass that throws none doesn't.
+    /// The leaves that throw a shadow: they darken what is beside them, too, up to 100 studs away (`touched`
+    /// in `scene.wgsl`), and grass that throws none doesn't.
     dims: Vec<Call>,
     clear: Vec<Call>,
     suns: [Vec<Call>; 3],
@@ -1662,7 +1663,8 @@ impl Drawer {
                 if !part.casts || part.clear > 0.5 || stain {
                     continue;
                 }
-                if shape.holed && leaves && sees(&seen, at, far) {
+                if shape.holed && leaves && (at - eye).length() < 100. + far && sees(&seen, at, far)
+                {
                     call(&mut calls.dims, lies, n, true, 0);
                 }
                 for (k, sun) in suns.iter().enumerate() {
