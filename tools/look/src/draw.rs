@@ -2172,8 +2172,14 @@ impl Drawer {
             let made = made.create_view(&Default::default());
             for (k, wide) in SUNS.into_iter().enumerate() {
                 let dot = wide * 2. / SOFT as f32;
-                // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1.
-                let soft = (0.0144 + 0.29 * softness).sqrt() / dot;
+                // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1. Between 0 and 0.2 the farm alone says what
+                // comes: at its 0.12 the edges near the eye are nearly as sharp as at 0, those from 24 studs on aren't.
+                let less = if k == 0 {
+                    (softness / 0.2).clamp(0., 1.)
+                } else {
+                    1.
+                };
+                let soft = (0.0136 + 0.272 * softness * less).sqrt() / dot;
                 let (from, to) = (layer(&sun_t, k), layer(&soft_t, k));
                 let first = (&self.pipes.two, world.levels[k].truncate().extend(SHADE));
                 self.soften(&mut todo, [&from, &made, &to], first, soft, SOFT);

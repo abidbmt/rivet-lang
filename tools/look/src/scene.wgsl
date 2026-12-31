@@ -236,9 +236,9 @@ fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
   let over = length(gone) / l.at.w - far.x;
   if (over <= 0.0) { return 1.0; }
   let spread = max(far.y - far.x * far.x, 1e-6);
-  // Three tenths of the guess count for nothing, or light leaks in where two things stand one behind the other: read off the
-  // floor under the crypt's stairs, where Roblox's light goes down to nothing in a straight line over the other seven.
-  return 1.0 - min(over * over / (spread + over * over) / 0.7, 1.0);
+  // A quarter of the guess counts for nothing, or light leaks in where two things stand one behind the other: read off the
+  // floor under the crypt's stairs, where Roblox's light goes down to nothing in a straight line over the rest.
+  return 1.0 - min(over * over / (spread + over * over) / 0.75, 1.0);
 }
 
 // What is low throws a fainter shadow, most of all in the farthest of the three pictures: read off the depot from above, where
@@ -277,7 +277,8 @@ fn sun_seen(w: vec3f) -> f32 {
     let over = mean - 1.0;
     if (over <= 0.0) { return 1.0; }
     let spread = max(high.y / own / own - mean * mean, LOW[k] * W.tune[2].y);
-    let guess = 1.0 - min(over * over / (spread + over * over) / 0.658, 1.0);
+    // How much of the guess counts was read off the same four cards (45 to 48) and holds in the farm and the evening.
+    let guess = 1.0 - min(over * over / (spread + over * over) / 0.72, 1.0);
     return mix(guess * (1.0 - smoothstep(1.0, 1.04, high.z / own)), 1.0, ends);
   }
   return 1.0;
