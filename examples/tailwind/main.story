@@ -35,7 +35,8 @@ the instruments, parked
       Frame  at {0.5, 0}, {0, 90}  size {0, 220}, {0, 200}
         UIListLayout
 
-  small  TV: "AOA 0° 1 g" is 22 high, too small to read there
+  small  TV: "SPD kt" is 25 high, too small to read there (1 more like it)
+  small  TV: "ALT ft" is 25 high, too small to read there
 
 the instruments, once the plane climbs out
   ScreenGui  "Story"
@@ -74,5 +75,6 @@ the instruments, once the plane climbs out
       Frame  at {0.5, 0}, {0, 90}  size {0, 220}, {0, 200}
         UIListLayout
 
-  small  TV: "AOA 0° 1 g" is 22 high, too small to read there
+  small  TV: "SPD kt" is 25 high, too small to read there (1 more like it)
+  small  TV: "ALT ft" is 25 high, too small to read there
 

@@ -29,7 +29,8 @@ local FLEX = Enum.UIFlexAlignment:GetEnumItems()
 local SIZES = { UDim2.fromOffset(80, 60), UDim2.fromOffset(30, 20), UDim2.fromScale(0.5, 0.5), UDim2.new(0.25, 10, 0, 40), UDim2.new(1, 0, 0, 30) }
 
 local cases = {}
-for i = 1, 3000 do
+-- The last 600 are books with pages, and boxes with two of a kind.
+for i = 1, 3600 do
 	said = {}
 	local gui = make("ScreenGui", { IgnoreGuiInset = true }, game:GetService("StarterGui"))
 	local box = make("Frame", { Size = UDim2.fromOffset(pick({ 300, 120 }), pick({ 200, 90 })) }, gui)
@@ -39,7 +40,7 @@ for i = 1, 3000 do
 	if some(0.15) then
 		make("UIScale", { Scale = pick({ 0.5, 1.5 }) }, box)
 	end
-	local kind = pick({ "list", "list", "list", "grid", "alone" })
+	local kind = if i > 3000 and i <= 3300 then "pages" else pick({ "list", "list", "list", "grid", "alone" })
 	if kind == "list" then
 		local flexes = some(0.6)
 		make("UIListLayout", {
@@ -51,24 +52,42 @@ for i = 1, 3000 do
 	elseif kind == "grid" then
 		make("UIGridLayout", { CellSize = pick({ UDim2.fromOffset(50, 40), UDim2.fromScale(0.4, 0.3) }), CellPadding = UDim2.fromOffset(pick({ 0, 6 }), 4) }, box)
 	end
+	local pages = nil
+	if kind == "pages" then
+		pages = make("UIPageLayout", {
+			Padding = UDim.new(pick({ 0, 0.1 }), pick({ 0, 7 })), FillDirection = pick(Enum.FillDirection:GetEnumItems()), Animated = false,
+			HorizontalAlignment = pick(Enum.HorizontalAlignment:GetEnumItems()), VerticalAlignment = pick(Enum.VerticalAlignment:GetEnumItems()),
+		}, box)
+	end
 	for _ = 1, if kind == "alone" then 1 else roll:NextInteger(1, 5) do
 		local x = make("Frame", { Size = pick(SIZES) }, box)
 		if some(0.12) then
 			x.Visible = false
 			table.insert(said, "hidden")
 		end
-		if some(0.3) and kind ~= "grid" then
+		if some(0.3) then
 			local least, most = Vector2.new(pick({ 0, 50, 90 }), pick({ 0, 25, 50 })), Vector2.new(pick({ 60, 100, 400 }), pick({ 30, 70, 400 }))
 			make("UISizeConstraint", { MinSize = least, MaxSize = most }, x)
 		end
-		if some(if kind == "alone" then 0.8 else 0.1) and kind ~= "grid" then
+		if some(if kind == "alone" then 0.8 else 0.1) then
 			make("UIAspectRatioConstraint", {
 				AspectRatio = pick({ 0.5, 1, 2 }), AspectType = pick(Enum.AspectType:GetEnumItems()), DominantAxis = pick(Enum.DominantAxis:GetEnumItems()),
 			}, x)
 		end
+		if i > 3300 and some(0.5) then
+			make("UISizeConstraint", { MaxSize = Vector2.new(20, 15) }, x)
+		end
 		if kind == "list" and some(0.15) then
 			make("UIFlexItem", { FlexMode = pick(Enum.UIFlexMode:GetEnumItems()), GrowRatio = pick({ 0, 1, 2 }), ShrinkRatio = pick({ 0, 1, 2 }) }, x)
 		end
+	end
+	if i > 3300 then
+		make("UIPadding", { PaddingLeft = UDim.new(0, 30) }, box)
+		make("UIScale", { Scale = 2 }, box)
+		make(pick({ "UIListLayout", "UIGridLayout" }), { HorizontalAlignment = Enum.HorizontalAlignment.Right }, box)
+	end
+	if pages ~= nil then
+		pages:JumpToIndex(roll:NextInteger(0, 3))
 	end
 	cases[i] = { gui = gui, box = box, said = table.concat(said, "; ", 3) }
 	if i % 500 == 0 then
@@ -94,7 +113,9 @@ for _, case in cases do
 	local corner, ours = case.box.AbsolutePosition, laid.at[case.box]
 	for n, x in case.box:GetChildren() do
 		local at = laid.at[x]
-		if x:IsA("UIGridStyleLayout") then
+		if x:IsA("UIGridStyleLayout") and x ~= case.box:FindFirstChildWhichIsA("UIGridStyleLayout") then
+			compare("content of the second", x.AbsoluteContentSize.X, x.AbsoluteContentSize.Y, 0, 0)
+		elseif x:IsA("UIGridStyleLayout") then
 			compare("content", x.AbsoluteContentSize.X, x.AbsoluteContentSize.Y, ours.content.X, ours.content.Y)
 		elseif at ~= nil and at.lost ~= "size" then
 			compare(`size of child {n}`, x.AbsoluteSize.X, x.AbsoluteSize.Y, at.w, at.h)

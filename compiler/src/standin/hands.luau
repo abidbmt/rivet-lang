@@ -191,6 +191,101 @@ return function(S)
 	end
 
 	-----------------------------------------------------------------------
+	-- Pages
+	-----------------------------------------------------------------------
+
+	-- The pages of a `UIPageLayout` that show, in their order (0.753, 2026-12-31, `tests/standin/pages.luau`).
+	local function pages_of(i): { any }
+		local up = rec[i].parent
+		local pages, place = {}, {}
+		for n, k in if up == nil then {} else rec[up].kids do
+			if rec[k].class.is.GuiObject and get(k, rec[k], "Visible") then
+				table.insert(pages, k)
+				place[k] = n
+			end
+		end
+		local by = if get(i, rec[i], "SortOrder").Name == "Name" then "Name" else "LayoutOrder"
+		table.sort(pages, function(a, b)
+			local x, y = get(a, rec[a], by), get(b, rec[b], by)
+			if x == y then
+				return place[a] < place[b]
+			end
+			return x < y
+		end)
+		return pages
+	end
+	-- One that shows stays the current page when it is hidden, until it goes.
+	function S.page_of(i): any
+		local r = rec[i]
+		if r.parent ~= nil and not S.lays_out(i, r) then
+			return r.page
+		end
+		if r.page == nil or r.parent ~= nil and rec[r.page].parent ~= r.parent then
+			r.page = pages_of(i)[1]
+		end
+		return r.page
+	end
+	function S.slides(layout): boolean
+		return rec[layout].slides ~= nil
+	end
+	local function turn(i, page)
+		local r = rec[i]
+		if page == S.page_of(i) then
+			return
+		end
+		r.page = page
+		local long = if get(i, r, "Animated") then get(i, r, "TweenTime") else 0
+		if long > 0 and in_game(i) then
+			local slide = {}
+			r.slides = slide
+			S.task.delay(long, function()
+				if r.slides == slide then
+					r.slides = nil
+					S.stirred(i, r, "CurrentPage")
+				end
+			end)
+		else
+			r.slides = nil
+		end
+		I.changed(i, "CurrentPage")
+	end
+	local function turn_by(i, by: number)
+		local pages = pages_of(i)
+		local at = table.find(pages, S.page_of(i))
+		if at ~= nil then
+			at += by
+			if get(i, rec[i], "Circular") then
+				at = (at - 1) % #pages + 1
+			end
+			turn(i, pages[math.clamp(at, 1, #pages)])
+		end
+	end
+	class_methods.UIPageLayout = {
+		Next = function(i)
+			turn_by(i, 1)
+		end,
+		Previous = function(i)
+			turn_by(i, -1)
+		end,
+		JumpToIndex = function(i, index: number)
+			local pages = pages_of(i)
+			if #pages > 0 then
+				turn(i, pages[math.clamp(math.round(index) + 1, 1, #pages)])
+			end
+		end,
+		JumpTo = function(i, page: any)
+			if page == nil then
+				fail("nil Instance passed to PageLayout JumpTo")
+			elseif not rec[page].class.is.GuiObject then
+				fail(`{get(page, rec[page], "Name")} passed to PageLayout JumpTo is not a GuiObject`)
+			elseif table.find(pages_of(i), page) == nil then
+				fail(`{get(page, rec[page], "Name")} passed to PageLayout JumpTo is not part of the layout`)
+			end
+			turn(i, page)
+		end,
+	}
+
+	-----------------------------------------------------------------------
 	-- What a property that was set does to them
 	-----------------------------------------------------------------------
 

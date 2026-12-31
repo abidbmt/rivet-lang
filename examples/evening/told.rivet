@@ -56,7 +56,7 @@ pub client fn middle() -> number {
 }
 
 pub client fn width() -> UDim2 {
-    UDim2(1, if room().X < 600 { -24 } else { -340 }, 0, 0)
+    UDim2(1, if room().X < 600 { -24 } else if room().Y < 500 { -340 } else { -352 }, 0, 0)
 }
 
 -- Words are read as well on a large screen as on a small one.

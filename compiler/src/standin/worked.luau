@@ -51,6 +51,9 @@ return function(S, I)
 		end
 		return v
 	end
+	function get.UIPageLayout_CurrentPage(i)
+		return S.page_of(i)
+	end
 	-- Nobody's hands are on anything here.
 	function get.GuiObject_GuiState(_, r)
 		return if r.props.Interactable == false then Enum.GuiState.NonInteractable else Enum.GuiState.Idle
