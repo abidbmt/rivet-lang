@@ -2,8 +2,8 @@
 # Which view (evening 1, evening, or *)	whose dots, as a pattern	light, dark, color, shape or *	why
 evening 1	ValleyCloth	light	The hut's inside. Ours lets light of the sky into a dark room.
 evening 6	truck\|Glass|Apple2Far|Sacks|ValleyTurf \d*$|^made LeafyGrass ValleyTurf	*	The truck's window. Its glass is bluer in Roblox, since it mirrors more of the sky.
-evening	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
-road	^the sky	*	The clouds of Roblox's own sky. That picture is Roblox's and may not be copied, so ours has none.
+evening	^the sky	*	The sky. Its clouds are Roblox's own picture and lie where they lie there; its haze is off by a hair.
+road	^the sky	*	The sky. Its clouds are Roblox's own picture and lie where they lie there; its haze is off by a hair.
 evening	^Built/kit\|Wall|^Grown/kit\|(Rough|Sward)|^Shapes/kit\|(SwardB|GrassA)	light	The foot of the wall. The soft shadow there reaches a little higher in Roblox.
 evening	^Built/kit\|Wall	dark	The foot of the wall. The grass's shadow on it reaches a little higher in ours.
 evening	^Built/kit\|Wall	*	The wall. Each stone lies where it lies in Roblox, only the light on its bumps and in its joints is off by a hair.
@@ -29,7 +29,7 @@ farm	Kit/man	light	The gap between a soldier's arm and his pouches. Less light g
 farm	MeshGun	light	The rifle in the shade is a little too light in ours.
 farm	HouseFront|House	*	The ivy and the hedge before the house are a little thinner, and the stones a little darker in ours.
 farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
-crypt	^Block Slate	*	The joints between the slabs. That stone is a picture of Roblox's own, which may not be copied, so ours is plain.
+crypt	^Block Slate	*	The joints between the slabs. Roblox lays its own slate there anew each time, even Studio and the app differ; ours is plain so far.
 crypt	Scans/things\|Figure	*	The gilded statue. Beside a flame its metal shines brighter in Roblox, and its glow spreads farther.
 crypt	Models/(knight|skeleton)	*	Shields, bones and armor beside a flame. What is very bright glows farther around itself and turns whiter in Roblox.
 crypt	kit\|(Flags|Tiles|Steps)	*	The floor beside a lamp. Rough stone sparkles a little more in ours, and the plain joints take part in it.
@@ -38,12 +38,12 @@ crypt	kit\|DeadBones	*	Bones in the wall. Many small shadows, each off by a hair
 crypt	^Masonry	*	Walls and vaults. The edge of a lamp's shadow is softer in Roblox and the light of far lamps a hair weaker.
 crypt	^$	*	Many small things, each off by a hair: nothing one would notice.
 depot	Neon	*	The plain before the horizon. Roblox's haze over it is a little lighter and less blue.
-depot	Concrete	*	The ground. Its grain is a picture of Roblox's own, which may not be copied, so ours is plain.
+depot	Concrete	*	The ground. Roblox lays the grain of its own concrete anew each time, even Studio and the app differ; ours is plain so far.
 depot	Army/	*	A soldier or a car seen from above. The sun shines a little otherwise on its corners.
 depot	^Block SmoothPlastic	*	The haze before far houses is off by a hair.
 racer 6	^the sky	*	The sky at the horizon. Its haze is a hair redder in Roblox.
 racer 6	SmoothPlastic	*	Sea, sails and pier from high above. Roblox draws the shadows of thin things otherwise.
-racer	Concrete	*	The road under the car. Roblox's grain may not be copied.
+racer	Concrete	*	The road under the car. Roblox lays the grain of its own concrete anew each time; ours is plain so far.
 racer	^the sky	*	The sky. Its haze is a little redder toward one side in Roblox.
 racer	SmoothPlastic	*	Shadows on the stand and the flags. Those of small things far away are fainter and have holes in Roblox.
 flight	^the sky	*	The sky far above. It is a little paler in Roblox.

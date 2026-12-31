@@ -6,6 +6,7 @@ Each spot says whose dots they are, if ours was drawn with `LOOK_WHOSE=1`, and w
 another color, or of another shape there."""
 import collections, os, re
 import numpy as np
+import look
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -156,10 +157,10 @@ def sheet(real, ours, spots, title, out):
 
 def pairs(real, ours):
     """The views that both folders have, with their files."""
-    for name in sorted((f[:-4] for f in os.listdir(ours) if re.fullmatch(r"\w+\.(jpg|png)", f)), key=lambda n: (len(n), n)):
+    for name in sorted({f[:-4] for f in os.listdir(ours) if re.fullmatch(r"\w+\.(jpg|png)", f)}, key=lambda n: (len(n), n)):
         there = next((os.path.join(real, name + end) for end in (".png", ".jpg") if os.path.exists(os.path.join(real, name + end))), None)
         if there:
-            yield name, there, next(os.path.join(ours, name + end) for end in (".jpg", ".png") if os.path.exists(os.path.join(ours, name + end)))
+            yield name, there, next(os.path.join(ours, name + end) for end in (".png", ".jpg") if os.path.exists(os.path.join(ours, name + end)))
 
 
 def folder(real, ours, out, skip=()):
@@ -184,7 +185,8 @@ def theirs(game):
     rows = [line.rstrip("\n").split("\t") for line in open(THEIRS) if line.strip() and line[0] != "#"]
     if bad := [row for row in rows if len(row) != 4 or row[2] not in ("square", "whole")]:
         raise SystemExit(f"tools/look/theirs.tsv: {bad[0]} has to be a game, whose dots, square or whole, and why.")
-    return [(whose, how) for which, whose, how, _ in rows if which in ("*", game)]
+    here = {"^the sky$"} if any("/sky/" in one for one in look.brought()) else set()  # with Roblox's own sky at hand, its clouds are ours to get right
+    return [(whose, how) for which, whose, how, _ in rows if which in ("*", game) and whose not in here]
 
 
 BUTTON = (0, 0, 190, 70)        # Roblox's own, at the top left of the app's pictures: how far it goes in 2560 x 1440

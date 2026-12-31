@@ -411,7 +411,8 @@ def measure(out, keep=None):
     for n in cards:
         # The ground begins its pictures at another place at each corner, and nobody knows where: only its light can be right.
         size = (32, 18) if 55 <= n < 100 else (640, 360)
-        real, mine = (Image.open(os.path.join(folder, f"{n}.jpg")).convert("RGB").resize(size, Image.BOX) for folder in (here, out))
+        own = next(os.path.join(out, f"{n}{end}") for end in (".png", ".jpg") if os.path.exists(os.path.join(out, f"{n}{end}")))
+        real, mine = (Image.open(path).convert("RGB").resize(size, Image.BOX) for path in (os.path.join(here, f"{n}.jpg"), own))
         off[str(n)] = round(float(np.abs(np.asarray(real, float) - np.asarray(mine, float)).mean()) / 2.55, 2)
     was = json.load(open(limits)) if os.path.exists(limits) else {}
     print(" ".join(f"{n}:{v:.2f}" for n, v in off.items()))
@@ -632,6 +633,8 @@ def main():
         page(*rest)
     elif what == "off" and len(rest) == 3:
         import spots
+        # Two numbers are only the same comparison if both were drawn with these or both without.
+        print(f"{'With' if look.brought() else 'Without'} Roblox's own pictures ({look.THEIRS})")
         for name, dots, fair in (told := spots.off(*rest)):
             print(f"{rest[0]} {name}: {dots:.2f} % off, {fair:.2f} % without what only Roblox can have")
         print(f"{rest[0]}: {sum(t[1] for t in told) / len(told):.3f} % and {sum(t[2] for t in told) / len(told):.3f} % in the mean")

@@ -6,7 +6,7 @@ use crate::scene::{
 };
 use crate::shapes::{self, Corner, Shape, Shapes};
 use crate::skies::{AIRED, WASHED, aired, light_around, of_the_template, turned, without_pictures};
-use crate::stack::{LONG, Stack, Worn, long_of, of_sky, sized, steps};
+use crate::stack::{Bumped, LONG, Of, Stack, Worn, long_of, of_sky, sized, steps};
 use crate::tune::Tune;
 use crate::words::Words;
 use bytemuck::{Pod, Zeroable};
@@ -393,10 +393,10 @@ fn open_grains(paths: &[String]) -> Vec<Option<RgbaImage>> {
 }
 
 /// Bumps, how rough something is and how much of a metal, as a `.glb` says it: its green, and its blue times a number.
-fn of_file(bumps: Option<&RgbaImage>, rough: Option<&RgbaImage>, metal: f32) -> RgbaImage {
+fn of_file(bumps: Option<&RgbaImage>, rough: Option<&RgbaImage>, metal: f32) -> Bumped {
     let long = long_of([bumps, rough]);
     let [bumps, rough] = [bumps, rough].map(|p| p.cloned().map(|p| sized(p, long)));
-    RgbaImage::from_fn(long, long, |x, y| {
+    let all = RgbaImage::from_fn(long, long, |x, y| {
         let [a, b] = bumps.as_ref().map_or([128, 128], |p| {
             let p = p.get_pixel(x, y).0;
             [p[0], p[1]]
@@ -405,15 +405,16 @@ fn of_file(bumps: Option<&RgbaImage>, rough: Option<&RgbaImage>, metal: f32) -> 
             .as_ref()
             .map_or([255, 255, 0, 255], |p| p.get_pixel(x, y).0);
         image::Rgba([a, b, r, (m as f32 * metal) as u8])
-    })
+    });
+    (all, bumps)
 }
 
 /// Bumps, how rough and how much of a metal, in one picture. What has no bumps is no metal, whatever its picture says.
-fn packed([bumps, rough, metal]: [Option<RgbaImage>; 3]) -> RgbaImage {
+fn packed([bumps, rough, metal]: [Option<RgbaImage>; 3]) -> Bumped {
     let metal = metal.filter(|_| bumps.is_some());
     let long = long_of([&bumps, &rough, &metal].map(Option::as_ref));
     let [bumps, rough, metal] = [bumps, rough, metal].map(|p| p.map(|p| sized(p, long)));
-    RgbaImage::from_fn(long, long, |x, y| {
+    let all = RgbaImage::from_fn(long, long, |x, y| {
         let of = |p: &Option<RgbaImage>, k: usize, usual: u8| {
             p.as_ref().map_or(usual, |p| p.get_pixel(x, y).0[k])
         };
@@ -423,7 +424,8 @@ fn packed([bumps, rough, metal]: [Option<RgbaImage>; 3]) -> RgbaImage {
             of(&rough, 0, 255),
             of(&metal, 0, 0),
         ])
-    })
+    });
+    (all, bumps)
 }
 
 fn material_of(name: &str) -> f32 {
@@ -636,7 +638,7 @@ impl Drawer {
             whats: Default::default(),
         });
         let mut pictures: Vec<RgbaImage> = vec![];
-        let mut roughs: Vec<RgbaImage> = vec![];
+        let mut roughs: Vec<Bumped> = vec![];
         for model in models {
             let model = model?;
             // A picture serves many shapes, and is either seen or says how rough something is.
@@ -674,26 +676,28 @@ impl Drawer {
                 }
             }
         }
-        let stack = |list: Vec<RgbaImage>, light, cube| {
-            let mut to = Stack::new(&device, light, cube, list.len() as u32, LONG);
-            to.add(&device, &queue, steps(list, light, LONG));
+        let stack = |list: Vec<RgbaImage>, of, cube| {
+            let mut to = Stack::new(&device, of == Of::Colors, cube, list.len() as u32, LONG);
+            let list = list.into_iter().map(|p| (p, None)).collect();
+            to.add(&device, &queue, steps(list, of, LONG));
             to
         };
         let [colors, bumps, roughs_] = three;
         let grains = [
-            stack(colors, true, false),
-            stack(bumps, false, false),
-            stack(roughs_, false, false),
+            stack(colors, Of::Colors, false),
+            stack(bumps, Of::Ground, false),
+            stack(roughs_, Of::Numbers, false),
         ];
         let [mut worn_colors, mut worn_bumps] =
             [true, false].map(|light| Worn::new(&device, light));
+        let pictures = pictures.into_iter().map(|p| (p, None)).collect();
         let colored = worn_colors.add(&device, &queue, pictures);
         let bumped = worn_bumps.add(&device, &queue, roughs);
         for shape in shapes.values_mut() {
             shape.picture = shape.picture.map(|p| colored[p] as usize);
             shape.rough = shape.rough.map(|r| bumped[r] as usize);
         }
-        let sky = stack(vec![], true, true);
+        let sky = stack(vec![], Of::Colors, true);
         let aired = device.create_texture(&wgpu::TextureDescriptor {
             label: None,
             size: wgpu::Extent3d {
@@ -817,7 +821,7 @@ impl Drawer {
             let picture = own.or_else(|| flies::own("smoke_main"));
             let layer = picture.map(|picture| {
                 self.worn_colors
-                    .add(&self.device, &self.queue, vec![picture])[0]
+                    .add(&self.device, &self.queue, vec![(picture, None)])[0]
             });
             self.colored.insert(name.clone(), layer);
         }
@@ -860,7 +864,7 @@ impl Drawer {
         let mut read = open_all(&paths).into_iter();
         let own: Vec<_> = colors.iter().map(|_| read.next().flatten()).collect();
         let there: Vec<bool> = own.iter().map(Option::is_some).collect();
-        let own = own.into_iter().flatten().collect();
+        let own = own.into_iter().flatten().map(|p| (p, None)).collect();
         let mut layers = self
             .worn_colors
             .add(&self.device, &self.queue, own)
@@ -973,7 +977,7 @@ impl Drawer {
                     self.missing.insert(format!("the screen {k}"), 1);
                     continue;
                 };
-                let made = steps(vec![picture], true, LONG);
+                let made = steps(vec![(picture, None)], Of::Screens, LONG);
                 let to = &mut self.worn_colors.small;
                 match self.screens.get_mut(k) {
                     Some(one) => {
@@ -1019,7 +1023,9 @@ impl Drawer {
         let known = self
             .materials
             .get(&part.variant)
-            .or_else(|| self.materials.get(&shape.look));
+            .or_else(|| self.materials.get(&shape.look))
+            // Roblox's own, where the machine has its pictures (`look.py`, THEIRS).
+            .or_else(|| self.materials.get(&part.material));
         if part.material == "Neon" {
             Vec4::new(3., 0., 1., rough)
         } else if let (Some([light, bright]), Some((Some(layer), _))) =
