@@ -406,3 +406,28 @@ test("a shooter who steps aside or back, turns round or kneels has a foot on the
         expect(hops <= 3)
     }
 }
+
+test("who halts from a run doesn't hang in the air before he brakes") {
+    var most = 0
+
+    -- Whatever moment of his stride he lets go at.
+    for late in 0..7 {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        var hangs = 0
+
+        for i in 1..200 {
+            let runs = i < 90 + late * 6
+            walk(near.body, ground, WalkHands(there: true, walk: if runs { Vector2(0, 1) } else { Vector2.zero }, run: runs), how.walking, Limits())
+            let pose = draw_body(figure, Stance(feet: near.body.at, near: near, how: how), ground, 1 / 60)
+            let low = |ball: int| math.min(pose.joints[ball].Position.Y, pose.joints[ball - 1].Position.Y - 0.07 * METRE)
+            let slows = not runs and near.body.velocity.Magnitude > 0.1 * METRE
+            hangs = if slows and math.min(low(BALLS[1]), low(BALLS[2])) > 0.04 * METRE { hangs + 1 } else { 0 }
+            most = math.max(most, hangs)
+        }
+    }
+
+    print("in the air for {most} frames of 60 in a second at most, as he brakes")
+    expect(most <= 8)
+}
