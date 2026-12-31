@@ -102,6 +102,7 @@ return function(S, letters, read_letters: () -> any)
 				end
 			end
 			font.high = high
+			font.above = tonumber(string.match(` {letters.above}`, ` {name} (%d+)`))
 			read_off(font, letters.sizes[name])
 			read_nearer(font, letters.beside[name])
 			font.halves = string.find(` {letters.halves} `, ` {name} `, 1, true) ~= nil
@@ -316,7 +317,7 @@ return function(S, letters, read_letters: () -> any)
 	end
 	-- How wide a sign counts that nobody knows, or of which only `wide` is known.
 	local function guessed(sign, size: number, wide: number?): number
-		odd.sign = odd.sign or sign.text
+		odd.sign = odd.sign or `"{sign.text}" is`
 		if sign.code == 0xAD or sign.code >= 0x200B and sign.code <= 0x200F or sign.code >= 0x2028 and sign.code <= 0x202E or sign.code == 0x2060 or sign.code == 0xFEFF then
 			return 0 -- They show nothing. Whether a line breaks at one nobody asked.
 		end
@@ -399,70 +400,213 @@ return function(S, letters, read_letters: () -> any)
 		return at, ends
 	end
 
-	-- A rich text as runs of one look. Roblox shows the tags of a text it can't read as they are.
-	local function runs_of(text: string, rich: boolean)
-		local pieces = if rich and string.find(text, "[<&]") then S.marked(text) else nil
-		if pieces == nil then
-			return { { text = text } }
+	-- Which font of `Enum.Font` each weight of a family is, from 100 to 900, and behind the line the same slanted; a name alone
+	-- is all of them. "?": its letters have widths of their own, which nobody has asked yet (0.753, 2026-12-31).
+	local FACES = {
+		AccanthisADFStd = "Bodoni", AmaticSC = "AmaticSC AmaticSC AmaticSC AmaticSC AmaticSC ? ? ? ?",
+		Arimo = "Arial Arial Arial Arial ? ? ArialBold ArialBold ArialBold | ? ? ? ? ? ? ArialBold ArialBold ArialBold",
+		Balthazar = "Fantasy", Bangers = "Bangers", BuilderExtended = "?", BuilderMono = "?",
+		BuilderSans = "? BuilderSans ? BuilderSans BuilderSansMedium ? BuilderSansBold BuilderSansExtraBold BuilderSansBold | BuilderSans BuilderSans BuilderSans BuilderSans BuilderSans BuilderSansBold BuilderSansBold BuilderSansBold BuilderSansBold",
+		ComicNeueAngular = "Cartoon", Creepster = "Creepster", DenkOne = "DenkOne", Fondamento = "Fondamento | ?",
+		FredokaOne = "FredokaOne", GothamSSm = "? ? ? Gotham GothamMedium ? GothamBold ? GothamBlack | ?",
+		GrenzeGotisch = "? ? ? GrenzeGotisch ? ? ? ? ? | GrenzeGotisch GrenzeGotisch GrenzeGotisch GrenzeGotisch GrenzeGotisch ? ? ? ?",
+		Guru = "Garamond", HighwayGothic = "Highway", Inconsolata = "Code", IndieFlower = "IndieFlower",
+		JosefinSans = "? ? ? JosefinSans ? ? ? ? ? | ?",
+		Jura = "Jura Jura ? Jura ? ? ? ? ? | Jura Jura Jura Jura Jura ? ? ? ?",
+		Kalam = "Kalam Kalam ? Kalam Kalam ? ? ? ? | Kalam Kalam Kalam Kalam Kalam ? ? ? ?",
+		LegacyArial = "Legacy Legacy Legacy Legacy Legacy LegacyBold LegacyBold LegacyBold LegacyBold",
+		LegacyArimo = "Arial Arial Arial Arial Arial ArialBold ArialBold ArialBold ArialBold", LuckiestGuy = "LuckiestGuy",
+		Merriweather = "Merriweather Merriweather ? Merriweather Merriweather ? ? ? ? | ?", Michroma = "Michroma",
+		Nunito = "Nunito ? ? Nunito Nunito ? ? ? ? | ?",
+		Oswald = "Oswald ? ? Oswald ? ? ? ? ? | Oswald Oswald Oswald Oswald Oswald ? ? ? ?",
+		PatrickHand = "PatrickHand", PermanentMarker = "PermanentMarker", PressStart2P = "Arcade",
+		Roboto = "? Roboto ? Roboto ? ? ? ? ? | ?",
+		RobotoCondensed = "RobotoCondensed RobotoCondensed ? RobotoCondensed RobotoCondensed ? ? ? ? | ?",
+		RobotoMono = "RobotoMono | ?", RomanAntique = "Antique",
+		Sarpanch = "Sarpanch Sarpanch Sarpanch Sarpanch ? ? ? ? ? | Sarpanch Sarpanch Sarpanch Sarpanch Sarpanch ? ? ? ?",
+		SourceSansPro = "SourceSans ? SourceSansLight SourceSans SourceSans SourceSansSemibold SourceSansBold SourceSansBold ? | SourceSansItalic ? ? SourceSansItalic SourceSansItalic ? ? ? ?",
+		SpecialElite = "SpecialElite", TitilliumWeb = "TitilliumWeb ? ? TitilliumWeb TitilliumWeb ? ? ? ? | ?",
+		Ubuntu = "Ubuntu Ubuntu ? Ubuntu ? ? ? ? ? | ?", Zekton = "SciFi",
+	}
+	FACES.Arial, FACES.Montserrat = FACES.Arimo, FACES.GothamSSm
+	local WEIGHTS = { thin = 1, extralight = 2, light = 3, regular = 4, medium = 5, semibold = 6, bold = 7, extrabold = 8, heavy = 9 }
+
+	-- What letters' widths a run of text takes when nobody asked for them: what is said of it, and between which shares of
+	-- the guess they lie.
+	local function not_asked(run, says: string, low: number, high: number)
+		run.odd = run.odd or { says, low, high }
+	end
+	-- The old font, which a label has that was given none, is Arial half as large again as its size says.
+	local function named(run, font: string)
+		run.font, run.larger = font, 1
+		if font == "Legacy" or font == "LegacyBold" then
+			run.font, run.larger = if font == "Legacy" then "Arial" else "ArialBold", 1.5
 		end
-		local runs, looks = {}, { {} }
+	end
+	-- The font of a family's weight, from 1 to 9. If nobody asked how wide it is, the nearest that is known stands for it.
+	local function set_face(run, family: string, weight: number, slanted: boolean)
+		local short = string.match(family, "^rbxasset://fonts/families/(.+)%.json$") or family
+		local rows = string.split(FACES[short] or "?", " | ")
+		local function of(row: string, at: number): string?
+			local all = string.split(row, " ")
+			local font = all[if #all == 1 then 1 else at]
+			return if font ~= "?" then font else nil
+		end
+		local row = if slanted and rows[2] then rows[2] else rows[1]
+		local font = of(row, weight)
+		if font == nil then
+			local far = FACES[short] == nil
+			not_asked(run, `the letters of {short} {weight}00{if slanted then " slanted" else ""} are`, if far then 0.4 else 0.8, if far then 2.5 else 1.25)
+			for _, near in { row, rows[1] } do
+				for off = 0, 8 do
+					font = font or of(near, weight - off) or of(near, weight + off)
+				end
+			end
+		end
+		named(run, font or (if short == "BuilderExtended" then "BuilderSansBold" elseif short == "BuilderMono" then "Code" else "SourceSans"))
+	end
+
+	-- A rich text as runs of one look. Roblox shows the tags of a text it can't read as they are.
+	-- What a mark says of the font (0.753, 2026-12-31): `family` changes only that and wins over `face`, which brings its own
+	-- weight too, unless a mark around it or its own `weight` named one. What is slanted stays so. A `size` is the text's own,
+	-- also in one that fills its box: there it keeps its share of `TextSize`.
+	local function runs_of(x, text: string)
+		local pieces = if x.RichText and string.find(text, "[<&]") then S.marked(text) else nil
+		local known = x.Font ~= S.Enum.Font.Unknown
+		if pieces == nil then
+			local run: any = { text = text }
+			if known then
+				named(run, x.Font.Name)
+			else
+				set_face(run, x.FontFace.Family, x.FontFace.Weight.Value // 100, x.FontFace.Style ~= S.Enum.FontStyle.Normal)
+			end
+			return { run }
+		end
+		local first = { family = x.FontFace.Family, weight = x.FontFace.Weight.Value // 100, slanted = x.FontFace.Style ~= S.Enum.FontStyle.Normal }
+		local runs, looks = {}, { first :: any }
 		for _, piece in pieces do
 			local look = looks[#looks]
 			if piece == false then
 				table.remove(looks)
 			elseif type(piece) == "string" then
-				table.insert(runs, { text = piece, color = look.color, bold = look.bold, italic = look.italic })
+				local run: any = { text = piece, color = look.color, bold = look.bold, italic = look.italic, size = look.size }
+				if known and look.family == first.family and look.weight == first.weight and look.slanted == first.slanted then
+					named(run, x.Font.Name)
+				else
+					set_face(run, look.family, look.weight, look.slanted)
+				end
+				if look.small or look.large then
+					if look.small or string.find(piece, "[\128-\255]") then
+						not_asked(run, if look.small then "small capitals (`<sc>`) are" else `"{piece}" is in capitals`, 0.7, 1.25)
+					end
+					run.text = string.upper(piece)
+				end
+				table.insert(runs, run)
 			else
 				look = table.clone(look)
 				local name, says = piece[1], piece[2]
-				look.color = name == "font" and says.color or look.color
-				look.bold = look.bold or name == "b"
-				look.italic = look.italic or name == "i"
+				if name == "font" then
+					look.color, look.size = says.color or look.color, tonumber(says.size) or look.size
+					if says.weight then
+						look.weight, look.told = WEIGHTS[string.lower(says.weight)] or tonumber(string.match(says.weight, "%d+")) :: number // 100, true
+					end
+					if says.face then
+						local face = S.Font.fromEnum(S.Enum.Font[says.face])
+						look.family, look.weight, look.told = face.Family, if look.told then look.weight else face.Weight.Value // 100, true
+						look.slanted = look.slanted or face.Style ~= S.Enum.FontStyle.Normal
+					end
+					look.family = says.family or look.family
+				elseif name == "b" then
+					look.bold, look.weight, look.told = true, 7, true
+				elseif name == "i" then
+					look.italic, look.slanted = true, true
+				end
+				look.large = look.large or name == "uc" or name == "uppercase"
+				look.small = look.small or name == "sc" or name == "smallcaps"
 				table.insert(looks, look)
 			end
 		end
-		return runs
+		return if #runs == 0 then { { text = "", font = "SourceSans", larger = 1 } :: any } else runs
 	end
 
-	-- What `<b>` and `<i>` make of a font that has more than one weight; the others keep their letters' widths. An italic
-	-- one is either plain or bold (0.753, 2026-12-31).
-	local BOLD = {
-		Arial = "ArialBold", Arimo = "ArimoBold", SourceSans = "SourceSansBold", SourceSansLight = "SourceSansBold",
-		SourceSansItalic = "SourceSansBold", SourceSansSemibold = "SourceSansBold", Gotham = "GothamBold", GothamMedium = "GothamBold",
-		GothamBlack = "GothamBold", BuilderSans = "BuilderSansBold", BuilderSansMedium = "BuilderSansBold", BuilderSansExtraBold = "BuilderSansBold",
-	}
-	local ITALIC = {
-		SourceSansLight = "SourceSansItalic", SourceSansSemibold = "SourceSansBold", GothamMedium = "Gotham", GothamBlack = "GothamBold",
-		BuilderSansMedium = "BuilderSans", BuilderSansExtraBold = "BuilderSansBold",
-	}
 	-- A text that is a thousandth of a pixel wider than its box doesn't find room (0.753, 2026-12-31). This is what sums lose.
 	local A_HAIR = 0.0001
 
 	-- The text of runs broken into lines no wider than `room`: at spaces, and inside a word only when it alone is wider.
 	-- Each line is a list of pieces with their looks.
 	-- `box`: how wide the label is, where nothing breaks its text.
-	local function broken(runs, font_name: string, size: number, rich: boolean, room: number?, box: number?)
+	-- Each run's `drawn` is its size, and `up` how much of that lies above the line its letters stand on, by its font for a size
+	-- one higher. What goes further up than the runs before it makes the line as much higher; of what goes further down only
+	-- the size counts. A line with nothing on it is as high as the run whose new line ends it (0.753, 2026-12-31).
+	-- It gives the lines, the width of the widest and whether a word was cut. `LineHeight` counts for the last line too when a
+	-- rich text's last spaces find no room on it, which is `over`.
+	local function broken(runs, rich: boolean, room: number?, box: number?)
 		local lines = {}
-		local line = { wide = 0, pieces = {} }
+		local line = { wide = 0, pieces = {}, up = 0, tall = 0 }
 		local widest = 0
 		local cut = false
-		local gap, spaces = 0, 0 -- how wide the spaces at the end of the line so far are, and how many
+		local gap, spaces = 0, {} -- how wide the spaces at the end of the line so far are, together and each
 		local before = 0 -- how wide those before its last word are
 		local begins = true -- whether this line begins a paragraph
 		local tail = false -- whether the end of a word that was cut stands on it
 		-- Roblox swallows the spaces a rich text's paragraph begins with, where the line before it ends such a word. When no
 		-- more follows, there is no line either (0.753, 2026-12-31).
 		local swallows, swallowed = false, false
-		local function put(run, text: string, wide: number)
-			text = if string.find(text, BOX, 1, true) then string.gsub(text, BOX, "□") else text
-			local last = line.pieces[#line.pieces]
-			if last ~= nil and last.run == run then
-				last.text ..= text
-				last.wide += wide
-			else
-				table.insert(line.pieces, { run = run, text = text, wide = wide })
+		local up, tall = 0, 0 -- how high the line was before its last space
+		local came = 1 -- behind the last letter that was read
+		-- The runs as one text: a word goes on from one to the next. `at` and `ends` are those of `measured`, `at_run` where each
+		-- run begins.
+		local text, at, ends, at_run = "", {}, {}, {}
+		for n, run in runs do
+			local font = font_of(run.font)
+			run.up = math.round((run.drawn + 1) * font.above / font.high)
+			local own, own_ends = measured(run.text, font, run.drawn)
+			if run.odd and run.text ~= "" then
+				odd.sign = odd.sign or run.odd[1]
+				-- Each letter gets whole pixels: at a small size that alone may be half a pixel for each.
+				for i, wide in if odd.as then own else {} do
+					own[i] = if odd.as == 0 then math.max(0, math.floor(wide * run.odd[2] - (i - 1) / 2)) else math.ceil(wide * run.odd[3] + (i - 1) / 2)
+				end
 			end
-			line.wide += wide
+			at_run[n] = #text + 1
+			if n == 1 then
+				text, at, ends = run.text, own, own_ends
+			else
+				local off, wide = #text, at[#text + 1]
+				for i, x in own do
+					at[off + i] = wide + x
+				end
+				for i, stop in own_ends do
+					ends[off + i] = off + stop
+				end
+				text ..= run.text
+			end
+		end
+		local nth = 1 -- the run that was put last
+		-- Puts what stands from one byte to before another on the line, or `as` in its place.
+		local function put(from: number, to: number, as: string?)
+			while from < to do
+				while nth < #runs and at_run[nth + 1] <= from do
+					nth += 1
+				end
+				local run, stop = runs[nth], math.min(to, at_run[nth + 1] or to)
+				local part, wide = as or string.sub(text, from, stop - 1), at[stop] - at[from]
+				part = if string.find(part, BOX, 1, true) then string.gsub(part, BOX, "□") else part
+				local last = line.pieces[#line.pieces]
+				if last ~= nil and last.run == run then
+					last.text ..= part
+					last.wide += wide
+				else
+					table.insert(line.pieces, { run = run, text = part, wide = wide })
+				end
+				line.wide += wide
+				if run.up > line.up then
+					line.up, line.tall = run.up, run.up + math.max(line.tall - line.up, run.drawn - run.up)
+				else
+					line.tall = math.max(line.tall, run.drawn)
+				end
+				from = stop
+			end
 		end
 		-- The spaces where Roblox breaks a line count for nothing. Others count: those before a new line, those before a word
 		-- that is cut (`cut`), and those at the text's end where they find room too, or not even the letters do. The last holds
@@ -474,80 +618,93 @@ return function(S, letters, read_letters: () -> any)
 			local counts = cut or ends == "\n" or ends ~= nil and (line.wide <= wall + A_HAIR or line.wide - last > wall + A_HAIR)
 			line.ink = line.wide - (if ends then last else gap)
 			if rich and gap > 0 and room ~= nil then
-				local one = gap / spaces
 				line.ink = line.wide - gap
-				line.ink += one * math.clamp((wall - line.ink + A_HAIR) // one, 0, if ends then spaces else spaces - 1)
+				for n, one in spaces do
+					if line.ink + one > wall + A_HAIR or not ends and n == #spaces then
+						break
+					end
+					line.ink += one
+				end
 			elseif rich or counts then
 				line.ink = line.wide
 			end
 			line.blank = ends == nil and not cut and gap > 0 and gap == line.wide
+			-- The space where a line is broken doesn't make it higher.
+			if not ends and gap > 0 and tall > 0 then
+				line.up, line.tall = up, tall
+			end
+			if line.tall == 0 then
+				while nth < #runs and at_run[nth + 1] < came do
+					nth += 1
+				end
+				line.tall = runs[nth].drawn
+			end
 			widest = math.max(widest, line.ink)
 			table.insert(lines, line)
-			line = { wide = 0, pieces = {} }
-			gap, spaces, before, tail = 0, 0, 0, false
+			line = { wide = 0, pieces = {}, up = 0, tall = 0 }
+			gap, spaces, before, tail = 0, {}, 0, false
 			begins = ends ~= nil
 		end
-		for _, run in runs do
-			local font = font_of(run.bold and BOLD[font_name] or run.italic and ITALIC[font_name] or font_name)
-			local at, ends = measured(run.text, font, size)
-			for from, part, space, next in string.gmatch(run.text .. "\0", "()([^%s%z]*)([%s%z]?)()") do
-				if part ~= "" then
-					local wide = at[from + #part] - at[from]
-					local too_long = room ~= nil and wide > room + A_HAIR
-					if room ~= nil and line.wide > 0 and line.wide + wide > room + A_HAIR then
-						-- Roblox goes back to the last space from the letter that finds no room any more, unless that letter
-						-- wouldn't find room on the next line either, with those of its word before it (0.753, 2026-12-31).
-						-- In a rich text it always does.
-						local to = ends[from] or from + 1
-						while to < from + #part and line.wide + at[to] - at[from] <= room + A_HAIR do
-							to = ends[to] or to + 1
-						end
-						if rich or at[to] - at[from] <= room + A_HAIR then
-							finish()
-						end
+		for from, part, space, next in string.gmatch(text .. "\0", "()([^%s%z]*)([%s%z]?)()") do
+			came = next
+			local to = from + #part
+			if part ~= "" then
+				local wide = at[to] - at[from]
+				local too_long = room ~= nil and wide > room + A_HAIR
+				if room ~= nil and line.wide > 0 and line.wide + wide > room + A_HAIR then
+					-- Roblox goes back to the last space from the letter that finds no room any more, unless that letter
+					-- wouldn't find room on the next line either, with those of its word before it (0.753, 2026-12-31).
+					-- In a rich text it always does.
+					local till = ends[from] or from + 1
+					while till < to and line.wide + at[till] - at[from] <= room + A_HAIR do
+						till = ends[till] or till + 1
 					end
-					if too_long then
-						cut = true
-						local i = from
-						while i < from + #part do
-							local stop = ends[i] or i + 1
-							local one = at[stop] - at[i]
-							-- Where a paragraph's first letter is wider than the room, an empty line comes before it, and in a
-							-- rich text before each such word.
-							if (line.wide > 0 or begins or rich and i == from) and line.wide + one > room + A_HAIR then
-								finish(nil, true)
-							end
-							put(run, string.sub(run.text, i, stop - 1), one)
-							gap, spaces, before, tail = 0, 0, 0, true
-							i = stop
-						end
-					else
-						put(run, part, wide)
-						before = gap
-					end
-					gap, spaces = 0, 0
-				end
-				if space == "\n" then
-					-- A rich text's spaces that find no room begin a line of their own.
-					if rich and room ~= nil and gap > 0 and line.wide > room + A_HAIR then
+					if rich or at[till] - at[from] <= room + A_HAIR then
 						finish()
 					end
-					swallows = rich and (tail or swallows and #line.pieces == 0 and not swallowed)
-					swallowed = false
-					finish("\n")
-				elseif swallows and begins and #line.pieces == 0 and space ~= "" and space ~= "\0" then
-					swallowed = true
-				elseif space ~= "" and space ~= "\0" then
-					local wide = at[next] - at[next - 1]
-					put(run, " ", wide)
-					gap += wide
-					spaces += 1
 				end
+				if too_long then
+					cut = true
+					local i = from
+					while i < to do
+						local stop = ends[i] or i + 1
+						-- Where a paragraph's first letter is wider than the room, an empty line comes before it, and in a
+						-- rich text before each such word.
+						if (line.wide > 0 or begins or rich and i == from) and line.wide + at[stop] - at[i] > room + A_HAIR then
+							finish(nil, true)
+						end
+						put(i, stop)
+						gap, spaces, before, tail = 0, {}, 0, true
+						i = stop
+					end
+				else
+					put(from, to)
+					before = gap
+				end
+				gap, spaces = 0, {}
+			end
+			if space == "\n" then
+				-- A rich text's spaces that find no room begin a line of their own, if no mark stands behind them.
+				if rich and room ~= nil and gap > 0 and line.wide > room + A_HAIR and not table.find(at_run, next - 1) then
+					finish()
+				end
+				swallows = rich and (tail or swallows and #line.pieces == 0 and not swallowed)
+				swallowed = false
+				finish("\n")
+			elseif swallows and begins and #line.pieces == 0 and space ~= "" and space ~= "\0" then
+				swallowed = true
+			elseif space ~= "" and space ~= "\0" then
+				up, tall = line.up, line.tall
+				put(next - 1, next, " ")
+				gap += at[next] - at[next - 1]
+				table.insert(spaces, at[next] - at[next - 1])
 			end
 		end
+		local over = rich and room ~= nil and gap > 0 and line.wide > room + A_HAIR
 		if not (swallows and swallowed and #line.pieces == 0) then
 			finish("")
 		end
+		lines[#lines].over = over
 		return lines, widest, cut
 	end
 
@@ -588,9 +745,9 @@ return function(S, letters, read_letters: () -> any)
 
 	local TEXT = { TextLabel = true, TextButton = true, TextBox = true }
 
-	-- Said of a sign that a server hasn't, though a player's Roblox may, or that nobody asked about.
-	function M.how_wide(sign: string): string
-		return `can't say how wide "{sign}" is on a player's screen`
+	-- Said of a sign that a server hasn't, though a player's Roblox may, or of what nobody asked about.
+	function M.how_wide(what: string): string
+		return `can't say how wide {what} on a player's screen`
 	end
 	-- Whether a text finds room, or nothing when that hangs on such a sign. Of a text that isn't wrapped only the width
 	-- counts, unless it is rich or grows, and a rich one's box counts as whole pixels wide, rounded up (0.753, 2026-12-31).
@@ -700,17 +857,16 @@ return function(S, letters, read_letters: () -> any)
 		end
 
 		-- A text's size as drawn, its lines, and the room it takes.
-		local function text_as(x, w: number, h: number, scale: number)
-			local face = if tostring(x.Font) == "Enum.Font.Unknown" then S.Font.nearest(x.FontFace) else x.Font
-			local font = string.gsub(tostring(face), "^Enum%.Font%.", "")
+		-- `stops`: where a text that isn't wrapped is too long for what it was measured at first.
+		local function text_as(x, w: number, h: number, scale: number, stops: number?)
 			if lost then
-				return { size = x.TextSize, lines = {}, wide = 0, high = 0, font = font, lead = 0, step = 0, boxes = {} }
+				return { size = x.TextSize, lines = {}, wide = 0, high = 0, font = "SourceSans", lead = 0, boxes = {} }
 			end
 			local text = x.Text
 			if x.ClassName == "TextBox" and text == "" then
 				text = x.PlaceholderText
 			end
-			local runs = runs_of(text, x.RichText)
+			local runs = runs_of(x, text)
 			local box_w = w
 			w = if x.RichText and w < math.huge then math.ceil(w - A_HAIR) else w
 			local boxes = {}
@@ -729,13 +885,36 @@ return function(S, letters, read_letters: () -> any)
 			local least = if bound then bound.MinTextSize else 1
 			local most = if bound then bound.MaxTextSize else 100
 			local line_high = x.LineHeight
-			-- The old font, which a label has that was given none, is Arial half as large again as `TextSize` and a
-			-- `UITextSizeConstraint` say. That constraint holds whatever a `UIScale` makes of the size
-			-- (0.753, 2026-12-30, `tests/screens/labels.luau`).
-			local larger = if font == "Legacy" then 1.5 else 1
-			font = if font == "Legacy" then "Arial" else font
+			-- The label's own font, and how much larger it is than its size says. A `UITextSizeConstraint` holds whatever a
+			-- `UIScale` makes of the size (0.753, 2026-12-30, `tests/screens/labels.luau`).
+			local own = {} :: any
+			if x.Font ~= S.Enum.Font.Unknown then
+				named(own, x.Font.Name)
+			else
+				set_face(own, x.FontFace.Family, x.FontFace.Weight.Value // 100, x.FontFace.Style ~= S.Enum.FontStyle.Normal)
+			end
+			local font, larger = own.font, own.larger
+			local mixed = false
+			for _, run in runs do
+				mixed = mixed or run.size ~= nil or run.font ~= font
+			end
+			-- Gives each run its size, where `size_at` says what becomes of a `TextSize`, and gives what becomes of `n` there.
+			-- In one that fills its box a mark's size keeps its share of `TextSize`, of `whole` before that was rounded down.
+			local function sized(n: number, size_at: (number, number, boolean?) -> number, whole: number?): number
+				for _, run in runs do
+					run.drawn = size_at(if run.size then (if x.TextScaled then run.size * (whole or n) / x.TextSize else run.size) else n, run.larger, run.size ~= nil)
+				end
+				return size_at(n, larger)
+			end
 			local function high_of(lines, size: number): number
-				return size + (#lines - 1) * size * line_high
+				local high, last = 0, lines[#lines]
+				if not mixed then
+					return (if last.over then size * line_high else size) + (#lines - 1) * size * line_high
+				end
+				for _, line in lines do
+					high += line.tall * (if line == last and not last.over then 1 else line_high)
+				end
+				return high
 			end
 			-- A wrapped text's lines past its box's end aren't drawn, nor is one of nothing but spaces before them.
 			local function cut_off(lines, size: number): (number, number)
@@ -755,12 +934,12 @@ return function(S, letters, read_letters: () -> any)
 					-- largest that finds room. It counts as if there were no `UIScale`, whose size is rounded down after its limits held it
 					-- (0.753, 2026-12-31).
 					local by = f32(scale)
-					local function size_at(n: number): number
+					local function size_at(n: number, larger: number): number
 						return math.max(1, math.floor(math.clamp(f32(n * by), least, if bound then math.max(least, most) else math.huge) * larger))
 					end
 					local function fits(n: number): boolean
-						local size = size_at(n)
-						local lines, wide = broken(runs, font, size, true, w)
+						local size = sized(math.floor(n), size_at, n)
+						local lines, wide = broken(runs, true, w)
 						local does = wide <= w + A_HAIR and high_of(lines, size) <= h + A_HAIR
 						if does then
 							best, best_lines, best_wide = size, lines, wide
@@ -770,13 +949,16 @@ return function(S, letters, read_letters: () -> any)
 					local from = x.TextSize + more_text
 					from = if bound then math.clamp(from * by, least, math.max(least, most)) / by else from
 					local low = if fits(from) then from + 1 else 1
-					local lines, wide = broken(runs, font, size_at(from), true)
-					local high = high_of(lines, size_at(from))
-					local up = 2 * from * math.sqrt(box_w * h / (wide * high))
-					best = if wide == 0 then size_at(from) elseif best_lines then best else size_at(1)
-					for _ = 1, if wide == 0 then 0 else 10 do
+					local size = sized(from, size_at)
+					local lines, wide = broken(runs, true)
+					local high = high_of(lines, size)
+					local up = 2 * from * math.sqrt(box_w * h / (math.max(wide, 1) * high))
+					-- Nothing but new lines only becomes larger, and nothing at all stays as it is.
+					local stays = wide == 0 and (best_lines == nil or #lines == 1)
+					best = if stays then size elseif best_lines then best else size_at(1, larger)
+					for _ = 1, if stays then 0 else 10 do
 						local middle = (low + up) / 2
-						if fits(math.floor(middle)) then
+						if fits(middle) then
 							low = middle
 						else
 							up = middle
@@ -789,7 +971,8 @@ return function(S, letters, read_letters: () -> any)
 					best = low
 					while low <= high do
 						local size = (low + high) // 2
-						local lines, wide, cut = broken(runs, font, size, false, w)
+						runs[1].drawn = size
+						local lines, wide, cut = broken(runs, false, w)
 						if not cut and high_of(lines, size) <= h + A_HAIR then
 							best, best_lines, best_wide, low = size, lines, wide, size + 1
 						else
@@ -799,36 +982,41 @@ return function(S, letters, read_letters: () -> any)
 				end
 				local left_out = 0
 				if best_lines == nil then
-					best_lines, best_wide = broken(runs, font, best, x.RichText, w)
+					sized(best, function()
+						return best
+					end)
+					best_lines, best_wide = broken(runs, x.RichText, w)
 					_, left_out = cut_off(best_lines, best)
 				end
-				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, step = best * line_high, left_out = left_out, boxes = boxes }
+				return { size = best, lines = best_lines, wide = best_wide, high = high_of(best_lines, best), font = font, lead = 0, left_out = left_out, boxes = boxes }
 			end
-			local size = math.floor(f32(f32(x.TextSize + more_text) * f32(scale)))
-			size = if bound then math.clamp(size, least, math.max(least, most)) else size
-			-- Under a `UIScale` a rich text's is divided by it and taken times it again, in 32 bits: 52 at 1.31 is 51.99999, and
-			-- what is behind the point falls away (0.753, 2026-12-31).
-			size = math.max(1, math.floor((if x.RichText then f32(f32(size / f32(scale)) * f32(scale)) else size) * larger))
-			local lines, wide = broken(runs, font, size, x.RichText, if x.TextWrapped and w < math.huge then w else nil, w)
+			local size = sized(x.TextSize, function(n, larger, its_own)
+				local size = math.floor(f32(f32(n + more_text) * f32(scale)))
+				size = if bound then math.clamp(size, least, math.max(least, most)) else size
+				-- Under a `UIScale` a rich text's is divided by it and taken times it again, in 32 bits: 52 at 1.31 is 51.99999, and
+				-- what is behind the point falls away. A size that a mark gave isn't (0.753, 2026-12-31).
+				return math.max(1, math.floor((if x.RichText and not its_own then f32(f32(size / f32(scale)) * f32(scale)) else size) * larger))
+			end)
+			local lines, wide = broken(runs, x.RichText, if x.TextWrapped and w < math.huge then w else nil, if x.TextTruncate == S.Enum.TextTruncate.None then stops or w else nil)
 			local high, left_out = high_of(lines, size), 0
 			if x.TextWrapped then
 				high, left_out = cut_off(lines, size)
 			end
-			return { size = size, lines = lines, wide = wide, high = high, font = font, lead = size - size / larger, step = size * line_high, left_out = left_out, boxes = boxes }
+			return { size = size, lines = lines, wide = wide, high = high, font = font, lead = size - size / larger, left_out = left_out, boxes = boxes }
 		end
 
 		-- `unsure`: a sign in it that nobody knows the width of. Then `least` and `most` are the same text as short and as long
 		-- as that may make it, and the text itself is a guess.
-		local function text_in(x, w: number, h: number, scale: number)
+		local function text_in(x, w: number, h: number, scale: number, stops: number?)
 			odd.sign, odd.as = nil, nil
-			local said: any = text_as(x, w, h, scale)
+			local said: any = text_as(x, w, h, scale, stops)
 			said.of = x
 			if odd.sign ~= nil then
 				said.unsure = odd.sign
 				odd.as = 0
-				said.least = text_as(x, w, h, scale)
+				said.least = text_as(x, w, h, scale, stops)
 				odd.as = 1.3
-				said.most = text_as(x, w, h, scale)
+				said.most = text_as(x, w, h, scale, stops)
 				odd.as = nil
 			end
 			return said
@@ -997,20 +1185,27 @@ return function(S, letters, read_letters: () -> any)
 			end
 			local single = once ~= nil
 			local once_w, once_h = flex ~= nil or once == "X", flex ~= nil or once == "Y"
-			if flex ~= nil and x.AutomaticSize ~= Enum.AutomaticSize.None and bare(x) then
-				-- One that nothing is in takes across the list its share of what its own padding leaves of the room.
-				local left, top, right, bottom = padding(x, w, h, inner)
-				wide = if flex == "Y" and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then udim(size.X, from_w - left - right, scale) * own else wide
-				high = if flex == "X" and x.AutomaticSize ~= Enum.AutomaticSize.X then udim(size.Y, from_h - top - bottom, scale) * own else high
-			elseif (once_w or once_h) and x.AutomaticSize ~= Enum.AutomaticSize.None and not bare(x) then
-				wide = if once_w and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then size.X.Offset * inner else wide
-				high = if once_h and x.AutomaticSize ~= Enum.AutomaticSize.X then size.Y.Offset * inner else high
-			end
 			local bound = bound_of(x)
 			local low_w, low_h, top_w, top_h = 0, 0, math.huge, math.huge
 			if bound ~= nil then
 				low_w, low_h = bound.MinSize.X * inner, bound.MinSize.Y * inner
 				top_w, top_h = bound.MaxSize.X * inner, bound.MaxSize.Y * inner
+			end
+			local words = flex ~= nil and #p.objects == 0 and #p.folders == 0 and TEXT[x.ClassName] and x.Text ~= ""
+			if flex ~= nil and x.AutomaticSize ~= Enum.AutomaticSize.None and (bare(x) or words) then
+				-- One that nothing is in takes across the list its share of what its own padding leaves of the room.
+				local left, top, right, bottom = padding(x, w, h, inner)
+				if flex == "Y" and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then
+					wide = udim(size.X, math.max(low_w / own, math.min(top_w / own, math.max(from_w, udim(size.X, from_w, scale)))) - left - right, scale) * own
+				end
+				if flex == "X" and x.AutomaticSize ~= Enum.AutomaticSize.X then
+					high = udim(size.Y, math.max(low_h / own, math.min(top_h / own, math.max(from_h, udim(size.Y, from_h, scale)))) - top - bottom, scale) * own
+				end
+			elseif (once_w or once_h) and x.AutomaticSize ~= Enum.AutomaticSize.None and not bare(x) then
+				wide = if once_w and x.AutomaticSize ~= Enum.AutomaticSize.Y and flexed_w == nil then size.X.Offset * inner else wide
+				high = if once_h and x.AutomaticSize ~= Enum.AutomaticSize.X then size.Y.Offset * inner else high
+			end
+			if bound ~= nil then
 				wide = math.max(low_w, math.min(wide, top_w))
 				high = math.max(low_h, math.min(high, top_h))
 			end
@@ -1019,7 +1214,7 @@ return function(S, letters, read_letters: () -> any)
 				local auto_w = auto ~= Enum.AutomaticSize.Y and flexed_w == nil
 				local auto_h = auto ~= Enum.AutomaticSize.X
 				-- What would make it smaller than its share does nothing.
-				local whole = in_cell or flex ~= nil and bare(x)
+				local whole = in_cell or flex ~= nil and (bare(x) or words)
 				if auto_w and size.X.Offset < 0 and not whole then
 					size = UDim2.new(size.X.Scale, 0, size.Y.Scale, size.Y.Offset)
 					wide = math.max(low_w, math.min(if once_w then 0 else udim(size.X, from_w, scale) * own, top_w))
@@ -1038,6 +1233,11 @@ return function(S, letters, read_letters: () -> any)
 				end
 				local left, top, right, bottom = padding(x, wide, high, inner)
 				local pad_w, pad_h = left + right, top + bottom
+				if words then
+					-- Of its own share it takes the room for its words too, where that is more.
+					room_w = math.max(room_w, udim(size.X, from_w, scale))
+					room_h = math.max(room_h, udim(size.Y, from_h, scale))
+				end
 				local far_w = (if auto_w then math.min(top_w, room_w * own) else wide) - pad_w
 				local far_h = (if auto_h then math.min(top_h, room_h * own) else high) - pad_h
 				-- What a share in it is a share of, at first: for sizes and gaps its own size as a share of the room, for a
@@ -1060,6 +1260,25 @@ return function(S, letters, read_letters: () -> any)
 					far_h = math.max(far_h, by.at_h)
 				end
 				by.item_w, by.item_h, by.room_w, by.room_h = far_w, far_h, far_w, far_h
+				-- Down a column that wraps or shares its room a text has room for all its lines, whatever becomes of it (0.753,
+				-- 2026-12-31, `tests/screens/chips.luau`).
+				if words and flex == "Y" and auto_h and not x.TextScaled then
+					by.room_h = math.huge
+				end
+				-- Along a row its own scale counts twice for the width of its words.
+				if words and flex == "X" and not auto_w then
+					by.room_w = (flexed_w or wide) * own - pad_w
+				end
+				-- And one that grows along a row is measured without its own scale first: that times the scale is where it ends,
+				-- if it isn't wrapped.
+				if words and flex == "X" and auto_w and own ~= 1 and x.TextWrapped then
+					local why = "can't say where the words of a wrapped label break that grows along a list which wraps or shares its room, with a `UIScale` of its own"
+					if not table.find(unsure, why) then
+						table.insert(unsure, why)
+					end
+				elseif words and flex == "X" and auto_w and own ~= 1 and not x.TextScaled then
+					by.stops = f32(math.max(text_in(x, far_w, math.huge, scale).wide + pad_w, wide / own, low_w / own) * own) - pad_w
+				end
 				-- Of the padding only what is no share counts for its size.
 				local least_l, least_t, least_r, least_b = padding(x, 0, 0, inner)
 				-- One that nothing is in doesn't grow by its padding either, unless it scrolls.
@@ -1102,8 +1321,8 @@ return function(S, letters, read_letters: () -> any)
 					ends_well(x, "X", wide, top_w, room_w * own, in_cell)
 				end
 				-- How thick the list takes it for leaves its own scale out.
-				wide = if flex == "Y" and auto_w then wide / own else wide
-				high = if flex == "X" and auto_h then high / own else high
+				wide = if flex == "Y" then wide / own else wide
+				high = if flex == "X" then high / own else high
 				if flex ~= nil and (auto_w and flex_ends(x, "X", flex) or auto_h and flex_ends(x, "Y", flex)) then
 					table.insert(unsure, "can't say how large something with an `AutomaticSize` becomes in a list that wraps or shares its room, when what is in it takes its size from it")
 				end
@@ -1115,7 +1334,20 @@ return function(S, letters, read_letters: () -> any)
 					room_w = if flex == "X" then nil else far_w, room_h = if flex == "Y" then nil else far_h,
 					in_w = if auto_w and flex ~= "X" then by.w else nil, in_h = if auto_h and flex ~= "Y" then by.h else nil,
 					needs_w = if auto_w then by.w else nil, needs_h = if auto_h then by.h else nil, flex = flex,
+					-- And its words stay broken as they were when a row makes it narrower, unless it grows down too.
+					text_w = if words and flex == "X" and auto_w and not auto_h and high - pad_h >= 0 then by.room_w else nil,
+					text_h = if not words or not auto_h then nil elseif flex == "X" and auto_w then room_h * own - pad_h elseif flex == "Y" and not auto_w then math.huge else nil,
+					stops = by.stops,
+					text_own = if words then own else nil, wide_own = if flex == "X" and auto_w then 1 else own,
 				}
+			else
+				wide = if flex == "Y" then wide / own else wide
+				high = if flex == "X" then high / own else high
+			end
+			if flex ~= nil and bound ~= nil and own ~= 1 then
+				-- And along the list its limits count once more, without that scale.
+				wide = if flex == "X" then math.max(low_w / own, math.min(wide, top_w / own)) else wide
+				high = if flex == "Y" then math.max(low_h / own, math.min(high, top_h / own)) else high
 			end
 			local ratio = p.UIAspectRatioConstraint
 			if ratio ~= nil then
@@ -1185,6 +1417,18 @@ return function(S, letters, read_letters: () -> any)
 					local _, high = size_of(k, w + more_w, h + more_h, scale, room_w, room_h, w, shape_w or by_w, shape_h or by_h, nil, flex)
 					kh = high
 				end
+				local grew = if flex ~= nil and TEXT[k.ClassName] then grown[k] else nil
+				if grew ~= nil and select(2, leaning(layout, parts_of(k).UIFlexItem, if across then layout.VerticalFlex else layout.HorizontalFlex)) then
+					-- What a list makes as thick as its line has the whole room across for its words, and in a row the width that
+					-- it was given (0.753, 2026-12-31, `tests/screens/chips.luau`).
+					local own = parts_of(k).UIScale
+					local left, top, right, bottom = padding(k, w, h, scale * (if own then own.Scale else 1))
+					if not across and down(k) then
+						grew.text_w = w + more_w - left - right
+					elseif across and k.AutomaticSize == Enum.AutomaticSize.X then
+						grew.text_w, grew.text_h = nil, h + more_h - top - bottom
+					end
+				end
 				-- One that could grow and has nothing in it stays as large as its share of the room was.
 				local auto = k.AutomaticSize
 				if auto ~= Enum.AutomaticSize.None and (room_w > w or room_h > h) and bare(k) then
@@ -1248,7 +1492,7 @@ return function(S, letters, read_letters: () -> any)
 			if TEXT[x.ClassName] and not again then
 				-- A wrapped text grows by the lines that find room, and always by one.
 				local own = if p.UIScale then p.UIScale.Scale else 1
-				local said = text_in(x, if x.AutomaticSize == Enum.AutomaticSize.Y then by.room_w else by.room_w / own, by.room_h / own, scale)
+				local said = text_in(x, if x.AutomaticSize == Enum.AutomaticSize.Y then by.room_w else by.room_w / own, by.room_h / own, scale, by.stops)
 				need_w, need_h = said.wide, said.high
 				if said.unsure ~= nil and (x.AutomaticSize ~= Enum.AutomaticSize.Y or said.least.high ~= said.most.high) and not table.find(unsure, M.how_wide(said.unsure)) then
 					table.insert(unsure, M.how_wide(said.unsure))
@@ -1332,13 +1576,13 @@ return function(S, letters, read_letters: () -> any)
 					size_of(x, w / larger, h / larger, scale / larger, w / larger, h / larger, nil, nil, nil, true)
 					local again = grown[x]
 					grew = {
-						room_w = grew.room_w, room_h = grew.room_h,
+						room_w = grew.room_w, room_h = grew.room_h, text_w = grew.text_w, text_h = grew.text_h, stops = grew.stops, text_own = grew.text_own, wide_own = grew.wide_own,
 						needs_w = if grew.flex == "X" then again.needs_w else grew.needs_w,
 						needs_h = if grew.flex == "Y" then again.needs_h else grew.needs_h,
 					}
 				end
 				grew = {
-					wide = w, high = h, w = w, h = h, room_w = grew.room_w, room_h = grew.room_h,
+					wide = w, high = h, w = w, h = h, room_w = grew.room_w, room_h = grew.room_h, text_w = grew.text_w, text_h = grew.text_h, stops = grew.stops, text_own = grew.text_own, wide_own = grew.wide_own,
 					in_w = if grew.needs_w then math.max(math.abs(w - left - right), grew.needs_w) else nil,
 					in_h = if grew.needs_h then math.max(math.abs(h - top - bottom), grew.needs_h) else nil,
 				}
@@ -1357,14 +1601,19 @@ return function(S, letters, read_letters: () -> any)
 				local left, top, right, bottom = padding(x, w, h, scale)
 				-- For its text one that grew has room up to the wall it grows to, or to its `MinSize`, though it may be larger: it
 				-- is broken there, and `TextFits` asks for that (0.753, 2026-12-31).
-				local room_w, room_h = w - left - right, h - top - bottom
+				local room_w, room_h = math.abs(w - left - right), math.abs(h - top - bottom)
+				if grew ~= nil and grew.text_own ~= nil then
+					room_w, room_h = math.abs(w * grew.wide_own - left - right), math.abs(h * grew.text_own - top - bottom)
+				end
 				if grew ~= nil then
 					local bound = parts_of(x).UISizeConstraint
 					local by = if bound == nil then Vector2.zero else bound.MinSize * scale
 					room_w = if grew.in_w ~= nil then math.max(grew.room_w or room_w, by.X) / larger else room_w
 					room_h = (if grew.in_h ~= nil then math.max(grew.room_h or room_h, by.Y) else room_h) / larger
+					room_w = if w < left + right then 0 elseif grew.text_w ~= nil then grew.text_w / larger else room_w
+					room_h = if grew.text_h ~= nil then grew.text_h / larger else room_h
 				end
-				local said = text_in(x, room_w, room_h, scale)
+				local said = text_in(x, room_w, room_h, scale, if grew ~= nil then grew.stops else nil)
 				here.said = said
 				-- Nothing but spaces has no width, unless the label grows (0.753, 2026-12-31).
 				if x.AutomaticSize == Enum.AutomaticSize.None and not x.RichText and not x.TextScaled and string.find(x.Text, "^%s*[ \t]$") then
@@ -1376,7 +1625,7 @@ return function(S, letters, read_letters: () -> any)
 				said.y = py + top + if down == Enum.TextYAlignment.Top then 0 elseif down == Enum.TextYAlignment.Bottom then free_h else free_h / 2
 				said.side = if side == Enum.TextXAlignment.Left then 0 elseif side == Enum.TextXAlignment.Right then 1 else 0.5
 				said.box_w, said.box_h = w - left - right, h - top - bottom
-				said.cut = x.TextTruncate ~= Enum.TextTruncate.None and not x.TextScaled and (said.left_out > 0 or said.wide > said.box_w + 0.01)
+				said.cut = x.TextTruncate ~= Enum.TextTruncate.None and not x.TextScaled and (said.left_out > 0 or said.wide > said.box_w + 0.01 or #said.lines > 1 and said.high > said.box_h + 0.01)
 				said.room_w, said.room_h = room_w, room_h
 				if M.fits(said) == nil and not table.find(doubts, M.how_wide(said.unsure)) then
 					table.insert(doubts, M.how_wide(said.unsure))
