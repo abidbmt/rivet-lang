@@ -217,8 +217,7 @@ return function(S, heard)
 			end
 			local side, far = past(seen, clip)
 			local long = if side == "left" or side == "right" then seen[3] - seen[1] else seen[4] - seen[2]
-			-- Letters that stand beside certain others move, which nobody here knows: up to 3 in 100 of a text of some length.
-			if side ~= nil and far > math.max(2, if box then long * 0.03 else 0) then
+			if side ~= nil and far > 2 then
 				-- What a player reads past an edge is lost, and a picture may be meant to run over it.
 				if not is_picture(x) then
 					local all_of = far >= long - 1
@@ -237,9 +236,9 @@ return function(S, heard)
 				elseif x.TextTruncate == S.Enum.TextTruncate.None and not x.TextScaled
 					and (x.BackgroundTransparency < 0.95 or pressed)
 					-- What a line of the old font has above and below its letters may run out.
-					and (said.wide > room_w * 1.03 + 2 or said.high - said.lead > room_h + 2)
+					and (said.wide > room_w + 2 or said.high - said.lead > room_h + 2)
 				then
-					if said.wide > room_w * 1.03 + 2 then
+					if said.wide > room_w + 2 then
 						add(node, "wide", `runs out of its box: it is {math.round(said.wide)} wide, and the box {math.round(room_w)}`)
 					else
 						add(node, "wide", `runs out of its box: it is {math.round(said.high)} high, and the box {math.round(room_h)}`)

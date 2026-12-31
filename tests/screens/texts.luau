@@ -4,10 +4,7 @@ local M = RIVET_LAY
 local new = Random.new(RIVET_SEED + 3000)
 local holder = game:GetService("StarterGui")
 local WORDS = string.split("point at a thing to see what it does and press the key when you are near enough to open it", " ")
-local params = Instance.new("GetTextBoundsParams")
-params.Text, params.Size, params.Width, params.Font = "a", 20, 1000, Font.fromEnum(Enum.Font.SourceSans)
-game:GetService("TextService"):GetTextBoundsAsync(params)
-task.wait(0.5)
+loaded(Enum.Font.SourceSans)
 
 local function one_of(from: { any }): any
 	return from[new:NextInteger(1, #from)]
@@ -82,8 +79,7 @@ for _, case in cases do
 		local s, p = x.AbsoluteSize, x.AbsolutePosition - case.box.AbsolutePosition
 		local q = Vector2.new(at.x - laid.at[case.box].x, at.y - laid.at[case.box].y)
 		count += 1
-		-- A letter beside certain others is a hair narrower than alone.
-		if math.abs(s.X - at.w) > math.max(2, s.X * 0.05) or math.abs(s.Y - at.h) > 2 then
+		if math.abs(s.X - at.w) > 0.01 or math.abs(s.Y - at.h) > 0.01 then
 			wrong += 1
 			shown += 1
 			if shown <= RIVET_SHOW then

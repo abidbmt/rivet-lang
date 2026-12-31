@@ -153,7 +153,10 @@ client fn button(text: string, picked: bool, long: bool = false) -> TextButton {
         Font: .BuilderSansBold,
     ) {
         UICorner(CornerRadius: UDim(0, 4))
-        UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
+        UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+
+        -- With the padding a finger still finds the shortest name.
+        UISizeConstraint(MinSize: Vector2(28, 0))
     }
 }
 

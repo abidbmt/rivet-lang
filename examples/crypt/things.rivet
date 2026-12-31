@@ -189,8 +189,8 @@ client fn things() -> ScreenGui {
                 list(UDim2(0, 0, 0, 52), UDim2(1, 0, 0.55, -56))
                 explained(UDim2(0, 0, 0.55, 8), UDim2(1, 0, 0.45, -8))
             } else {
-                list(UDim2(0, 0, 0, 52), UDim2(0.45, -10, 1, -52))
-                explained(UDim2(0.45, 10, 0, 52), UDim2(0.55, -10, 1, -52))
+                list(UDim2(0, 0, 0, 54), UDim2(0.45, -10, 1, -54))
+                explained(UDim2(0.45, 10, 0, 54), UDim2(0.55, -10, 1, -54))
             }
         }
     }

@@ -7,11 +7,8 @@ local FONTS = {
 -- The second ends in spaces and the third has letters that stand closer together or further apart beside others.
 local TEXTS = { "point at a thing to see what it does", "take it:  ", "Ty, LT. AVA \"fi\"\nkeep \nf? 11" }
 for _, font in FONTS do
-	local params = Instance.new("GetTextBoundsParams")
-	params.Text, params.Size, params.Width, params.Font = "a", 20, 1000, Font.fromEnum(font)
-	game:GetService("TextService"):GetTextBoundsAsync(params)
+	loaded(font)
 end
-task.wait(0.5)
 
 local gui = Instance.new("ScreenGui")
 gui.Parent = game:GetService("StarterGui")
@@ -52,7 +49,7 @@ local laid = M.lay(gui, { size = Vector2.new(844, 390) })
 local otherwise, by_font = 0, {}
 for _, one in all do
 	local b, said = one.x.TextBounds, laid.at[one.x].said
-	if math.abs(b.Y - said.high) > 2 or math.abs(b.X - said.wide) > math.max(6, b.X * 0.05) then
+	if math.abs(b.Y - said.high) > 0.01 or math.abs(b.X - said.wide) > 0.01 then
 		otherwise += 1
 		by_font[one.x.Font.Name] = (by_font[one.x.Font.Name] or 0) + 1
 		if by_font[one.x.Font.Name] <= RIVET_SHOW then
