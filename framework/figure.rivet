@@ -408,6 +408,9 @@ pub fn in_range(goals: Goals) {
 -- `MOST_FOR_IT`.
 let HANGS = 0.25
 let HANGS_WALKING = 0.55
+
+-- A shooter has his hips behind his feet, in studs, and the chest leans into the rifle over them.
+let SHOOTS_BACK = 0.55
 let COMES_OVER = 0.8
 
 -- How far the heel of one who stands may be up, in radians, and how long a leg is then, in studs.
@@ -440,14 +443,27 @@ fn hips_ahead(hips: CFrame) -> Vector3 {
 -- The trunk is held at both ends: the head is where its owner looks from, and the hips go over the feet. So the back tips
 -- and bends between them.
 fn over_feet(figure: Drawn, body: Stance, goals: Goals, dt: number) {
-    let feet = figure.feet
+    figure.balance = settled(figure.balance, BALANCES, 1, off_balance(figure.feet, body, goals), dt)
+    tip_by(goals, figure.balance.at)
+}
+
+-- The hips go so far, in studs, and the back with them.
+pub fn tip_by(goals: Goals, hips: Vector3) {
+    let tips = hips * (-1 / TRUNK)
+    goals.chest = tip(tips) * goals.chest
+    goals.hips = tip(tips * HIPS_BEND) * goals.hips
+}
+
+-- How far the hips still have to go to be over the feet, in studs.
+pub fn off_balance(feet: Feet, body: Stance, goals: Goals) -> Vector3 {
     let (_, chest) = under(goals)
     let belly_turn = goals.hips.Rotation.Lerp(chest.Rotation, 0.5)
     let hips = chest.Position - belly_turn * CHEST_AT - goals.hips.Rotation * BELLY_AT
     let left = feet.left.print.Position
     let line = feet.right.print.Position - left
     let gains = feet.gains / math.max(gravity(), 1)
-    let stands = hips - if gains.Magnitude > MOST_FOR_IT { gains.Unit * MOST_FOR_IT } else { gains }
+    let back = if body.how.by_hand { hips_ahead(goals.hips) * (SHOOTS_BACK * (1 - feet.walks) * (1 - eased(body.near.body.crouch))) } else { Vector3.zero }
+    let stands = hips + back - if gains.Magnitude > MOST_FOR_IT { gains.Unit * MOST_FOR_IT } else { gains }
     let share = (stands - left).Dot(line) / math.max(line.Dot(line), 0.01)
     let share = math.clamp(share, math.lerp(BEARS_LEAST, 0, feet.walks), math.lerp(BEARS_MOST, 1, feet.walks))
 
@@ -481,10 +497,7 @@ fn over_feet(figure: Drawn, body: Stance, goals: Goals, dt: number) {
         }
     }
 
-    figure.balance = settled(figure.balance, BALANCES, 1, to, dt)
-    let tips = figure.balance.at * (-1 / TRUNK)
-    goals.chest = tip(tips) * goals.chest
-    goals.hips = tip(tips * HIPS_BEND) * goals.hips
+    to
 }
 
 -- How high the joint of an elbow is that lies on the ground: a sleeve is about 4 cm thick there.
@@ -1763,8 +1776,8 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     let place = hips + Vector3(body.feet.X, figure.height, body.feet.Z)
     let made = tipped(moment.placed(place), tips, hips, true)
 
-    -- The head stays over the same place on the ground.
-    let gap = hips.VectorToObjectSpace((was[5].Position - made[5].Position) * Vector3(1, 0, 1))
+    -- The head stays over the same place on the ground. It rides on the hips, so those stay when only the legs go by it.
+    let gap = hips.VectorToObjectSpace((was[1].Position - made[1].Position).Lerp(was[5].Position - made[5].Position, eased(mine.arms)) * Vector3(1, 0, 1))
     mine.off = if mine.legs <= dt / BY_HAND_IN or first { gap } else { mine.off + (gap - mine.off) * math.min(dt * 3, 1) }
     let off = hips.VectorToWorldSpace(mine.off)
     let share = eased(mine.legs)

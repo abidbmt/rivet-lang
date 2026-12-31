@@ -61,9 +61,9 @@ test("a bullet meets who goes where the picture shows them") {
             }
         })
 
-        expect(far[1] < if goes.sight { 0.14 } else { 0.06 })
-        expect(far[2] < if goes.sight { 0.14 } else { 0.06 })
-        expect(far[3] < 0.08 and far[4] < 0.08)
+        expect(far[1] < 0.045)
+        expect(far[2] < 0.045)
+        expect(far[3] < 0.045 and far[4] < 0.045)
     }
 }
 
@@ -256,6 +256,28 @@ test("who lies has his belly on the ground and not in it, at rest and in a crawl
                 expect(pose.joints[1].Position.Y / METRE > 0.175)
                 expect(pose.joints[2].Position.Y / METRE > 0.175)
             }
+        }
+    }
+}
+
+test("a bullet meets who stands and aims where the picture shows them") {
+    for goes in [Goes(name: "stands", hands: WalkHands(there: true)), Goes(name: "stands and aims", hands: WalkHands(there: true, aim: true), sight: true)] {
+        for (pitch, lean) in [(0.0, 0.0), (0.5, 0.0), (-0.5, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            let far = [0.0, 0.0, 0.0, 0.0, 0.0]
+            goes.hands.lean = lean
+
+            gone(goes, 3, |pose, near| {
+                near.body.pitch = pitch
+                let limbs = limbs_met(Stance(feet: near.body.at, near: near, how: how), ground) ?? []
+                let shown = [pose.joints[HEAD] * Vector3(0, 0.37, -0.05), middle_of(pose, 4, 3), middle_of(pose, 3, 1), middle_of(pose, 14, 15), middle_of(pose, 18, 19)]
+
+                for (i, limb) in [limbs[1], limbs[2], limbs[3], limbs[4], limbs[6]].enumerate() {
+                    far[i] = (limb.at.Position - shown[i]).Magnitude / METRE
+                }
+            })
+
+            expect(math.max(far[1], far[2], far[3]) < 0.02)
+            expect(math.max(far[4], far[5]) < 0.06)
         }
     }
 }

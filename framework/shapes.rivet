@@ -15,15 +15,15 @@
 
 use rivet.metre.{METRE}
 use rivet.bullet.{Limb}
-use rivet.spring.{eased}
+use rivet.spring.{Spring, eased}
 use rivet.person.{Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, forth, goes_back, hunch, lands_ahead, lifted, rolled, standing, stands_for, way_of}
 use rivet.steps.{hips_to, run_share, shuffles}
 use rivet.fall.{resting}
 use rivet.by_hand.{LANDS, coming_up, going_down, pose_at}
-use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, goes_by, hung, lower, on_elbows, smooth, tall_of, turned_up, under}
-use rivet.rifle.{bows}
+use rivet.figure.{Goals, crawls_by, eye_of, follow, from_eye, goes_by, hung, in_range, lower, off_balance, on_elbows, smooth, tall_of, tip_by, turned_up, under}
+use rivet.rifle.{Hold, MIDDLE, bows, gun_at}
 use rivet.walk.{Ground}
 use rivet.skeleton.{ANKLE_AT, BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
 
@@ -112,7 +112,7 @@ struct ByHand {
     held: number
 }
 
-fn goes_by_hand(body: Stance, yaw: number, speed: number, head: Vector3) -> ByHand? {
+fn goes_by_hand(body: Stance, yaw: number, speed: number, head: Vector3, hips: Vector3) -> ByHand? {
     let near = body.near
 
     if near.body.climb != nil {
@@ -135,7 +135,8 @@ fn goes_by_hand(body: Stance, yaw: number, speed: number, head: Vector3) -> ByHa
     let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
     let (legs, arms) = goes_by(near, speed, flat.Unit.Dot(turn.LookVector), near.body.yaw - yaw)
     let joints = pose_at(speed, near.body.crouch, near.body.stride).placed(turn + body.feet)
-    ByHand(joints: joints, off: (head - joints[5].Position) * Vector3(1, 0, 1), legs: legs, held: legs * arms)
+    let off = (hips - joints[1].Position).Lerp(head - joints[5].Position, arms)
+    ByHand(joints: joints, off: off * Vector3(1, 0, 1), legs: legs, held: legs * arms)
 }
 
 fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
@@ -149,9 +150,31 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
 
     let aims = if near.arms.aims { 1 } else { 0 }
 
-    from_eye(body, goals, eye_of(body, near.body.lean, bows(near.body, near.arms, body.how), aims), aims, if near.arms.easy { 1 } else { 0 })
+    let eye = eye_of(body, near.body.lean, bows(near.body, near.arms, body.how), aims)
+
+    -- The stock at the shoulder pulls the chest behind it, so the rifle is where he aims it.
+    if near.arms.aims {
+        goals.gun = gun_at(eye, near.body, near.arms, Hold(carry: Spring(at: Vector3.xAxis)), 0, body.how, body.feet) * MIDDLE.Inverse()
+    }
+
+    from_eye(body, goals, eye, aims, if near.arms.easy { 1 } else { 0 })
     follow(goals, yaw - near.body.yaw, aims)
-    lower(body, goals, Feet(hips: yaw))
+    let feet = Feet(hips: yaw)
+    lower(body, goals, feet)
+
+    -- Who stands has his hips over his feet, as the picture has him.
+    if body.how.by_hand and speed < 0.5 and near.body.prone <= 0 and near.body.climb == nil {
+        for foot in [feet.left, feet.right] {
+            let (stand, out) = standing(foot.side, down, yaw - near.body.yaw, 0, hunch(body.how.walking), near.body.lean, near.body.pitch, true)
+            foot.print = CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, out, 0) + (body.feet + CFrame.Angles(0, yaw, 0) * stand)
+        }
+
+        feet.right.kneels = down
+        in_range(goals)
+        tip_by(goals, off_balance(feet, body, goals))
+        in_range(goals)
+    }
+
     goals.crawls = crawls_by(near)
     goals.crawl = near.body.crawl()
 
@@ -170,7 +193,7 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     let head = goals.head
 
     let turn = CFrame.Angles(0, yaw, 0)
-    let steps = if body.how.by_hand and (speed > 0.5 or near.body.prone > 0) { goes_by_hand(body, yaw, speed, head.Position) } else { nil }
+    let steps = if body.how.by_hand and (speed > 0.5 or near.body.prone > 0) { goes_by_hand(body, yaw, speed, head.Position, hips.Position) } else { nil }
 
     let (head, neck, chest, waist) = if let steps = steps {
         let to = |at: CFrame, i: int, much: number| at.Lerp(steps.joints[i] + steps.off, much)
@@ -187,7 +210,7 @@ fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
 
     for side in [-1, 1] {
         let hip = hips * mirrored(THIGH_AT, side)
-        let (stand, _) = standing(side, down, yaw - near.body.yaw, 0, hunch(body.how.walking), near.body.lean, near.body.pitch)
+        let (stand, _) = standing(side, down, yaw - near.body.yaw, 0, hunch(body.how.walking), near.body.lean, near.body.pitch, body.how.by_hand)
         var ankle = body.feet + turn * stand + Vector3(0, if side > 0 { 0.4 + 0.25 * down } else { 0.4 }, 0)
 
         if speed > 0.3 {
