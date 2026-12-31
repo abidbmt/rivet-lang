@@ -416,6 +416,19 @@ impl Glb {
         self.bin.get(from..from + int(v.get("byteLength"))?)
     }
 
+    /// Each picture that lies in the file, with its name.
+    pub fn images(&self) -> Vec<(Option<String>, &[u8])> {
+        let all = self.json.at("images").arr().iter();
+        all.filter_map(|p| {
+            let name = p.get_str("name").filter(|n| !n.is_empty());
+            Some((
+                name.map(str::to_string),
+                self.view(int(p.get("bufferView"))?)?,
+            ))
+        })
+        .collect()
+    }
+
     /// An accessor's numbers, one after another: `None` when the file doesn't
     /// hold them.
     fn numbers(&self, accessor: usize) -> Option<Vec<f64>> {
