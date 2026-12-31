@@ -30,13 +30,17 @@ pub struct Emitter {
     pub picture: String,
 }
 
-/// So many particles that left within `long` seconds up to `till`, from a point or out of a box.
+/// So many particles that left within `long` seconds of their own time, from a point or out of a box.
 #[derive(Clone)]
 pub struct Flight {
     pub emitter: Arc<Emitter>,
+    pub id: String,
     count: u32,
     long: f32,
-    till: f32,
+    /// How fast their time runs (`TimeScale`), and how much of it had gone by since the last one left, at the second `at`.
+    pace: f32,
+    gone: f32,
+    at: f32,
     from: Placed,
     size: Vec3,
     seed: u64,
@@ -139,21 +143,36 @@ impl Emitter {
 }
 
 impl Flight {
-    pub fn read(f: &[&str], emitter: Arc<Emitter>, seed: u64) -> Flight {
+    pub fn read(f: &[&str], emitter: Arc<Emitter>, pace: f32, seed: u64) -> Flight {
         let [long, till] = two(f[3]);
         Flight {
             emitter,
+            id: f[1].into(),
             count: f[2].parse::<f32>().unwrap_or(0.) as u32,
-            long,
-            till,
+            long: long * pace,
+            pace,
+            gone: 0.,
+            at: till,
             from: placed(f[4]),
             size: three(&numbers(f[5])),
             seed,
         }
     }
 
+    /// Their own time since the last one left.
+    fn since(&self, now: f32) -> f32 {
+        self.gone + (now - self.at) * self.pace
+    }
+
+    /// From now on their time runs so fast.
+    pub fn runs(&mut self, now: f32, pace: f32) {
+        self.gone = self.since(now);
+        self.at = now;
+        self.pace = pace;
+    }
+
     pub fn over(&self, now: f32) -> bool {
-        now - self.till > self.emitter.lives[1]
+        self.since(now) > self.emitter.lives[1]
     }
 
     /// Two triangles for each particle that lives now, those farthest from the eye first, and how far their middle is.
@@ -168,7 +187,7 @@ impl Flight {
 
     fn one(&self, luck: &mut Luck, now: f32, eye: &Placed) -> Option<(f32, [Corner; 6])> {
         let e = &*self.emitter;
-        let age = now - (self.till - self.long * luck.next());
+        let age = self.since(now) + self.long * luck.next();
         let lives = luck.within(e.lives);
         if age < 0. || age >= lives {
             return None;
@@ -327,6 +346,7 @@ mod tests {
         Flight::read(
             &["f", "1", count, "0 1", "0 0 0 1 0 0 0 1 0", "0 0 0"],
             emitter,
+            1.,
             1,
         )
     }
@@ -363,6 +383,19 @@ mod tests {
         // With a drag of 1 it has half its speed after a second.
         let slowed = 8. * 0.5 / std::f32::consts::LN_2;
         assert!((at("0 0 0", "1") - slowed).abs() < 1e-3);
+    }
+
+    #[test]
+    fn it_flies_as_slowly_as_its_time_runs() {
+        let mut puff = puffs("8 8", ["0 0 0", "0"], "1");
+        let high = |puff: &Flight, now| middle(&puff.corners(now, &EYE).1).y;
+        puff.runs(1.5, 0.1);
+        assert!((high(&puff, 1.5) - 4.).abs() < 1e-3);
+        assert!((high(&puff, 6.5) - 8.).abs() < 1e-3);
+        // Of its two seconds one and a half were left, and they take fifteen.
+        assert!(!puff.over(16.4) && puff.over(16.6));
+        puff.runs(6.5, 1.);
+        assert!((high(&puff, 7.) - 12.).abs() < 1e-3);
     }
 
     #[test]

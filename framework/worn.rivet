@@ -9,6 +9,7 @@
 --         }
 --     }
 
+use rivet.laws.{world_clock}
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.eye.{Eye}
@@ -321,7 +322,7 @@ pub client fn keep_only(there: fn(int) -> bool) {
 pub client fn leave(id: int) {
     let man = worn[id] ?? return
     worn.remove(id)
-    left.push(Left(id: id, man: man, since: os.clock()))
+    left.push(Left(id: id, man: man, since: world_clock()))
 }
 
 -- Whoever is seen again lying where a body of theirs was left has only the one.
@@ -338,7 +339,7 @@ client fn lies_again(id: int, at: Vector3) {
 
 -- Those left lying, in a frame of the fight.
 pub client fn tend_left(eye: Eye) {
-    let now = os.clock()
+    let now = world_clock()
     let more = left.len() - MOST
 
     for (i, one) in left.enumerate() {
@@ -369,7 +370,7 @@ pub client fn left_at() -> [Vector3] {
 -- For a look back at a moment when those of the last `seconds` still stood.
 pub client fn hide_left(seconds: number) {
     for one in left {
-        if os.clock() - one.since < seconds {
+        if world_clock() - one.since < seconds {
             one.man.model.Parent = nil
         }
     }

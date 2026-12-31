@@ -44,6 +44,7 @@
 -- Change first: The numbers are the game's own, in its step. `Press(keep: 0.35)` is how long a press waits for its
 -- turn.
 
+use rivet.laws.{Laws, laws_are, passes}
 use rivet.motion.{turn_between, turned}
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
@@ -662,7 +663,8 @@ pub struct Thing[N, O, K, H] {
 -- things wait on the server for hands that a stopped line holds up, 0 for what must never stand still,
 -- such as a jet; `nearer` draws people so many steps nearer to now than what was told of them, the
 -- rest guessed; `careful` runs each step on a player's side twice, to find what it keeps outside its
--- thing, as it does in Studio and in tests when a game doesn't say. How fine `near` and `own` go to the
+-- thing, as it does in Studio and in tests when a game doesn't say; `laws` gives the world's gravity and
+-- pace (`rivet.laws`), asked anew in each step. How fine `near` and `own` go to the
 -- other side, `@sent` says at their fields; what a client guessed is right where it would be sent as
 -- what the server told, or a few steps beside it.
 pub struct Rules[N, O, K, H, E] {
@@ -683,6 +685,7 @@ pub struct Rules[N, O, K, H, E] {
     waits: int = WAITS
     careful: bool? = nil
     name: string = "act"
+    laws: (fn() -> Laws)? = nil
 
     -- How these are written into a message, which Rivet fills in by their types.
     near_sends: Sending[N]
@@ -2915,7 +2918,7 @@ pub struct Host[N, O, K, H, E] {
         let rests = rests_of(name)
 
         on RunService.Heartbeat until life |told| {
-            let dt = frames.length(told, os.clock())
+            let dt = passes(frames.length(told, os.clock()))
 
             if self.rests != (ReplicatedStorage.GetAttribute(rests) == true) {
                 ReplicatedStorage.SetAttribute(rests, self.rests)
@@ -3017,6 +3020,10 @@ fn take_sample[N, O, E](viewer: RivetViewer[N, O, E], least: int, tick: int) {
 -- The server's side.
 pub fn host[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Host[N, O, K, H, E] {
     let at: Step[N, O, K, H, E] = Step(rules: rules, server: true, say: |_| {})
+
+    if let laws = rules.laws {
+        laws_are(laws)
+    }
 
     let made = Host(
         rules: rules,
@@ -3503,7 +3510,7 @@ pub struct Screen[N, O, K, H, E] {
                 self.eyes = RivetEyes(at: camera.CFrame, view: camera.FieldOfView, high: size.Y, wide: size.X)
             }
 
-            let dt = frames.length(told, os.clock())
+            let dt = passes(frames.length(told, os.clock()))
 
             -- The host rests, and so does this side: both go on from the same step.
             if ReplicatedStorage.GetAttribute(rests) != true {
@@ -5370,6 +5377,10 @@ pub fn screen_of[N, O, K, H, E](
 ) -> Screen[N, O, K, H, E] {
     let at: Step[N, O, K, H, E] = Step(rules: rules, server: false, say: |_| {})
     let guess: Step[N, O, K, H, E] = Step(rules: rules, server: false, say: |_| {})
+
+    if let laws = rules.laws {
+        laws_are(laws)
+    }
 
     let made = Screen(
         rules: rules,

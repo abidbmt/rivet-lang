@@ -14,7 +14,7 @@ use view.{gaze}
 -- The page's soldier, played at a player's own keys. The page doesn't show this file.
 
 -- What a player's hands do from now on, instead of the keys.
-client remote fn play(walk: Vector2, run: bool, aim: bool, yaw: number, fires: bool, climbs: bool) {
+pub client remote fn play(walk: Vector2, run: bool, aim: bool, yaw: number, fires: bool, climbs: bool) {
     gaze.yaw = yaw
 
     screen.read = |_| {

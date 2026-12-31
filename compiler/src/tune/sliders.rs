@@ -29,8 +29,9 @@ use crate::source::SourceFile;
 const SERVER: &str = include_str!("sliders.server.luau");
 const CLIENT: &str = include_str!("sliders.client.luau");
 
-/// So many numbers a player can still tell apart.
-pub const MOST: usize = 8;
+/// So many numbers a player can still tell apart: eight of what is tried, and
+/// the two laws of its world, gravity and pace.
+pub const MOST: usize = 10;
 
 /// A number the game names in `[sliders]`.
 #[derive(Debug, Clone, PartialEq)]

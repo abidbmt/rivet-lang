@@ -25,12 +25,12 @@
 -- `walk` in those in which the legs are the player's. How it feels is all in `Walking`, which the game keeps.
 
 use rivet.act.{Press, RATE, Since}
+use rivet.laws.{gravity}
 use rivet.spring.{eased}
 use rivet.steps.{shuffles, sideways, stride_at}
 use rivet.upper.{OFF_KNEE, Crawl, crawl_of}
 
 let DT = 1 / RATE
-let FALL = 9.81
 let SINKS = 0.3             -- studs that a body on the ground sinks in a step, at most
 let GIVES = 5               -- how fast the knees take a landing: the higher, the shorter and the less deep
 let BORNE = 2               -- metres a second that straight legs land with and nobody notices
@@ -858,7 +858,7 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     if fall == 0 and y - floor <= how.step_high * metre {
         y = toward(y, floor, most_up)
     } else {
-        fall -= FALL * metre * dt
+        fall -= gravity() * metre * dt
         y += fall * dt
 
         if y <= floor {

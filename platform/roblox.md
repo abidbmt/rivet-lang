@@ -261,6 +261,7 @@ What players have, by the release notes, asked again on 2026-12-28. What isn't o
 - With `SurfaceAppearance.AlphaMode = Overlay`, the clear places of the picture show the part's own color. A beam's picture stands on it: its columns lie side by side across the beam, its rows follow each other along it (the F-16's sea in the app, 2026-12-29).
 - UI particles, full release on 2026-12-09.
 - A server takes these before players see them: that `ColorLutContent`, `LightAttenuationMode` or `AmbientOcclusionIntensity` can be set there (2026-12-26) says nothing of a player's screen.
+- **Roblox has no pace for a whole game.** `Workspace` and `RunService` have no such property, asked on a server on 31 December 2026, and `RunService:StepPhysics` is for Studio's plugins alone. `ParticleEmitter.TimeScale` is kept between 0 and 1, so particles are slowed and never made faster. `AudioPlayer.PlaybackSpeed` is kept between 0 and 20, and `Workspace.Gravity` never goes below 0. Our own is [rivet.laws](../docs/guides/laws.md).
 
 ## What only Studio has
 

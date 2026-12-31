@@ -298,9 +298,9 @@ fn sliders_name_numbers_that_can_be_turned() {
         e.contains("line 2: `SPEED` is 10, which is not from 20 to 30"),
         "{e}"
     );
-    let nine: String = (1..=9).map(|i| format!("a{i} = \"x\"\n")).collect();
-    let e = said("nine", &format!("[sliders]\n{nine}"));
-    assert!(e.contains("names 9 numbers, and at most 8"), "{e}");
+    let many: String = (1..=11).map(|i| format!("a{i} = \"x\"\n")).collect();
+    let e = said("many", &format!("[sliders]\n{many}"));
+    assert!(e.contains("names 11 numbers, and at most 10"), "{e}");
 }
 
 /// Every game's `[sliders]` still names its numbers: a renamed one is found

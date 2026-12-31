@@ -1,4 +1,5 @@
 use lib.{Field}
+use rivet.laws.{takes, world_clock}
 use rivet.metre.{METRE}
 use rivet.sound.{Recording, keep, play}
 use sounds.{BIRD, CROW, LEAVES, WIND}
@@ -21,7 +22,7 @@ client fn ear() -> Vector3 {
 }
 
 client fn quiet() -> number {
-    os.clock() - shot_at
+    world_clock() - shot_at
 }
 
 client fn call(bird: Recording) {
@@ -47,13 +48,13 @@ pub client fn now_and_then(least: number, most: number, then: block) {
 pub client fn startle() {
     if quiet() > DARES {
         for late in [0.8, 1.9, 3.1] {
-            after(late) {
+            after(takes(late)) {
                 call(CROW)
             }
         }
     }
 
-    shot_at = os.clock()
+    shot_at = world_clock()
 }
 
 -- From now on this place is heard. Its leaves and its birds are in its crowns.
@@ -73,7 +74,7 @@ client {
 
     -- It hardly gets under a roof.
     every(0.1) {
-        let force = blows(os.clock())
+        let force = blows(world_clock())
         let here = ear()
         let inside = place?.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
         wind.set(force * if inside { 0.4 } else { 1 })

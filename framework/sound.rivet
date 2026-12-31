@@ -17,6 +17,8 @@
 --
 -- Change first: `loud`, `near` and `carries`, in metres, and `says`, which decides what plays when there is too much.
 
+use rivet.laws.{pace}
+
 let STUDS = 1 / 0.28        -- in a metre
 let GOES = 340.3            -- metres a second, in air
 let BULLET = 880            -- metres a second, unless the shot says
@@ -37,6 +39,7 @@ let SOONEST = 0.064         -- seconds until what Roblox is given at once is hea
 let TOLD = 0.085            -- seconds, and a frame, before it is to start: told later, the shots of a burst come up to 40 ms too late or early
 let AHEAD = 0.13            -- seconds, and two frames, before its time a sound is given, so that it is told so early
 
+let DEEPEST = 0.05          -- how slow a sound plays at the slowest
 let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6 and more, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
 
@@ -842,6 +845,11 @@ pub client fn wanted_of(kind: Kind) -> number {
     if held_back { 0 } else { wanted[kind] ?? 1 }
 }
 
+-- Everything in the world sounds slower where time does, and deeper, as in a film. Music is no part of the world.
+client fn pace_of(kind: Kind) -> number {
+    if kind == .Music { 1 } else { math.max(pace(), DEEPEST) }
+}
+
 -- Loads recordings before they are needed. One that isn't loaded is late the first time.
 pub client fn load_sounds(recordings: [Recording]) {
     for recording in recordings {
@@ -1039,7 +1047,7 @@ client fn hear_one(recording: Recording, at: Vector3?, late: number, loud: numbe
     }
 
     let now = mixer_time()
-    let next = RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: now + late)
+    let next = RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: now + late / pace())
 
     -- What is due now is told now: a frame later the shots of a burst were as uneven as frames are.
     if late == 0 and load(recording.file).IsReady {
@@ -1243,7 +1251,7 @@ client fn start(next: RivetWaiting, now: number) {
     voice.rests = -math.huge
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
-    let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
+    let speed = recording.speed * cue.speed * pace_of(recording.kind) * (1 + luck.NextNumber(-recording.differs, recording.differs))
 
     -- In a full fight Roblox leaves out more than it says, so what is known of long enough before gets all the silence.
     let spare = math.max(next.due - told, BLOCK)
@@ -1409,7 +1417,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     let place = kept.place
 
     if place == nil {
-        voice.player.PlaybackSpeed = recording.speed * kept.speed
+        voice.player.PlaybackSpeed = recording.speed * kept.speed * pace_of(recording.kind)
         voice.player.Volume = recording.loud * kept.loud * wanted_of(recording.kind) * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * shut_from(recording) / 20)
         return true
     }
@@ -1439,7 +1447,7 @@ client fn go_on_kept(it: RivetSteady, now: number) -> bool {
     let walls = it.walls + shut_from(recording)
     voice.wall!.Gain = -WALL_DULLS * walls
     voice.place!.WorldPosition = at
-    voice.player.PlaybackSpeed = recording.speed * kept.speed
+    voice.player.PlaybackSpeed = recording.speed * kept.speed * pace_of(recording.kind)
     voice.player.Volume = loud * left_of(gives_of(recording, recording.says, now)) * 10 ^ (-WALL_TAKES * walls / 20)
     true
 }
