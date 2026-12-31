@@ -48,6 +48,20 @@ HEIGHTS = {
     "Arial": 8344, "ArialBold": 7382, "Arimo": 8344, "ArimoBold": 7382, "Bodoni": 7959, "Garamond": 6089,
     "PermanentMarker": 8196, "Ubuntu": 6711,
 }
+# How much of that lies above the line that letters stand on, which shows how high a line of several fonts is. Found by
+# laying each before and behind SourceSans, at sizes 6 to 99 and one more and less: with these all but 3 to 8 of 564 fit.
+ABOVE = {
+    "AmaticSC": 1016, "Antique": 859, "Arcade": 819, "Arial": 6568, "ArialBold": 5811, "Arimo": 6568,
+    "ArimoBold": 5811, "Bangers": 883, "Bodoni": 6122, "BuilderSans": 980, "BuilderSansBold": 980,
+    "BuilderSansExtraBold": 980, "BuilderSansMedium": 980, "Cartoon": 2826, "Code": 2010, "Creepster": 974,
+    "DenkOne": 2118, "Fantasy": 3184, "Fondamento": 2061, "FredokaOne": 974, "Garamond": 4656, "Gotham": 968,
+    "GothamBlack": 968, "GothamBold": 968, "GothamMedium": 968, "GrenzeGotisch": 1100, "Highway": 865,
+    "IndieFlower": 996, "JosefinSans": 751, "Jura": 1930, "Kalam": 1063, "LuckiestGuy": 1440, "Merriweather": 984,
+    "Michroma": 2368, "Nunito": 1011, "Oswald": 1193, "PatrickHand": 1041, "PermanentMarker": 6241, "Roboto": 1900,
+    "RobotoCondensed": 1900, "RobotoMono": 795, "Sarpanch": 1051, "SciFi": 995, "SourceSans": 984,
+    "SourceSansBold": 984, "SourceSansItalic": 984, "SourceSansLight": 984, "SourceSansSemibold": 984,
+    "SpecialElite": 1440, "TitilliumWeb": 1133, "Ubuntu": 5444,
+}
 # Fonts with only an old table of pairs: each of the two letters gets half. And those where the second of two that stand
 # nearer doesn't come nearer to the third. Found by asking three letters at a time.
 HALVES = ["Creepster", "PermanentMarker"]
@@ -266,7 +280,7 @@ with open(os.path.join(INTO, "letters.luau"), "w", encoding="utf-8") as f:
     f.write(table("joined", {name: quoted(those) for name, those in joined.items()}))
     f.write("\t-- Fonts that give half of a nearness to each of the two letters, and those where the second of two that stand nearer\n")
     f.write("\t-- doesn't come nearer to the third.\n")
-    f.write(f'\thalves = "{" ".join(HALVES)}",\n\tskips = "{" ".join(SKIPS)}",\n')
+    f.write(f'\thalves = "{" ".join(HALVES)}",\n\tskips = "{" ".join(SKIPS)}",\n\tabove = "{" ".join(f"{name} {up}" for name, up in ABOVE.items())}",\n')
     f.write(f'\tlacks = "{lacks}",\n}}\n')
 with open(os.path.join(INTO, "marks.luau"), "w", encoding="utf-8") as f:
     f.write("-- How wide letters with marks, Greek and Cyrillic ones, signs and emoji are in each of Roblox's fonts. Written by\n")

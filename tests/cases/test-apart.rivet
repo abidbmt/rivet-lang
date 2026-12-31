@@ -84,6 +84,33 @@ client remote fn old_font() {
     say("{plain.Font} {plain.TextSize}, as Arial at 21: {plain.TextBounds == arial.TextBounds}, {plain.TextBounds.Y} high")
 }
 
+-- As wide and high as each is on Roblox 0.753 (31 December 2026).
+client remote fn marks() {
+    let label = TextLabel(RichText: true, Font: .GothamMedium, TextSize: 24, Size: UDim2.fromOffset(400, 300), Parent: await screen())
+
+    let texts: [Rich] = [
+        "12 <font size=\"14\">coins</font>",
+        "12 <font size=\"40\">coins</font>",
+        "<font face=\"FredokaOne\">Eggs</font> 12",
+        "<font weight=\"bold\">Eggs</font> 12",
+        "<uc>eggs</uc> 12",
+        "one\n<font size=\"40\">two</font>\nthree",
+    ]
+
+    for text in texts {
+        label.Text = text
+        say(words(label.TextBounds))
+    }
+}
+
+client remote fn not_measured() {
+    let label = TextLabel(RichText: true, Font: .GothamMedium, TextSize: 24, Size: UDim2.fromOffset(400, 300), Parent: await screen())
+    let text: Rich = "<font weight=\"800\">Eggs</font> 12"
+    label.Text = text
+    say("fits: {label.TextFits}")
+    say(words(label.TextBounds))
+}
+
 client remote fn taken_off() {
     let frame = box(await screen(), 40, 40, 11, 12)
     frame.Parent = nil
@@ -243,6 +270,27 @@ test("the old font is Arial, half as large again") {
     await check(ana, [
         "Enum.Font.Legacy 14, as Arial at 21: true, 21 high",
     ])
+}
+
+test("a text with marks in it") {
+    let ana = await join("Ana")
+    marks(ana)
+    await task.wait(0.1)
+
+    await check(ana, [
+        "58 24",
+        "115 40",
+        "73 24",
+        "79 24",
+        "85 24",
+        "65 88",
+    ])
+}
+
+test("how wide letters are that nobody measured isn't known") {
+    let ana = await join("Ana")
+    not_measured(ana)
+    await task.wait(0.1)
 }
 
 test("where something stood that was taken off isn't known") {
