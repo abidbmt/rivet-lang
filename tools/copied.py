@@ -30,6 +30,9 @@ def lay_over(name, folder, version=None):
     """Lays the game's private files over the empty ones in `folder`, and says which version they are: "" where it has
     none. With a version, those of then."""
     top = os.path.join(PRIVATE, name)
+    # The project's folder needs half a second to say that something isn't there, and none for a list of what is.
+    if not version and os.path.isdir(PRIVATE) and name not in os.listdir(PRIVATE):
+        return ""
     if version:
         top = os.path.join(top, "kept", version)
         if not os.path.isdir(top):
