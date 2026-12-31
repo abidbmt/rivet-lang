@@ -231,17 +231,18 @@ return function(S, heard)
 				for _, sign in said.boxes do
 					add(node, "sign", `shows an empty box for {sign}, which Roblox's fonts don't have`)
 				end
+				local room_w, room_h = math.max(said.room_w, said.box_w), math.max(said.room_h, said.box_h)
 				if (said.left_out or 0) > 0 then
 					add(node, "lines", `has no room for its last {if said.left_out == 1 then "line" else `{said.left_out} lines`}`)
 				elseif x.TextTruncate == S.Enum.TextTruncate.None and not x.TextScaled
 					and (x.BackgroundTransparency < 0.95 or pressed)
 					-- What a line of the old font has above and below its letters may run out.
-					and (said.wide > said.room_w * 1.03 + 2 or said.high - said.lead > said.room_h + 2)
+					and (said.wide > room_w * 1.03 + 2 or said.high - said.lead > room_h + 2)
 				then
-					if said.wide > said.room_w * 1.03 + 2 then
-						add(node, "wide", `runs out of its box: it is {math.round(said.wide)} wide, and the box {math.round(said.room_w)}`)
+					if said.wide > room_w * 1.03 + 2 then
+						add(node, "wide", `runs out of its box: it is {math.round(said.wide)} wide, and the box {math.round(room_w)}`)
 					else
-						add(node, "wide", `runs out of its box: it is {math.round(said.high)} high, and the box {math.round(said.room_h)}`)
+						add(node, "wide", `runs out of its box: it is {math.round(said.high)} high, and the box {math.round(room_h)}`)
 					end
 				end
 				if said.size < device.least then

@@ -28,7 +28,7 @@ if "RIVET_PLACE_VERSION" not in os.environ:
     os.environ.update(RIVET_UNIVERSE_ID=str(place["universe"]), RIVET_PLACE_ID=str(place["scratch"]), RIVET_PLACE_VERSION=str(place["empty"]))
 PROBES = [
     "probe", "math", "calls", "random", "yields", "deep", "states", "light", "taglife", "roots", "move", "beside", "loads", "invokes",
-    "thin", "dead", "tweened", "tracks", "acted", "focus", "cursor", "leaves", "posted", "tag_order", "stopped",
+    "thin", "dead", "tweened", "tracks", "acted", "focus", "cursor", "pages", "leaves", "posted", "tag_order", "stopped",
 ]
 # These ask our game's own place: elsewhere a new server has room for fewer requests to its data stores.
 IN_THE_GAME = ["calls"]

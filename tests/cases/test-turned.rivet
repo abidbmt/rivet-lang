@@ -1,0 +1,31 @@
+-- What lies in something turned goes with it: Roblox says where it stands by its turned middle, and tells of it. The numbers
+-- are those of a real server (0.753, 2026-12-31), less the 58 pixels of the bar at the top of a player's screen.
+
+client remote fn lay() {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+    let g = ScreenGui(Name: "turned", IgnoreGuiInset: true, Parent: gui)
+    let a = Frame(Position: UDim2.fromOffset(100, 200), Size: UDim2.fromOffset(300, 100), Rotation: 90, Parent: g)
+    let b = TextButton(Text: "In it", Position: UDim2.fromOffset(10, 20), Size: UDim2.fromOffset(40, 30), Parent: a)
+    let c = Frame(Position: UDim2.fromOffset(5, 5), Size: UDim2.fromOffset(10, 10), Rotation: 30, Parent: b)
+    on b.Activated { said("pressed") }
+    said("{a.AbsolutePosition} {b.AbsolutePosition} {c.AbsolutePosition} {c.AbsoluteRotation}")
+    on b.GetPropertyChangedSignal("AbsolutePosition") { said("tells {b.AbsolutePosition}") }
+    await task.wait(0.2)
+    a.Rotation = 180
+}
+
+var heard: [string] = []
+
+server remote fn said(from: Player, what: string) {
+    heard.push(what)
+}
+
+test("what lies in something turned goes with it") {
+    let ana = await join("Ana")
+    lay(ana)
+    await task.wait(0.6)
+    press(ana, "In it")
+    await task.wait(0.2)
+    expect(heard.join("; ") == "100, 142 245, 57 265, 57 120; tells 350, 192; pressed")
+}

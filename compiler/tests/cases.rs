@@ -1051,6 +1051,7 @@ fn the_stand_in_answers_the_later_files_as_roblox_did() {
         "acted",
         "focus",
         "cursor",
+        "pages",
         "leaves",
         "posted",
         "tag_order",
