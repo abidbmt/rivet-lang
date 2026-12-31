@@ -1,0 +1,52 @@
+# Cards that show the ground's stone from 250 studs above, so that each corner's place can be read off (`src/measured.rs`): the
+# whole ground of the farm and of the evening but for 137 corners at its rims, without what `ground.txt` has already. Far off Roblox lays
+# coarser ground: on cards 114 and 116 from 200 studs east on, but not up to 310 west. So the middles stand where such a border is certain
+# to lie outside of the 125 corners across and 85 down that a card is read for.
+# number	x and z of its middle, in cells of 4 studs	whose ground	new corners
+120	48 5	farm	936
+121	48 -18	farm	254
+122	48 69	farm	144
+123	-592 96	evening	9593
+124	560 -89	evening	9088
+125	-528 118	evening	4972
+126	496 -123	evening	2257
+127	-400 -69	evening	2022
+128	-528 33	evening	1949
+129	176 -89	evening	1507
+130	624 -60	evening	1468
+131	176 103	evening	1466
+132	-16 107	evening	1379
+133	-208 91	evening	1353
+134	-656 36	evening	1294
+135	-336 -154	evening	1261
+136	-592 181	evening	1214
+137	368 67	evening	1201
+138	496 -37	evening	1139
+139	-144 62	evening	1113
+140	-400 69	evening	1089
+141	48 -62	evening	1067
+142	-464 -94	evening	1055
+143	-272 -86	evening	963
+144	-336 165	evening	932
+145	560 175	evening	928
+146	304 -165	evening	880
+147	-144 -163	evening	869
+148	-400 -229	evening	845
+149	176 250	evening	821
+150	432 118	evening	769
+151	-336 250	evening	691
+152	-336 -16	evening	657
+153	-16 -101	evening	648
+154	112 197	evening	489
+155	432 -83	evening	378
+156	240 5	evening	309
+157	-208 5	evening	141
+158	-336 133	evening	120
+159	112 -59	evening	97
+160	-464 110	evening	96
+161	304 64	evening	90
+162	432 48	evening	69
+163	560 -4	evening	58
+164	-464 5	evening	49
+165	-528 197	evening	41
+166	-80 -136	evening	40

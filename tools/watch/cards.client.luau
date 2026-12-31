@@ -846,6 +846,26 @@ Content:PreloadAsync({ game:GetService("MaterialService"), Lighting }, function(
 		print(`STILL LACKS {id} {how.Name}`)
 	end
 end)
+-- The same stone over the whole ground of a game, one picture after the other: `look/cards/ground.tsv` says where. Read off cards 114
+-- and 116, whose 5,693 corners that a lower card shows as well were all right.
+for n = 120, 120 + 999 do
+	local middle = STONES[n]
+	if middle == nil then
+		break
+	end
+	picture(`stone on the ground at {middle.X // 4} {middle.Z // 4}`, 6, function()
+		light(EVEN)
+		at = CFrame.lookAlong(middle + Vector3.yAxis * 250, -Vector3.yAxis, -Vector3.zAxis)
+		hold()
+		for j = -2, 2 do
+			for i = -4, 4 do
+				local to = middle + Vector3.new(i * 48, 0, j * 40)
+				ask(to, 1, `corner {to.X},{to.Y},{to.Z}`)
+			end
+		end
+	end)
+end
+
 task.wait(3)
 local level = "unknown"
 pcall(function()

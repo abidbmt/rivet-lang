@@ -1,8 +1,9 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::flies;
+use crate::measured::Measured;
 use crate::scene::{
-    BOTH, Bar, Camera, Files, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
+    BOTH, Bar, Camera, Files, Laid, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
 };
 use crate::shapes::{self, Corner, Shape, Shapes};
 use crate::skies::{AIRED, WASHED, aired, light_around, of_the_template, turned, without_pictures};
@@ -63,8 +64,10 @@ struct One {
     color: Vec4,
     /// 0 plain, 1 a material, 2 a picture, 3 glowing, 4 a material laid in pieces; its layer; studs, below 0 on a block, or
     /// for a picture 1 more than the layer of its bumps; how rough. 5 flies: its layer, how much it glows, how much the
-    /// place's light counts. 6 is a picture with holes, 7 one over a color, which the next of them has.
+    /// place's light counts. 6 is a picture with holes, 7 one over a color, which the next of them has. 9 is a material laid in bands.
     kind: Vec4,
+    /// Where in the bands it begins, across and down (`measured.rs`).
+    begins: Vec4,
 }
 
 #[repr(C)]
@@ -126,19 +129,33 @@ struct Soil {
     rises: [[f32; 2]; 3],
 }
 
-/// The ground's pictures begin at another place at each corner, so that nobody sees them repeat. On Roblox too, where each
-/// place is one of 99, in steps of a 33rd: across and down belong together, `(14 * across + 3 * down) % 33` is 1, 2 or 3 (read
-/// at 462 corners on cards 104 to 106, in the farm and in the evening). Which corner gets which isn't known, and none of two
-/// billion usual ways to mix three numbers into one gives it (`platform/tried.md`): these are spread as wildly.
-fn spot(at: Vec3) -> [f32; 2] {
-    let [x, y, z] = at.to_array().map(|v| (v / 4.).round() as i32 as u32);
+/// The ground's pictures begin at another place at each corner, so that nobody sees them repeat. On Roblox a corner has a number `n`
+/// from 0 to 255, and its picture is moved by `n / 3.3` of its own width across and by `floor(n * 2.66514) / 3.3` down. Found from
+/// 18,859 corners on cards 112 to 114 and 116, the same in every material: the 256 numbers give 112 places, and each is there as often as the
+/// rule says. The factor lies between 2.665138 and 2.665158, and 2 to the power of the root of 2 is in there.
+///
+/// Which corner gets which number isn't known (`platform/tried.md`). So the places are spread as wildly here, and none is the right one
+/// but by luck, unless `read` has its number: `measured.rs`.
+fn spot(at: Vec3, read: &Measured) -> [f32; 2] {
+    let cell = at.to_array().map(|v| (v / 4.).round() as i32);
+    if let Some(n) = read.corner(cell) {
+        return place(n);
+    }
+    let [x, y, z] = cell.map(|v| v as u32);
     let wild = x
         .wrapping_mul(0x9E37_79B1)
         .wrapping_add(y.wrapping_mul(0x85EB_CA77))
         .wrapping_add(z.wrapping_mul(0xC2B2_AE3D));
     let wild = (wild ^ (wild >> 15)).wrapping_mul(0x2C1B_3C6D);
+    // All 1,089 places and not Roblox's 112: either way the pictures are as far off, and so they stay as they were.
     let one = (wild ^ (wild >> 13)) % (33 * 33);
     [(one % 33) as f32 / 33., (one / 33) as f32 / 33.]
+}
+
+/// The place in its picture that the number of a corner stands for. In whole 33rds, so that no rounding comes in.
+fn place(n: u32) -> [f32; 2] {
+    let down = (f64::from(n) * std::f64::consts::SQRT_2.exp2()) as u32;
+    [n, down].map(|n| ((33 - n * 10 % 33) % 33) as f32 / 33.)
 }
 
 /// Measured on grass, mud and earth. For the others it is the middle of these three.
@@ -274,7 +291,10 @@ pub struct Drawer {
     threes: Vec<u32>,
     count: Option<Count>,
     lies: HashMap<String, Range<u32>>,
-    materials: HashMap<String, (u32, f32, bool)>,
+    materials: HashMap<String, (u32, f32, Laid)>,
+    /// The small picture that the bands follow.
+    field: wgpu::Buffer,
+    measured: Measured,
     /// Where the pictures by their ids are, and which layers each `SurfaceAppearance` wears, of its color and of the rest.
     pictures: HashMap<String, String>,
     colored: HashMap<String, Option<u32>>,
@@ -686,7 +706,7 @@ impl Drawer {
         for m in &files.materials {
             let own = [grains.next(), grains.next(), grains.next()].map(Option::flatten);
             if let [Some(color), Some(bump), Some(rough)] = own {
-                materials.insert(m.name.clone(), (three[0].len() as u32, m.tile, m.organic));
+                materials.insert(m.name.clone(), (three[0].len() as u32, m.tile, m.laid));
                 for (list, picture) in three.iter_mut().zip([color, bump, rough]) {
                     list.push(picture);
                 }
@@ -735,6 +755,15 @@ impl Drawer {
             contents: bytemuck::cast_slice(&crate::mirror::thrown()),
             usage: Use::STORAGE,
         });
+        let field: Vec<f32> = match open(&files.field) {
+            Some(one) => one.pixels().map(|p| p.0[0] as f32 / 255.).collect(),
+            None => vec![0.; 32 * 32],
+        };
+        let field = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::cast_slice(&field),
+            usage: Use::STORAGE,
+        });
         let repeat = wgpu::AddressMode::Repeat;
         let linear = wgpu::FilterMode::Linear;
         let smooth = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -777,6 +806,8 @@ impl Drawer {
             pipes,
             smooth,
             thrown,
+            field,
+            measured: Measured::read()?,
             held,
             has_sky: false,
             around: [Vec4::ZERO; 9],
@@ -1034,14 +1065,23 @@ impl Drawer {
         }
     }
 
+    /// A material of the game's own by its name, and none of Roblox's.
+    fn of_the_game(&self, name: &str) -> Option<&(u32, f32, Laid)> {
+        self.materials
+            .get(name)
+            .filter(|(_, _, laid)| *laid != Laid::Bands)
+    }
+
     fn kind(&self, part: &Part, shape: &Shape) -> Vec4 {
         let rough = material_of(&part.material);
         let known = self
-            .materials
-            .get(&part.variant)
-            .or_else(|| self.materials.get(&shape.look))
-            // Roblox's own, where the machine has its pictures (`look.py`, THEIRS).
-            .or_else(|| self.materials.get(&part.material));
+            .of_the_game(&part.variant)
+            .or_else(|| self.of_the_game(&shape.look))
+            // Roblox's own, where the machine has its pictures (`look.py`, THEIRS) and it is known where in the bands it begins.
+            .or_else(|| {
+                self.measured.begins(part.placed.at)?;
+                self.materials.get(&part.material)
+            });
         if part.material == "Neon" {
             Vec4::new(3., 0., 1., rough)
         } else if let (Some([light, bright]), Some((Some(layer), _))) =
@@ -1050,10 +1090,10 @@ impl Drawer {
             Vec4::new(8., *layer as f32, light, bright)
         } else if let Some((Some(layer), rest)) = self.worn.get(&part.wears) {
             Vec4::new(2., *layer as f32, *rest as f32, rough)
-        } else if let Some((layer, tile, pieces)) = known {
+        } else if let Some((layer, tile, laid)) = known {
             // On a mesh the picture begins in the middle, on a block at a corner: then its size is below 0.
             let tile = if part.shape == "Block" { -tile } else { *tile };
-            Vec4::new(if *pieces { 4. } else { 1. }, *layer as f32, tile, rough)
+            Vec4::new(laid.kind(), *layer as f32, tile, rough)
         } else if let Some(picture) = shape.picture {
             Vec4::new(
                 2.,
@@ -1090,10 +1130,14 @@ impl Drawer {
                         None => ("", "", Vec3::ONE),
                     };
                     let rise = rise(material);
-                    match self.materials.get(variant).or(self.materials.get(material)) {
-                        Some((layer, tile, pieces)) => {
+                    match self.of_the_game(variant).or(self.of_the_game(material)) {
+                        Some((layer, tile, laid)) => {
                             let at = ground.corners[i as usize].0;
-                            let spot = if *pieces { spot(at) } else { [0.; 2] };
+                            let spot = if *laid == Laid::Pieces {
+                                spot(at, &self.measured)
+                            } else {
+                                [0.; 2]
+                            };
                             (*layer as i32 + 1, *tile, linear(color), spot, rise)
                         }
                         None => (1, 8., linear(color), [0.; 2], rise),
@@ -1354,7 +1398,7 @@ impl Drawer {
         let mut layers: HashMap<u32, u32> = HashMap::new();
         for ground in scene.grounds.values() {
             for (material, variant, _) in ground.slots.values() {
-                let known = self.materials.get(variant).or(self.materials.get(material));
+                let known = self.of_the_game(variant).or(self.of_the_game(material));
                 if let Some((layer, _, _)) = known
                     && !layers.contains_key(&(layer + 1))
                 {
@@ -1646,6 +1690,10 @@ impl Drawer {
                         None if kind.x == 2. && shape.holed => kind.with_x(6.),
                         _ => kind,
                     },
+                    begins: self
+                        .measured
+                        .begins(part.placed.at)
+                        .map_or(Vec4::ZERO, |b| Vec4::new(b.x, b.y, 0., 0.)),
                 });
                 if let Some(paint) = part.paint {
                     let paint = wide(linear(paint), 1.);
@@ -1764,6 +1812,7 @@ impl Drawer {
                 at: Vec4::new(0., 0., 0., bright),
                 color: Vec4::ONE,
                 kind: Vec4::new(5., *layer as f32, glows, lit),
+                begins: Vec4::ZERO,
             });
         }
         out
@@ -1784,6 +1833,7 @@ impl Drawer {
                 at: middle.extend(0.),
                 color: wide(linear(bar.color), 1.),
                 kind: Vec4::new(0., 0., 1., 0.9),
+                begins: Vec4::ZERO,
             });
             call(&mut calls.seen, &self.lies["Cylinder"], n, false, 0);
             call(&mut calls.suns[0], &self.lies["Cylinder"], n, false, 0);
@@ -1849,6 +1899,7 @@ impl Drawer {
                 at: Vec4::new(0., 0., 0., skin.part.mirrors),
                 color: wide(color, 1. - skin.part.clear),
                 kind,
+                begins: Vec4::ZERO,
             });
             let leaves = kind.x == 2.;
             let list = if skin.part.clear > 0.02 {
@@ -1933,6 +1984,7 @@ impl Drawer {
                 View(&self.worn_colors.large.view),
                 View(&self.worn_bumps.large.view),
                 View(&self.worn_colors.huge.view),
+                self.field.as_entire_binding(),
             ],
         );
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
@@ -2685,6 +2737,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
         (each, picture(float, D::D2Array)),
+        (each, row),
     ]);
     let shades = group(&[
         (each, picture(deep, D::D2)),

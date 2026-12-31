@@ -18,7 +18,7 @@ struct World {
   size: vec4f,     // of the picture, in dots | how many a row of `first` holds
 };
 struct Lamp { at: vec4f, way: vec4f, color: vec4f, more: vec4f }; // range | cosine of the edge | brightness | first shadow or -1
-struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f }; // axes and size | kind, layer, studs, rough
+struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f, begins: vec4f }; // axes and size | kind, layer, studs, rough
 
 @group(0) @binding(0) var<uniform> W: World;
 @group(0) @binding(1) var<storage, read> lamps: array<Lamp>;
@@ -35,6 +35,7 @@ struct One { x: vec4f, y: vec4f, z: vec4f, p: vec4f, color: vec4f, mat: vec4f };
 @group(0) @binding(12) var worn_large: texture_2d_array<f32>;
 @group(0) @binding(13) var felt_large: texture_2d_array<f32>;
 @group(0) @binding(14) var worn_huge: texture_2d_array<f32>;
+@group(0) @binding(15) var<storage, read> field: array<f32>; // 32 x 32 dice, which the bands of concrete follow
 
 const SOFT = 1024.0;
 @group(1) @binding(0) var sun_dark: texture_2d_array<f32>;
@@ -139,6 +140,9 @@ struct Near { @location(0) c: vec4f, @builtin(sample_mask) whole: u32 }
 // that: off three games' grounds and walls, and cards of our own materials.
 // Leaves and grass shine as much more as one looks along them, and as the sun stands low over them: read off 26,000 spots of the
 // farm's grass, from every side, and right for its hedges and the road's bushes and slopes too.
+// Roblox's own concrete is a little rougher than its picture says (0.04), and mirrors a little more of its sky (0.01). Read off the depot's
+// floor and the racer's track in Studio, right for the app's too, and nobody knows why.
+var<private> banded_: bool = false;
 fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
   let r = abs(rough);
@@ -150,7 +154,8 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
   // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
   // the mud of card 51.
-  let more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0));
+  var more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0));
+  if (banded_) { more = pow(r, 6.0); }
   let strong = mix(0.95 + 3.5 * away * away, select(2.4 + 1.6 * away, 3.1 / (max(dot(n, l), 0.0) + max(dot(n, v), 0.0) + 0.02), leafy), more);
   return f * a * a / (3.1416 * d * d) * strong;
 }
@@ -161,7 +166,7 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
 // oaks. What wears pictures of its own on its sides has none: read off the road's far hills, and a chapel's wall right in the glint.
 fn corner_shine(q: One, n: vec3f, v: vec3f) -> f32 {
   let nh = max(dot(n, normalize(v + W.way.xyz)), 0.0);
-  if (q.mat.x == 1.0 || q.mat.x == 4.0 || q.mat.x == 7.0) { return 0.0; }
+  if (q.mat.x == 1.0 || q.mat.x == 4.0 || q.mat.x == 7.0 || q.mat.x == 9.0) { return 0.0; }
   if (q.mat.x == 6.0) { return 0.085 * pow(nh, 5.5); }
   return 0.54 * pow(nh, 33.7);
 }
@@ -440,7 +445,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   let share = thrown_back(rough, nv);
-  let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y;
+  let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + select(0.0, 0.01, banded_);
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
   var c = matt * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
@@ -585,6 +590,32 @@ fn grain(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32, pieces: bool) -> Grain {
   return g;
 }
 
+// Roblox's own concrete and slate lie in bands, so that nobody sees them repeat: Inigo Quilez's way (his article "Texture
+// Repetition", the third of its ways, with his numbers). A small picture of dice, stretched over 33 times the width of the
+// material's own and smooth between its dots, says in which of eight bands a spot lies. Each band shows the picture
+// shifted by the sine of 3 and 7 times its number, and one fades evenly into the next. Read off four floors (cards 118 and
+// 119): the bands' edges lie within a tenth of a band where the dice have them.
+fn dice_at(uv: vec2f) -> f32 {
+  let on = uv * 0.03 * 32.0 - 0.5;
+  let low = floor(on);
+  let f = on - low;
+  let a = vec2i(low) & vec2i(31);
+  let b = (a + 1) & vec2i(31);
+  return mix(
+    mix(field[a.y * 32 + a.x], field[a.y * 32 + b.x], f.x),
+    mix(field[b.y * 32 + a.x], field[b.y * 32 + b.x], f.x),
+    f.y,
+  );
+}
+fn banded(uv: vec2f, dx: vec2f, dy: vec2f, layer: i32) -> Grain {
+  let band = 8.0 * dice_at(uv);
+  let one = floor(band);
+  let a = grain(uv + sin(vec2f(3.0, 7.0) * one), dx, dy, layer, false);
+  let b = grain(uv + sin(vec2f(3.0, 7.0) * (one + 1.0)), dx, dy, layer, false);
+  let f = band - one;
+  return Grain(mix(a.color, b.color, f), mix(a.bump, b.bump, f), mix(a.rough, b.rough, f));
+}
+
 // How a face leans at a bump. Roblox keeps two of a bump's three numbers, so that from far away, where many bumps are one
 // dot, a face gets flat.
 fn leaned(up: vec3f, t: vec3f, b: vec3f, bump: vec2f) -> vec3f {
@@ -656,7 +687,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var there = f.c.a;
   if (dot(up, v) < 0.0 && !front) { side = -1.0; }
   var n = up;
-  if (kind == 1 || kind == 4) { // a material of our own, laid on from the side that each face looks to
+  if (kind == 1 || kind == 4 || kind == 9) { // a material of our own, laid on from the side that each face looks to
     // From outside no side shows it mirrored. Its upper edge lies toward `y`, and on top and below toward `z`.
     let a = abs(f.on);
     var uv: vec2f; var t: vec3f; var b: vec3f;
@@ -670,10 +701,13 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       if (a.x >= a.y && a.x >= a.z) { uv += 0.5 * size.zy; } else if (a.y >= a.z) { uv += 0.5 * size.xz; } else { uv += 0.5 * size.xy; }
     }
     uv /= abs(q.mat.z);
-    let g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4);
+    var g: Grain;
+    if (kind == 9) { g = banded(uv + q.begins.xy, dpdx(uv), dpdy(uv), i32(q.mat.y)); }
+    else { g = grain(uv, dpdx(uv), dpdy(uv), i32(q.mat.y), kind == 4); }
     base *= g.color;
     rough = g.rough;
     of_ours = true;
+    if (kind == 9) { banded_ = true; rough += 0.04; }
     // Along the face itself, also where it lies slanted to that side.
     t = normalize(t - up * dot(t, up));
     let over = cross(up, t);

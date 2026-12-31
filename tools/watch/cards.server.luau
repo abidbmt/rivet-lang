@@ -1,6 +1,7 @@
 --!nocheck
 -- The ground of `cards.client.luau`: eight kinds beside each other, each 24 studs wide, whose materials are the farm's, and four
--- places whose material's picture has marks. `ONLY` is put before it, the cards that are to be shown.
+-- places whose material's picture has marks. `ONLY` is put before it, the cards that are to be shown, and
+-- `STONES`, where the ones stand that show a game's whole ground.
 local rgb = Color3.fromRGB
 local GROUND = {
 	{ "LeafyGrass", "Turf", rgb(255, 255, 255) },
@@ -36,6 +37,10 @@ for _, player in Players:GetPlayers() do
 	alone(player)
 end
 local terrain = workspace.Terrain
+local whole = false
+for n in STONES do
+	whole = whole or ONLY[n] == true
+end
 for k, one in GROUND do
 	-- `still.py` lays each kind a material of its own beside it, since two slots with one material get none.
 	terrain:SetMaterialSlot(43 + k, (Enum.Material :: any)[one[1]], `{one[2]}{k}`, one[3])
@@ -64,7 +69,7 @@ end
 -- Three materials: numbered squares, laid as the farm's ground is (`Organic`); the farm's stone, laid the same, for a Studio
 -- that doesn't show the squares, since their file lies only on this computer; and the squares laid plainly (`Regular`).
 for k, name in { "MarksOrganic", "StoneOrganic", "MarksRegular" } do
-	if ONLY[104] or ONLY[105] or ONLY[106] or ONLY[107] or ONLY[112] or ONLY[113] or ONLY[114] or ONLY[115] or ONLY[116] then
+	if ONLY[104] or ONLY[105] or ONLY[106] or ONLY[107] or ONLY[112] or ONLY[113] or ONLY[114] or ONLY[115] or ONLY[116] or whole then
 		terrain:SetMaterialSlot(51 + k, Enum.Material.LeafyGrass, name, rgb(255, 255, 255))
 	end
 end
@@ -123,6 +128,17 @@ for _, one in {
 			end)
 			break
 		end
+	end
+end
+-- The same for the whole ground of a game (`look/cards/ground.tsv`): a piece for each card, wider than its picture. Where two lie on
+-- each other they are alike.
+for n, middle in STONES do
+	if ONLY[n] then
+		ground(middle, 164, 92, 4, function()
+			return 0
+		end, function()
+			return 53
+		end)
 	end
 end
 -- A hill, its west half of the squares and its east half of the stone: flat at the top, then 27 degrees, then 63.
