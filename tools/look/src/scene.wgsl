@@ -49,7 +49,7 @@ struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f,
 struct F {
   @builtin(position) at: vec4f, @location(0) @interpolate(perspective, centroid) w: vec3f, @location(1) @interpolate(perspective, centroid) n: vec3f, @location(2) @interpolate(perspective, centroid) uv: vec2f, @location(3) @interpolate(perspective, centroid) c: vec4f,
   @location(4) @interpolate(perspective, centroid) own: vec3f, @location(5) @interpolate(flat) i: u32, @location(6) @interpolate(perspective, centroid) on: vec3f,
-  @location(7) @interpolate(perspective, centroid) shine: f32, // of the sun, at the corners of what is far away (`corner_shine`)
+  @location(7) @interpolate(perspective, centroid) shine: f32, // of the sun, at the corners of what is far away (`corner_shine`), or -1
 };
 
 // The light of a color as it is written, for one that comes in as its square.
@@ -78,7 +78,7 @@ fn place(p: vec3f, q: One) -> vec3f {
   o.c = vec4f(select(v.c.rgb * q.color.rgb, exact(q.color.rgb), pictured), v.c.a * q.color.a);
   o.own = v.p * vec3f(q.x.w, q.y.w, q.z.w);
   o.i = i;
-  o.shine = 0.0;
+  o.shine = -1.0;
   if (whole_beyond(q, o.w, DULL)) { o.shine = corner_shine(q, normalize(o.n), normalize(W.eye.xyz - o.w)); }
   return o;
 }
@@ -642,7 +642,7 @@ override KIND: i32 = -1;
 fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
-  if (whole_beyond(q, f.w, DULL)) { cornered = f.shine; }
+  cornered = f.shine;
   let far = length(to_eye);
   let v = to_eye / far;
   long = min(length(f.n), 1.0);
@@ -742,7 +742,7 @@ fn as_glass(solid: f32) -> vec2f { return vec2f(clamp((1.0 - solid) / 0.3, 0.0, 
 @fragment fn fs_glass(f: F, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let q = ones[f.i];
   let to_eye = W.eye.xyz - f.w;
-  if (whole_beyond(q, f.w, DULL)) { cornered = f.shine; }
+  cornered = f.shine;
   let far = length(to_eye);
   let v = to_eye / far;
   let n = normalize(f.n);
