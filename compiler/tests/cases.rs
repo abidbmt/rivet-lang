@@ -1194,7 +1194,11 @@ fn wrong_answers(name: &str, most_unknown: usize) -> Vec<String> {
     let ours: std::collections::HashMap<&str, &str> = said.iter().copied().collect();
     let theirs = read("roblox");
     let theirs = answers_in(&theirs);
-    let mut wrong: Vec<String> = beyond(&theirs, &said, &out)
+    // Some questions have "not a number" in their name, which another system prints otherwise.
+    let here = |(q, _): &&(&str, &str)| !elsewhere || !q.contains("nan");
+    let there: Vec<_> = theirs.iter().filter(here).copied().collect();
+    let own: Vec<_> = said.iter().filter(here).copied().collect();
+    let mut wrong: Vec<String> = beyond(&there, &own, &out)
         .into_iter()
         .map(|w| format!("{name}: {w}"))
         .collect();
