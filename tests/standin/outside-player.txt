@@ -9,11 +9,11 @@ cframe_angle_between :: self 27 :: the last digit of a sine and cosine, on Windo
 cframe_new_quat :: scale 9.9 :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
 changed_contest :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
 changed_fanout :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
-collection_tags :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: Expected ':' not '\.' calling member function GetTags\) :: OURS, TO MEND: `game.GetTags(CollectionService)` fails. Roblox's server answers it, as `HasTag` and `AddTag` (asked 2026-12-31)
 collection_tags :: all-tags :: `GetAllTags` gives them in no order that means anything
-coroutine_finally_scheduler :: (handler-return|callback-error|callback-yield): .* => .* :: TO ASK: `coroutine.finally` on a thread that the scheduler runs: which thread its handler is in, an error told twice, and what comes first
+collection_tags :: ((?:add|has|remove)-none) error Argument 1 .* => \1 error Argument 2 .* :: Studio on Windows looks at the last argument first, the server at the first (`ordered` and `hid` ask the server)
+coroutine_finally_scheduler :: callback-error: .* \[callback-error\] => .* \[callback-error \| callback-error\] :: Studio 0.751 told once that such a thread stopped. Roblox's server 0.753 tells twice, as we do
+coroutine_finally_scheduler :: (handler-return|callback-yield): .* => .* :: TO ASK: on a player's side, of 0.753: which thread the handler of `coroutine.finally` is in. On a server it is another one, and it runs before who spawned the thread goes on, as here (`tests/player` asks it)
 coroutine_finally_scheduler :: \(nothing\) => \[error\] (\./task\.luau:\d+: )?([\w-]+-error(-[abc])?|table: 0x[0-9a-f]+) :: the file lets threads fail, and no record keeps the errors of other threads
-cstack_limit :: \(nothing\) => \./task1\.luau:1: error while running module: \./server\.luau:\d+: too many results to unpack :: OURS, TO MEND: `task.delay` with 7,999 more arguments ends the whole test. Roblox's server passes them on (asked 2026-12-31)
 datatype_edges_more :: lookat up-tiny :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
 deferred_fanout :: ([\w-]+) logged: \[\] => \1 logged: \[Exponential deferred event growth detected [^\]]*\] :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
 deferred_fanout_shape :: (.*) logged 0 => \1 logged 1 :: Studio 0.751 told nobody that it dropped them. Roblox's server 0.753 says so, as we do (`deep.luau`)
@@ -29,17 +29,16 @@ docs_run_service_frames :: render-stepped positive :: the first picture of a tes
 docs_text_channel :: (channel|service)-received true true => \1-received true false :: whether a text of `TextChatMessageProperties` can be written hangs on a setting that no script can read, so it says that it can't say, and their function ends there
 errors :: (error error-level2|xpcall-traceback|traceback-plain|traceback-level) .* => \1 .* :: Studio keeps each function by itself. Here, as on Roblox's servers, a small one is put into the one that calls it, so the lists of callers are shorter
 float_flush :: path :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
-gui_layout :: clamped 2663 :: TO ASK: where a list that is too large lies, by a third of a pixel
+gui_layout :: clamped 2663 :: TO ASK: where a list that is too large lies, by a third of a pixel (`tests/player` asks such lists)
 gui_layout_text :: (.*(?:bounds|size|card)) .* => \1 .* :: recorded at a device scale of 1.5, as `text_legacy_wrap` is
 humanoid_move_to :: (reach|step|clock) .* => \1 .* :: nobody walks on a test player's side, and a run says beforehand that `MoveToFinished` never comes there
-legacy_spawn_args :: (spawn-none|spawn-callable|delay-nil|delay-callable|spawn-error-stack|arity delay-nil-nil) .* => .* :: OURS, TO MEND: Roblox's server refuses `spawn()`, calls a table that can be called, and takes `delay(0, nil)` (asked 2026-12-31)
-legacy_spawn_args :: \(nothing\) => \[error\] attempt to call a \w+ value :: the file lets threads fail, and no record keeps the errors of other threads
-legacy_spawn_args :: raw (spawn-number|delay-thread) .* => .* :: TO ASK: a player's `ScriptContext.Error` tells of these too
+legacy_spawn_args :: \(nothing\) => \[error\] (attempt to call a \w+ value|\./task\.luau:\d+: from call) :: the file lets threads fail, and no record keeps the errors of other threads
 logservice :: (.*);Instance\),(.*) => \1;nil\),\2 :: the third thing that `ScriptContext.Error` gives is the script, and a test's program isn't in the game's tree
 logservice :: \(nothing\) => \[error\] (\./task\.luau:\d+: )?(parity-log \w+ error|attempt to index nil with 'parity-log field'|table: 0x[0-9a-f]+) :: the file lets threads fail, and no record keeps the errors of other threads
 logservice :: \(nothing\) => parity-log print\s1\snil\strue :: what the file prints for the log alone, past its own answers
 logservice :: print-and-warns :: their question prints by Roblox's own `print`. Ours is put in its place, so that its answers don't lie in the log
-logservice_text :: (level2|warn-print) out .* => .* :: TO ASK: the place that `error(text, 2)` names in the log, and a `print` straight after a `warn`, which `MessageOut` doesn't tell of here
+logservice_text :: warn-print out .* => .* :: their question prints by Roblox's own `print`. Ours is put in its place, so that its answers don't lie in the log
+logservice_text :: level2 out .* => .* :: TO ASK: the place that `error(text, 2)` names in the log. A server's log named none (0.753)
 logservice_text :: \(nothing\) => \[error\] (\./task\.luau:\d+: )?(parity-text \w+|attempt to index nil with 'parity-text field') :: the file lets threads fail, and no record keeps the errors of other threads
 logservice_text :: \(nothing\) => parity-text print\swith tab :: what the file prints for the log alone, past its own answers
 logservice_text :: nested-functions :: Studio keeps each function by itself. Here, as on Roblox's servers, a small one is put into the one that calls it
@@ -49,7 +48,6 @@ require_errors :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./
 run_context_starts :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which the stand-in hasn't
 script_starts :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which the stand-in hasn't
 script_stops :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: no template script .* :: needs scripts that lie in the place, which the stand-in hasn't
-service_answers :: .* => \(\d+ answers missing, and ours ends with: \[error\] \./task\.luau:\d+: Expected ':' not '\.' calling member function GetTags\) :: OURS, TO MEND: `game.GetTags(CollectionService)` fails. Roblox's server answers it, as `HasTag` and `AddTag` (asked 2026-12-31)
 signals :: \(nothing\) => \[error\] \./task\.luau:\d+: handler failed :: the file lets a handler fail, and no record keeps the errors of other threads
 studio_close_profile :: \(nothing\) => (Script '\./client\.luau', Line \d+( - function \w+)?|Stack End) :: the end of what `debug.profileEnd` writes into the log, which has several lines
 studio_close_profile :: log MessageWarning :: the names of the scripts and their lines
@@ -70,3 +68,4 @@ topbar_gamepad :: (.*) (TopbarInset|GetInsetArea) .* => \1 \2 .* :: another mach
 topbar_gamepad :: (device|screen) .* => \1 .* :: another machine: a gamepad, and a screen of 800 by 600
 tween_subnormal :: (number|x|y) between true other false => \1 between false other false :: numbers under 1e-38, which a player's Windows keeps, and Roblox's servers and we take for 0
 waiter_expiry :: debris order :: their pictures were of uneven length, so what was due 4 thousandths of a second sooner went one picture sooner
+service_answers :: (CS\.(?:Add|Remove|Has)Tag nothing) error Argument 1 .* => \1 error Argument 2 .* :: Studio on Windows looks at the last argument first, the server at the first (`ordered` and `hid` ask the server)

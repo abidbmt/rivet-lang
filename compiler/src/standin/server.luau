@@ -112,7 +112,7 @@ local function fail(message: string): never
 			break
 		end
 	end
-	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") and not string.find(message, "incompatible value type", 1, true) or string.find(message, "^wrong number of arguments") or string.find(message, "^cannot register a finalizer") then
+	if string.find(message, "^invalid argument #") or string.find(message, "^missing argument #") or string.find(message, "^attempt to ") and not string.find(message, "incompatible value type", 1, true) or string.find(message, "^wrong number of arguments") or string.find(message, "^cannot register a finalizer") or string.find(message, "^stack overflow") then
 		error(message, level)
 	end
 	-- Only the words of Luau's own kind have their place before them on Roblox (`tests/standin/README.md`). Of the others
@@ -228,6 +228,15 @@ function S.log_error(message: any, thread: thread?)
 		message = S.refused -- its place stands in the stack alone
 	end
 	S.logged("MessageError", if type(message) == "string" then message else "Error occurred, no output from Luau.")
+	local heard = S.logs[current].errors
+	if type(message) ~= "string" then
+		heard = nil
+	end
+	if thread == nil or S.finals[thread] then
+		if heard ~= nil then
+			heard["\0fire"](message, "", nil)
+		end
+	end
 	if thread == nil then
 		return
 	end
@@ -240,8 +249,7 @@ function S.log_error(message: any, thread: thread?)
 	end
 	local trace = S.log_lines(thread)
 	S.logged("MessageInfo", "Stack End")
-	local heard = S.logs[current].errors
-	if heard ~= nil and type(message) == "string" then
+	if heard ~= nil then
 		heard["\0fire"](message, table.concat(trace), nil)
 	end
 end
@@ -496,6 +504,10 @@ end
 S.held = setmetatable({}, { __mode = "k" })
 S.category = setmetatable({}, { __mode = "k" }) -- of a thread's memory, where it is known
 local function thread_of(how: string, f: any, ...): thread
+	-- A thread that waits has room for one more than one that begins, where the function itself takes a place.
+	if select("#", ...) > (if type(f) == "thread" and debug.info(f, 1, "f") ~= nil then 8000 else 7999) then
+		fail("stack overflow (too many arguments)")
+	end
 	if type(f) == "function" then
 		local made = coroutine.create(f)
 		S.category[made] = S.category[coroutine.running()]
@@ -523,6 +535,18 @@ local function later(seconds: number, frames: number, thread: thread, ...)
 	table.insert(current.waiting, { frame + frames, order, thread, table.pack(...), frame * FRAME + S.worked() + seconds })
 end
 
+
+-- What was kept for later, up to the 8,000 values that a thread has room for: `table.unpack` itself, with what it is
+-- told, gives back three fewer (`tests/standin/hid.luau`).
+function S.all_of(kept)
+	if kept.n > 7990 then
+		return S.after_three(kept, table.unpack(kept, 4, kept.n))
+	end
+	return table.unpack(kept, 1, kept.n)
+end
+function S.after_three(kept, ...)
+	return kept[1], kept[2], kept[3], ...
+end
 
 -- Runs every deferred thread and handler, and those they defer, as Roblox
 -- does at a resumption point. After the threads that waited, it runs only
@@ -567,10 +591,10 @@ function run_deferred(once: boolean?, between: (() -> ())?)
 			S.held[d[1]] = nil
 			if d[5] ~= nil then
 				S.now_telling = rawget(d[5], "\0log")
-				resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
+				resume_on(d[3], d[1], S.all_of(d[2]))
 				S.now_telling = nil
 			else
-				resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
+				resume_on(d[3], d[1], S.all_of(d[2]))
 			end
 		end
 		depth = 0
@@ -665,20 +689,31 @@ function S.wait(seconds: any): (number, number)
 	end)
 	return coroutine.yield()
 end
-function S.spawn(f: any, seconds: number?)
-	S.old_way(seconds or 0.03, function(w)
-		if type(f) ~= "function" then
+function S.spawn(...)
+	if select("#", ...) == 0 then
+		fail("Spawn function requires 1 argument")
+	end
+	S.runs_later(..., 0.03)
+end
+-- They look at what they are to call only then, and take a table that can be called, which `task` doesn't.
+function S.runs_later(f: any, seconds: number)
+	S.old_way(seconds, function(w)
+		local meta: any = if type(f) == "table" then getmetatable(f :: any) else nil
+		if type(f) ~= "function" and (type(meta) ~= "table" or meta.__call == nil) then
 			report(`attempt to call a {S.typeof(f)} value`)
 			return
 		end
-		resume(coroutine.create(f), (frame - w.began) * FRAME, frame * FRAME)
+		resume(coroutine.create(if type(f) == "function" then f else function(...)
+			f(...)
+		end), (frame - w.began) * FRAME, frame * FRAME)
 	end)
 end
-function S.delay(seconds: any, f: any)
-	if f == nil then
+function S.delay(...)
+	if select("#", ...) < 2 then
 		fail("delay function requires 2 arguments")
 	end
-	S.spawn(f, S.old_seconds(seconds))
+	local seconds, f = ...
+	S.runs_later(f, S.old_seconds(seconds))
 end
 
 local task = {}
@@ -2416,10 +2451,13 @@ do
 		return (next32(r) * TWO32 + lo) / (TWO32 * TWO32)
 	end
 
-	-- A seed's fraction goes, and one past 2^53 is 0 with a warning.
+	-- A seed's fraction goes, and one past 2^53 is 0 with a warning. What is no number at all becomes the lowest one of 64
+	-- bits, without a word (`tests/standin/hid.luau`).
 	local function seeded(seed)
-		if not (math.abs(seed) <= 9007199254740991) then
-			warn(`Seed '{seed}', passed to Random.new(), clamped to 0. For consistent cross-platform behavior seed should be within the range of [-9007199254740991, 9007199254740991]`)
+		if seed ~= seed then
+			seed = -9223372036854775808
+		elseif math.abs(seed) > 9007199254740991 then
+			S.warn(`Seed '{seed}', passed to Random.new(), clamped to 0. For consistent cross-platform behavior seed should be within the range of [-9007199254740991, 9007199254740991]`)
 			seed = 0
 		end
 		seed = whole(seed)
@@ -3244,12 +3282,20 @@ do
 		if writes and now then
 			S.hands.release(writes)
 		end
+		local words: any = nil
 		for _, d in if was ~= now then all else {} do
 			local called = rec[d].class.name
 			if called == "Sound" then
 				sounds.told(d, rec[d], was, now)
 			elseif called == "AudioPlayer" and now then
+				if rec[d].auto then
+					rec[d].auto = nil
+					S.plays(d, rec[d], true)
+				end
 				S.player_loads(d, rec[d])
+			elseif called == "AudioTextToSpeech" and now and get(d, rec[d], "Text") ~= "" then
+				words = words or {}
+				table.insert(words, d)
 			elseif called == "Clouds" and now then
 				S.clouds_came(d, rec[d])
 			end
@@ -3264,6 +3310,10 @@ do
 			S.lies_anew(r.side, i, "Parent") -- a player's screen lays out what comes onto it at once
 		end
 		changed(i, "Parent")
+		for _, d in words or {} do -- what is to be read out was made
+			changed(d, "IsLoaded")
+			changed(d, "TimeLength")
+		end
 		if S.bodies then
 			S.body_moved(i, old, all, was)
 		end
@@ -3852,9 +3902,6 @@ local function set(i, r, key: string, v: any, free: boolean?)
 		end
 	elseif key == "AutoPlay" and c.name == "AudioPlayer" then
 		r.auto = v and not in_game(i)
-		if r.auto then
-			sounds.begin(i, r)
-		end
 	end
 end
 
@@ -4010,7 +4057,7 @@ local function as_called(c, key: string, m)
 		local count = #kinds
 		f = function(i, ...)
 			local r = rec[i]
-			if r == nil or r.class.home[key] ~= home then
+			if r == nil or r.class.home[key] ~= home and not r.class.is[home] then
 				fail(`Expected ':' not '.' calling member function {key}`)
 			elseif count > 0 then
 				local a, b, d = ...
@@ -4603,7 +4650,6 @@ local function copy_of(i, made, alone: boolean?)
 		sounds.begin(copy, cr)
 	elseif r.class.name == "AudioPlayer" and r.props.AutoPlay then
 		cr.auto = true
-		sounds.begin(copy, cr)
 	elseif r.class.name == "SpecialMesh" and (get(i, r, "MeshId") ~= "" or get(i, r, "TextureId") ~= "") then
 		cr.props.MeshType = nil -- its mesh or picture comes after it, and makes it a `FileMesh`
 	end
@@ -5532,7 +5578,7 @@ function sounds.on()
 	local was = current
 	for n = #sounds.playing, 1, -1 do
 		local r = rec[sounds.playing[n]]
-		if not (r.props.Playing or r.props.IsPlaying or r.auto) or r.locked or r.side.gone or r.side ~= server and r.side.gap ~= nil then
+		if not (r.props.Playing or r.props.IsPlaying) or r.locked or r.side.gone or r.side ~= server and r.side.gap ~= nil then
 			r.sounds = nil
 			table.remove(sounds.playing, n)
 		end
@@ -5570,15 +5616,11 @@ function sounds.on()
 	current = was
 end
 -- The newer ones, an `AudioPlayer` and words read out: the same, in the game's tree wherever that is, and `Stop` leaves
--- them where they are. `IsPlaying` tells nobody that it changed. Words are made at once here, and as long
+-- them where they are. Words are made at once here, and as long
 -- as a `Sound`'s. One that plays before it comes into the tree waits, and `AutoPlay` plays one only as it comes
 -- (`tests/standin/heard.luau`).
 function sounds.newer(i, r)
 	local heard = in_game(i)
-	if r.auto and heard then
-		r.auto = nil
-		r.props.IsPlaying = true
-	end
 	if not r.props.IsPlaying or not heard or get(i, r, if r.class.name == "AudioPlayer" then "Asset" else "Text") == "" then
 		return
 	end
@@ -5597,7 +5639,8 @@ function sounds.newer(i, r)
 	-- it is heard only then (r-engine's `docs_audio_player_playback_conflict`, from Studio).
 	local now = methods.GetMixerTime()
 	if r.stops ~= nil and now >= r.stops then
-		r.props.IsPlaying, r.stops = false, nil
+		r.stops = nil
+		S.plays(i, r, false)
 		return
 	end
 	r.starts = nil
@@ -5620,7 +5663,17 @@ function sounds.newer(i, r)
 		fire(i, "Looped")
 	else
 		r.props.TimePosition, r.props.IsPlaying = 0, false
+		fire(i, "Changed", "IsPlaying") -- and the signal of `IsPlaying` alone tells nobody, unlike `Stop`'s
 		fire(i, "Ended")
+	end
+end
+function S.plays(i, r, now: boolean)
+	if (r.props.IsPlaying == true) ~= now then
+		r.props.IsPlaying = now
+		changed(i, "IsPlaying")
+	end
+	if now then
+		sounds.begin(i, r)
 	end
 end
 class_methods.AudioPlayer, class_methods.AudioTextToSpeech = {}, {
@@ -5641,12 +5694,12 @@ for class_name, stops in { AudioPlayer = "Stop", AudioTextToSpeech = "Pause" } d
 				at = nil
 			end
 			if name == "Play" then
-				r.props.IsPlaying, r.starts, r.stops = true, at, nil
-				sounds.begin(i, r)
+				r.starts, r.stops = at, nil
+				S.plays(i, r, true)
 			elseif at ~= nil then
 				r.stops = at
 			else
-				r.props.IsPlaying = false
+				S.plays(i, r, false)
 			end
 			if class_name == "AudioPlayer" then
 				return at -- one value; the other class gives none. A number for a time, and nobody has asked which
@@ -7714,7 +7767,7 @@ function S.run_due(side)
 	S.resuming = true
 	for _, w in S.due_of(side.waiting, 5) do
 		S.held[w[3]] = nil
-		resume_on(side, w[3], table.unpack(w[4], 1, w[4].n))
+		resume_on(side, w[3], S.all_of(w[4]))
 	end
 	S.resuming = false
 	-- A `WaitForChild` is over here: a child that comes with what is deferred now, or later, comes too late, though the

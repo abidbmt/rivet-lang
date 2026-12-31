@@ -740,7 +740,9 @@ return function(S)
 	class_methods.BindableEvent = {
 		Fire = function(i, ...)
 			local told = rec[i].signals.Event
-			if told ~= nil then
+			if select("#", ...) > 7996 then
+				return -- nobody hears of it, and nobody is told so (`tests/standin/hid.luau`)
+			elseif told ~= nil then
 				told["\0own"] = all_sent
 			end
 			I.fire(i, "Event", all_sent(...))

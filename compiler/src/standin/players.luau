@@ -1102,11 +1102,15 @@ return function(S, options)
 				end)
 			end,
 			UnbindFromRenderStep = function(i, name: string)
-				local bound = rec[i].side.bound
+				local bound, gone = rec[i].side.bound, 0
 				for k = #bound, 1, -1 do
 					if bound[k].name == name then
 						table.remove(bound, k)
+						gone += 1
 					end
+				end
+				if gone > 1 then -- the words are from r-engine's record of Studio's play mode
+					S.warn(`RunService:UnbindFromRenderStep removed different functions with same reference name {name} {gone} times.`)
 				end
 			end,
 		},
