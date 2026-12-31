@@ -1765,6 +1765,10 @@ let GOES_ALONG = 5
 -- And how fast the strides come to where the rules' are, in strides a second.
 let CATCHES_UP = 1
 
+-- From where on he brakes, in metres a second, each second, and how many strides a second a foot in the air keeps up then.
+let BRAKES = 3
+let LANDS_SOONER = 2
+
 -- How far a foot stands from where the movement has it, in studs, before it is let go; and how fast it comes back to it.
 let STANDS_OFF = 0.7
 let LETS_GO = 10               -- studs a second
@@ -1811,8 +1815,16 @@ fn go_by_hand(figure: Drawn, body: Stance, dt: number) {
     let off = feet.ahead - mine.ahead
     let off = off - math.round(off)
     mine.ahead += if mine.legs <= dt / BY_HAND_IN or first { off } else { math.clamp(off, -CATCHES_UP * dt, CATCHES_UP * dt) }
+    let moment = pose_at(mine.speed, near.body.crouch, near.body.stride + mine.ahead)
+
+    -- Strides take longer the slower he gets, and who brakes would hang in the air for it: his foot comes down all the sooner.
+    let brakes = speed > 0.5 and -feet.way.Unit.Dot(feet.gains) / METRE > BRAKES
+    let in_air = |begins: number| (near.body.stride + mine.ahead - begins) % 1 > moment.down
+    let sooner = if brakes and in_air(0) and in_air(0.5) { math.max(LANDS_SOONER - speed / body.how.walking.stride(near.body), 0) * dt } else { 0 }
+    mine.ahead += sooner
+    feet.ahead += sooner
     let stride = near.body.stride + mine.ahead
-    let moment = pose_at(mine.speed, near.body.crouch, stride)
+    let moment = if sooner > 0 { pose_at(mine.speed, near.body.crouch, stride) } else { moment }
     let place = hips + Vector3(body.feet.X, figure.height, body.feet.Z)
     let made = tipped(moment.placed(place), tips, hips, true)
 
