@@ -399,17 +399,17 @@ fn one_color(p: &mut RgbaImage, block: [u32; 2]) {
                 (top..(top + high).min(h))
                     .flat_map(move |y| (left..(left + wide).min(w)).map(move |x| (x, y)))
             };
-            // What is clear counts for next to nothing.
-            let (mut sum, mut shown) = ([0.; 3], 0.);
+            // What is clear counts like all else, so the color behind it shows at the rims: read off the weeds and the grass of the
+            // evening, the farm and the road.
+            let mut sum = [0.; 3];
             for (x, y) in dots() {
                 let c = p.get_pixel(x, y).0;
-                let a = c[3] as f32 + 0.01;
-                shown += a;
                 for k in 0..3 {
-                    sum[k] += a * c[k] as f32;
+                    sum[k] += c[k] as f32;
                 }
             }
-            let color = sum.map(|c| c / shown);
+            let many = dots().count() as f32;
+            let color = sum.map(|c| c / many);
             let light = color.iter().sum::<f32>() / 3.;
             for (x, y) in dots() {
                 let c = &mut p.get_pixel_mut(x, y).0;

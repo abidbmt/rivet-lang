@@ -449,7 +449,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // materials, leaves, the road's gravel and the farm's hills, but not the F-16 (0.55), the islands or the soldiers.
   let in_sun = base * select(1.0 - metal, max(1.0 - metal * (LEAF.x + LEAF.y * W.more.w), 0.0), leafy) * select(1.0, 0.968, leafy || ((of_ours || shine > 0.7) && !banded_));
   // Beside a wall, under a tree and under a long roof with open sides it is as bright as in the open: read off the racer's crowd.
-  // What a closed room does to it no picture of Roblox's has shown us yet. Under the open sky each of the three colors is the larger one of the two.
+  // A closed room gets only `W.inside` in Roblox, by cells of 4 studs (platform/roblox.md). Ours doesn't know rooms yet. Under the open sky each of the three colors is the larger one of the two.
   var light = max(W.inside.rgb, W.outside.rgb) * W.tune[0].z;
   let off = smoothstep(PLAIN.x, PLAIN.y, length(W.eye.xyz - w));
   // The game's own even light falls on metal as on all else. Of the sky's it loses what it mirrors: read off the road's gravel in the
@@ -720,11 +720,16 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   var n = up;
   if (kind == 1 || kind == 4 || kind == 9) { // a material of our own, laid on from the side that each face looks to
     // From outside no side shows it mirrored. Its upper edge lies toward `y`, and on top and below toward `z`.
-    let a = abs(f.on);
+    // That is the way its triangle faces and not its rounded corners: read off a post and a wall close to the farm's eye, whose
+    // stones lay another way than Roblox's from the corner on. Two pictures went from 0.881 to 0.824 %.
+    let over_ = cross(dpdx(f.w), dpdy(f.w));
+    let flat_ = vec3f(dot(over_, q.x.xyz), dot(over_, q.y.xyz), dot(over_, q.z.xyz));
+    let on = flat_ * select(-1.0, 1.0, dot(flat_, f.on) > 0.0);
+    let a = abs(on);
     var uv: vec2f; var t: vec3f; var b: vec3f;
-    if (a.x >= a.y && a.x >= a.z) { uv = f.own.zy; t = q.z.xyz; b = q.y.xyz; if (f.on.x > 0.0) { uv.x = -uv.x; t = -t; } }
-    else if (a.y >= a.z) { uv = f.own.xz; t = q.x.xyz; b = q.z.xyz; if (f.on.y > 0.0) { uv.x = -uv.x; t = -t; } }
-    else { uv = f.own.xy; t = q.x.xyz; b = q.y.xyz; if (f.on.z < 0.0) { uv.x = -uv.x; t = -t; } }
+    if (a.x >= a.y && a.x >= a.z) { uv = f.own.zy; t = q.z.xyz; b = q.y.xyz; if (on.x > 0.0) { uv.x = -uv.x; t = -t; } }
+    else if (a.y >= a.z) { uv = f.own.xz; t = q.x.xyz; b = q.z.xyz; if (on.y > 0.0) { uv.x = -uv.x; t = -t; } }
+    else { uv = f.own.xy; t = q.x.xyz; b = q.y.xyz; if (on.z < 0.0) { uv.x = -uv.x; t = -t; } }
     uv *= vec2f(1.0, -1.0);
     // On a block a picture's upper left corner lies at the side's: read off eight plates. On a mesh its lies in the middle.
     if (q.mat.z < 0.0) {
@@ -889,10 +894,10 @@ const NEARER = 8.0;
 const STEPS = 32.0;
 // The ground's pictures are never seen finer than 512 dots for a tile, which is their first smaller step.
 const COARSE = 1.0;
-// Where one looks along the ground, its pictures are read at up to four spots, like a floor's at eight, and a little softer. Read
-// off the evening's turf, which lies in the same places here and there: 120 studs away it was 0.71 alike and is 0.85, and its
-// finest grain was 0.59 as strong as Roblox's and is 0.98. The driver's own way smeared it sideways.
-const GROUND = 4;
+// Where one looks along the ground, its pictures are read at up to eight spots, like a floor's, and a little softer. Read off the
+// evening's turf, which lies in the same places here and there: 120 studs away it was 0.71 alike with four spots and a driver's own
+// way, which smeared it sideways. With eight the evening's track comes nearer by 3 of 100 than with four, and the farm stays.
+const GROUND = 8;
 const SOFTER = 0.8;
 // The ground, whose corners are each of a material of their own.
 struct G {
