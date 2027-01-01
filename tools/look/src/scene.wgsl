@@ -186,7 +186,7 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
     let wide = min(r * r * r * r + 0.108, 1.0);
     let e = nh * nh * (wide - 1.0) + 1.0;
     let leans = 0.5 * (max(dot(n, l), 0.0) + max(dot(n, v), 0.0)) + 0.01;
-    return f * (0.325 + 0.267 * pow(r, 5.48)) * wide / (e * e) * pow(leans, -0.569) * (1.0 + 0.3 * away);
+    return f * (0.337 + 0.277 * pow(r, 5.48)) * wide / (e * e) * pow(leans, -0.569) * (1.0 + 0.3 * away);
   }
   // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
   // the mud of card 51. Under a lamp all things do: the crypt's bones, knights, slate and banners wanted a fifth more shine.
@@ -275,15 +275,17 @@ fn sun_seen(w: vec3f) -> f32 {
     let high = mix(
       mix(textureLoad(sun_dark, i, k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 0), k, 0).rgb, f.x),
       mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 1), k, 0).rgb, f.x), f.y);
+    // From about 90 studs on Roblox's shadow is coarser, and what stands close over a place hides only part of the sun.
+    let coarse_ = select(0.0, smoothstep(75.0, 105.0, length(W.eye.xyz - w)), k == 1 && !leafy);
     let own = exp(W.reach.w * (dot(W.levels[k].xy, c.xy) + W.levels[k].z - c.z));
     // In parts of itself, or the squares grow too large to count with.
     let mean = high.x / own;
     let over = mean - 1.0;
     if (over <= 0.0) { return 1.0; }
-    let spread = max(high.y / own / own - mean * mean, LOW[k] * W.tune[2].y);
+    let spread = max(high.y / own / own - mean * mean, mix(LOW[k] * W.tune[2].y, 0.04, coarse_));
     // How much of the guess counts was read off the same four cards (45 to 48) and holds in the farm and the evening.
     let guess = 1.0 - min(over * over / (spread + over * over) / 0.72, 1.0);
-    return mix(guess * (1.0 - smoothstep(1.0, 1.04, high.z / own)), 1.0, ends);
+    return mix(guess * (1.0 - smoothstep(1.0 + 0.2 * coarse_, 1.04 + 0.31 * coarse_, high.z / own)), 1.0, ends);
   }
   return 1.0;
 }
@@ -479,7 +481,8 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves are metal by their picture (`shapes.rs`), and lose less of their matt light by it than what is firm: read off the farm
   // and the road, whose skies count for 0.5 and 0.31, and off card 54 at 1.
   let matt = base * (1.0 - metal * select(1.0, 0.3, leafy));
-  let in_sun = base * select(1.0 - metal, LEAF_MATT * (1.0 - metal * LEAF), leafy);
+  // A material of the game's own gives a little less of the sun back than a plain part does (platform/roblox.md).
+  let in_sun = base * select(1.0 - metal, LEAF_MATT * (1.0 - metal * LEAF), leafy) * select(1.0, 0.968, of_ours && !banded_ && !leafy);
   let free = open(w, up);
   // Beside a wall or under a tree it is as bright as in the open. Only where next to no sky is left does one stand inside.
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free);
@@ -502,7 +505,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let share = thrown_back(dull, nv);
   // And it mirrors a hundredth of the sky more than the table says: grass, mud and track alike, read off two views of the evening,
   // and it holds in a third and in the farm's.
-  let more = select(select(0.0, 0.01, banded_), 0.012, ground_);
+  let more = select(select(0.0, 0.01, banded_), 0.012, ground_ || (of_ours && !banded_));
   let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
