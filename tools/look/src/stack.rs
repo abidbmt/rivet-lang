@@ -13,6 +13,8 @@ const HUGE: u32 = 4096;
 /// From these numbers on a worn picture lies among the large ones, or the huge ones, in `scene.wgsl` too.
 const LARGES: u32 = 10000;
 const HUGES: u32 = 20000;
+/// So much more for each time that a picture lies below itself, since it is wider than high, in `scene.wgsl` too.
+const TWICE: u32 = 100_000;
 
 pub struct Stack {
     texture: wgpu::Texture,
@@ -66,7 +68,8 @@ impl Worn {
         let (mut small, mut large, mut huge) = (vec![], vec![], vec![]);
         let numbers = list
             .into_iter()
-            .map(|p| {
+            .map(|mut p| {
+                let times = if self.small.light { piled(&mut p.0) } else { 0 };
                 let long = p.0.width().max(p.0.height());
                 let (list, first) = match long_of([Some(&p.0)]) {
                     LARGE if long > LARGE && self.huge.light => {
@@ -76,7 +79,7 @@ impl Worn {
                     _ => (&mut small, self.small.count),
                 };
                 list.push(p);
-                first + list.len() as u32 - 1
+                first + list.len() as u32 - 1 + times * TWICE
             })
             .collect();
         if !huge.is_empty() && self.huge.long < HUGE {
@@ -93,6 +96,19 @@ impl Worn {
         }
         numbers
     }
+}
+
+/// Lays a picture that is twice as wide as high below itself, or four times as wide, until it is square, and says how often.
+/// Pressed into a square instead, the long grass of the road's meadows was a blur: Roblox keeps its 1,024 by 512 dots.
+fn piled(picture: &mut RgbaImage) -> u32 {
+    let (wide, high) = picture.dimensions();
+    let more = wide / high.max(1);
+    if more < 2 || !more.is_power_of_two() || more * high != wide {
+        return 0;
+    }
+    let all = picture.as_raw().repeat(more as usize);
+    *picture = RgbaImage::from_raw(wide, wide, all).expect("as many as its size says");
+    more.ilog2()
 }
 
 /// How long pictures that belong together are kept.
@@ -525,11 +541,20 @@ impl Stack {
 
 #[cfg(test)]
 mod tests {
-    use super::{one_color, one_line, whole};
+    use super::{one_color, one_line, piled, whole};
     use image::{Rgba, RgbaImage};
 
     fn dots(of: impl Fn(u32, u32) -> [u8; 4]) -> RgbaImage {
         RgbaImage::from_fn(8, 4, |x, y| Rgba(of(x, y)))
+    }
+
+    #[test]
+    fn a_wide_picture_lies_below_itself() {
+        let mut wide = dots(|x, y| [x as u8, y as u8, 0, 255]);
+        assert_eq!(piled(&mut wide), 1);
+        assert_eq!(wide.dimensions(), (8, 8));
+        assert_eq!(wide.get_pixel(5, 6), wide.get_pixel(5, 2));
+        assert_eq!(piled(&mut wide), 0);
     }
 
     #[test]

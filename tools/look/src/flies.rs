@@ -238,6 +238,7 @@ impl Flight {
         let color = along(&e.colors, t, |a, b, t| a.lerp(b, t)).unwrap_or(Vec3::ONE);
 
         let to_eye = eye.at - at;
+        let deep = to_eye.dot(eye.back());
         let far = to_eye.length().max(0.01);
         let to_eye = to_eye / far;
         let (x, y) = match e.stands.as_str() {
@@ -270,7 +271,7 @@ impl Flight {
             color: [c.x, c.y, c.z, shows],
         };
         let [p, q, r, s] = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].map(|(u, v)| corner(u, v));
-        Some((far, [p, q, r, p, r, s]))
+        Some((deep, [p, q, r, p, r, s]))
     }
 }
 
