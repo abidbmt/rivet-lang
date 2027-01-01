@@ -1,9 +1,11 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use asked.{answers, name_of}
-use bots.{begin_with, bots, keeps_on}
+use bots.{begin_with, bots, farm_goes_to, hear_shot, keeps_on}
+use field.{field}
 use harm.{hits}
 use numbers.{METRE, numbers}
+use soldier.{Soldier, go, start}
 use why.{fallen_ones, lines, writes}
 
 -- Fights of bots alone. `tools/fights.py` plays many of them, each with another luck, and says what a number changes, why
@@ -54,6 +56,14 @@ test fn begin(luck: int, turned: fn()) {
 -- One fight, counted. `turned` changes the numbers it goes by.
 test fn fight(luck: int, seconds: number, turned: fn() = || {}) {
     begin(luck, turned)
+    var walled = 0
+
+    arena.overheard.push(|_, sound| {
+        if let Shot(_, _, muzzle, way) = sound {
+            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 { 1 } else { 0 }
+        }
+    })
+
     await task.wait(seconds)
     writes = false
     let side = |id: int| arena.at.thing(id)?.near.side
@@ -70,6 +80,7 @@ test fn fight(luck: int, seconds: number, turned: fn() = || {}) {
     print("ROW life {middle(lives)}")
     print("ROW metres {middle(killed.map(|hit| hit.far / METRE))}")
     print("ROW shots {lines.count(|line| line.what is .Fired)}")
+    print("ROW walled {walled}")
     print("ROW south {killed.count(|hit| side(hit.of) == .South)}")
     expect(bots.len() == numbers.fighting.a_side * 2 and arena.at.tick > seconds * RATE / 2)
 }
@@ -112,6 +123,66 @@ test fn if_he(luck: int, from: int, who: int, after: int, keeps: bool) {
     print("FALLS {fallen_ones.any(|fell| fell.who == who and fell.tick > from)}")
 }
 
+-- Four of the north come for the farm, and four of the south are hidden in one place. The one with the number `who` shoots and
+-- falls there, each in the second that is given, or only waits. What each bot does in each step is one number, `MIND`, and `SEES` and `HEARS` say when
+-- somebody first did. `tools/fights.py --cheats` plays it twice and lays the two side by side: whoever acts otherwise
+-- before he can know of it knows more than somebody who is really there.
+test fn hidden(luck: int, seconds: number, at: Vector3, who: int, shoots: int = 0, falls: int = 0) {
+    numbers.fighting.a_side = 4
+    await task.wait(0.5)
+    begin_with(luck)
+    writes = true
+
+    let south: [Soldier] = []
+
+    for _ in 1..4 {
+        let man = arena.add()
+        man.near.side = .South
+        start(man)
+        south.push(man)
+    }
+
+    arena.after.push(|tick| {
+        for man in south {
+            man.near.body.at = at * METRE
+            man.near.body.velocity = Vector3.zero
+            man.near.body.crouch = 1
+        }
+
+        -- Who has the farm is told to everybody, and counts also who is hidden in it.
+        farm_goes_to(.South)
+
+        if tick == shoots * RATE {
+            hear_shot(south[who], tick)
+        }
+
+        if tick == falls * RATE {
+            go(south[who], .Fallen(Vector3.zero))
+        }
+
+        var sum = 0.0
+
+        for bot in bots {
+            let body = bot.man.near.body
+
+            for value in [body.at.X, body.at.Y, body.at.Z, body.yaw, body.pitch, body.crouch, body.prone, bot.goal, bot.man.own().rifle.shots] {
+                sum = mix(sum, value)
+            }
+        }
+
+        let nearest = bots.map(|bot| (bot.man.near.body.at - south[who].near.body.at).Magnitude / METRE).least(|far| far) ?? 0
+        print("MIND {tick} {string.format("%08x", sum)} {nearest}")
+    })
+
+    await task.wait(seconds)
+    writes = false
+
+    expect(bots.len() == 4 and bots.all(|bot| bot.man.near.side == .North))
+    let of_them = lines.filter(|line| south.any(|man| man.id == line.of))
+    print("SEES {of_them.find(|line| line.what is .Moved or line.what is .Saw)?.tick ?? 1e6}")
+    print("HEARS {of_them.find(|line| line.what is .HeardShot or line.what is .HeardSteps)?.tick ?? 1e6}")
+}
+
 -- `tools/fights.py` puts its own in the place of these.
 test("a fight of bots, counted") {
     await fight(1, 12)
@@ -126,4 +197,9 @@ test("whoever falls, one can ask why") {
 test("a fight goes on another way from a step on, and who is told to keeps his mind") {
     await if_he(1, 5 * RATE, 1, 2, true)
     expect(keeps_on.len() == 1)
+}
+
+test("four are hidden, and one of them fires and falls") {
+    await hidden(1, 4, Vector3(20.5, 0, -21.9), 1, shoots: 2, falls: 3)
+    expect(lines.any(|line| line.what is .HeardShot))
 }
