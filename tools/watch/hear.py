@@ -16,17 +16,19 @@ def files_of(folders):
         if os.path.exists(lock):
             for one in tomllib.load(open(lock, "rb")).get("asset", []):
                 out[str(one["id"])] = os.path.join(folder, one["file"])
-        for lock in glob.glob(os.path.join(folder, "assets.lock.json")):
+        # Some trials keep a later cut of their sounds one folder further in: the farm's shots lie in `short`.
+        for lock in glob.glob(os.path.join(folder, "assets.lock.json")) + glob.glob(os.path.join(folder, "*/assets.lock.json")):
             for name, one in json.load(open(lock)).items():
-                out[str(one["id"])] = os.path.join(folder, name)
+                out[str(one["id"])] = os.path.join(os.path.dirname(lock), name)
     return out
 
 
 @functools.lru_cache(4)
 def recording(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
+    """Both ears of it. Ask ffmpeg for one and plain numbers, and it adds both up half as loud again: 3 decibels too much."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(RATE), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32)
+    return np.frombuffer(raw, np.float32).reshape(-1, 2)
 
 
 class Played:
@@ -57,7 +59,12 @@ def read(record):
         elif kind == "X" and rest[0] in going:
             going.pop(rest[0]).end = float(rest[1])
         elif kind == "V" and rest[0] in going:
-            going[rest[0]].marks.append((now, float(rest[1]), float(rest[2]), place_of(rest[3])))
+            marks = going[rest[0]].marks
+            # It is written only when something changed, so until a tenth of a second ago all was as before. Without this a
+            # bird that begins to sing after ten seconds of silence grew louder through all ten.
+            if now - marks[-1][0] > 0.1:
+                marks.append((now - 0.1, *marks[-1][1:]))
+            marks.append((now, float(rest[1]), float(rest[2]), place_of(rest[3])))
     return sounds, ears, now
 
 
@@ -103,14 +110,16 @@ def mix(record, folders, out):
             place = np.where(place < len(cut) - 1, place, back + (place - back) % (len(cut) - 1 - back))
         else:
             place = np.minimum(place, len(cut) - 1)
-        sound = np.interp(place, np.arange(len(cut)), cut) * loud
         # A cut end clicks.
         fade = min(count, 400)
-        sound[-fade:] *= np.linspace(1, 0, fade)
+        loud[-fade:] *= np.linspace(1, 0, fade)
+        both = np.stack([np.interp(place, np.arange(len(cut)), cut[:, ear]) * loud for ear in (0, 1)])
+        # From a place comes one sound, which is taken to be the middle of both ears. In one's own head each ear has its own.
+        placed = np.interp(t, at, [mark[3] is not None for mark in marks])
         turn = (np.interp(t, at, [side_of(mark[3], ears, mark[0]) for mark in marks]) * 0.8 + 1) * np.pi / 4
         i = int(start * RATE)
-        whole[i:i + count, 0] += sound * np.cos(turn) * 1.414
-        whole[i:i + count, 1] += sound * np.sin(turn) * 1.414
+        whole[i:i + count, 0] += both[0] * (1 - placed) + both.mean(axis=0) * placed * np.cos(turn) * 1.414
+        whole[i:i + count, 1] += both[1] * (1 - placed) + both.mean(axis=0) * placed * np.sin(turn) * 1.414
     whole = whole[:int(long * RATE)]
     # Roblox's limiter, more or less: never louder than 1 decibel below the most, and back within a tenth of a second.
     blocks = np.abs(whole).max(axis=1)
@@ -155,7 +164,7 @@ def heard(record, folders, since, until, metre=1 / 0.28):
         name = (takes[min(ahead_of)] if ahead_of else None) or ("/".join(file.split("/")[-2:]) if file else one.asset)
         t, _, _, place = max(one.marks, key=lambda mark: mark[1])
         if file and (file, one.first) not in LOUD:
-            tenth, whole = RATE // 10, recording(file)
+            tenth, whole = RATE // 10, recording(file).mean(axis=1)
             whole = whole[int(one.first * RATE):int(one.last * RATE)]
             whole = whole[:max(len(whole) // tenth, 1) * tenth]
             whole = np.pad(whole, (0, -len(whole) % tenth))

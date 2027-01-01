@@ -1,6 +1,6 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
-use crate::bent::{Bent, Fold};
+use crate::bent::{Bent, Fold, OnCard};
 use crate::clock::Clock;
 use crate::flies;
 use crate::hidden;
@@ -198,6 +198,8 @@ fn name_it(names: &mut Vec<String>, n: u32, part: &Part) {
 #[derive(Clone)]
 struct Call {
     corners: Range<u32>,
+    /// Which corner its triangles begin to count from.
+    base: i32,
     ones: Range<u32>,
     leaves: bool,
     flies: bool,
@@ -218,7 +220,7 @@ impl Orders {
             index_count: c.corners.len() as u32,
             instance_count: c.ones.len() as u32,
             first_index: c.corners.start,
-            base_vertex: 0,
+            base_vertex: c.base,
             first_instance: c.ones.start,
         }));
         from..self.0.len()
@@ -280,6 +282,10 @@ struct Kept {
     asked: usize,
     corners: Room,
     threes: Room,
+    made: Room,
+    /// Rows of numbers that the picture before had, and those of this one.
+    free: Vec<wgpu::Buffer>,
+    used: Vec<wgpu::Buffer>,
 }
 
 /// A buffer with room to grow, and how many bytes of what stays lie in it.
@@ -407,6 +413,8 @@ pub struct Drawer {
     /// They as things.
     sheets: Vec<Part>,
     kept: Option<Mutex<Kept>>,
+    /// The skins as they were made, where the card bends them itself.
+    by_card: Option<OnCard>,
 }
 
 /// One way to draw, for any kind of thing (`One::kind`, and `shown` in `scene.wgsl`), and the same for one kind alone, where
@@ -621,8 +629,20 @@ fn mixed(picture: &mut RgbaImage, x: i64, y: i64, with: &[f32; 4], share: f32) {
 }
 
 fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool, kind: usize) {
+    call_from(list, corners, 0, one, leaves, kind);
+}
+
+fn call_from(
+    list: &mut Vec<Call>,
+    corners: &Range<u32>,
+    base: i32,
+    one: u32,
+    leaves: bool,
+    kind: usize,
+) {
     if let Some(last) = list.last_mut()
         && last.corners == *corners
+        && last.base == base
         && last.ones.end == one
         && last.leaves == leaves
         && last.kind == kind
@@ -634,6 +654,7 @@ fn call(list: &mut Vec<Call>, corners: &Range<u32>, one: u32, leaves: bool, kind
     }
     list.push(Call {
         corners: corners.clone(),
+        base,
         ones: one..one + 1,
         leaves,
         flies: false,
@@ -926,6 +947,7 @@ impl Drawer {
             screens: vec![],
             sheets: vec![],
             kept: None,
+            by_card: None,
         })
     }
 
@@ -933,6 +955,7 @@ impl Drawer {
     /// longer than the picture. So each `ready` has to be drawn before the next one begins.
     pub fn keep(&mut self) {
         self.kept = Some(Default::default());
+        self.by_card = Some(OnCard::new(&self.device));
     }
 
     /// Whatever the scene shows for the first time: shapes that the game made itself, the sky, and the pictures of what
@@ -1145,6 +1168,34 @@ impl Drawer {
                 let lies = first..self.threes.len() as u32;
                 self.lies.insert(name.clone(), lies);
             }
+        }
+    }
+
+    /// Puts the skins that this scene shows for the first time where the card finds them, if it bends them itself.
+    fn lay_skins(&mut self, scene: &Scene) {
+        let Some(skins) = &mut self.by_card else {
+            return;
+        };
+        let parts = scene.parts.values().filter(|part| part.clear < 0.99);
+        for part in scene.skins.iter().map(|skin| &skin.part).chain(parts) {
+            let name = &part.shape;
+            if let Some(shape) = self.shapes.get(name)
+                && !shape.bones.is_empty()
+                && !skins.known.contains_key(name)
+            {
+                let fold = self.folds.entry(name.clone());
+                let fold = fold.or_insert_with(|| Fold::of(shape));
+                skins.keep(name, fold, &mut self.threes);
+            }
+        }
+    }
+
+    /// The first corner of a picture's own, behind those that stay. The card writes them only from certain places on.
+    fn own(&self) -> u32 {
+        let stays = self.corners.len() as u32;
+        match self.kept {
+            Some(_) => stays.next_multiple_of(16),
+            None => stays,
         }
     }
 
@@ -1386,15 +1437,16 @@ impl Drawer {
             })
     }
 
-    /// What stays and what this picture alone has, one behind the other.
+    /// What stays, and from the byte `first` on what this picture alone has, with room behind it for `more` that the card writes.
     fn both(
         &self,
         stays: &[u8],
         own: &[u8],
         usage: Use,
         room: fn(&mut Kept) -> &mut Room,
+        (first, more): (usize, usize),
     ) -> wgpu::Buffer {
-        let size = (stays.len() + own.len()) as u64;
+        let size = (first + own.len() + more) as u64;
         if let Some(kept) = &self.kept {
             let mut kept = kept.lock().unwrap();
             let Room(there, filled) = room(&mut kept);
@@ -1410,7 +1462,7 @@ impl Drawer {
             let buffer = there.as_ref().expect("it was made");
             self.queue
                 .write_buffer(buffer, *filled as u64, &stays[*filled..]);
-            self.queue.write_buffer(buffer, stays.len() as u64, own);
+            self.queue.write_buffer(buffer, first as u64, own);
             *filled = stays.len();
             return buffer.clone();
         }
@@ -1428,6 +1480,29 @@ impl Drawer {
         }
         buffer.unmap();
         buffer
+    }
+
+    /// Room for a picture that is looked up as a row of numbers.
+    fn numbers(&self, size: u64) -> wgpu::Buffer {
+        let mut kept = self.kept.as_ref().map(|kept| kept.lock().unwrap());
+        if let Some(kept) = &mut kept {
+            let free = kept.free.iter().position(|one| one.size() == size);
+            if let Some(k) = free {
+                let one = kept.free.swap_remove(k);
+                kept.used.push(one.clone());
+                return one;
+            }
+        }
+        let made = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: Use::STORAGE | Use::COPY_DST,
+            mapped_at_creation: false,
+        });
+        if let Some(kept) = &mut kept {
+            kept.used.push(made.clone());
+        }
+        made
     }
 
     fn texture(&self, size: [u32; 3], samples: u32, format: Format, usage: For) -> wgpu::Texture {
@@ -1505,13 +1580,17 @@ impl Drawer {
         self.missing.clear();
         self.torn.clear();
         if let Some(kept) = &mut self.kept {
-            kept.get_mut().unwrap().asked = 0;
+            let kept = kept.get_mut().unwrap();
+            kept.asked = 0;
+            // What was free and nobody took since is of another size than is wanted now.
+            kept.free = std::mem::take(&mut kept.used);
         }
         let mut clock = Clock::begin();
         self.turn_shapes(scene);
         self.fetch(scene);
         clock.at("fetch");
         self.lay_shapes(scene);
+        self.lay_skins(scene);
         self.lay(scene);
         clock.at("lay");
         let eye = camera.placed.at;
@@ -1715,10 +1794,10 @@ impl Drawer {
             let clear = ready.calls.clear.iter().filter(|c| !c.flies);
             for c in ready.calls.seen.iter().chain(clear) {
                 match only {
-                    None => pass.draw_indexed(c.corners.clone(), 0, c.ones.clone()),
+                    None => pass.draw_indexed(c.corners.clone(), c.base, c.ones.clone()),
                     Some(only) => {
                         for n in c.ones.clone().filter(|n| only.contains(n)) {
-                            pass.draw_indexed(c.corners.clone(), 0, n..n + 1);
+                            pass.draw_indexed(c.corners.clone(), c.base, n..n + 1);
                         }
                     }
                 }
@@ -1760,14 +1839,17 @@ impl Drawer {
         pages: &[&Page],
         to: &wgpu::Texture,
     ) {
+        let mut clock = Clock::begin();
         let (world, grade) = self.lit(scene, ready);
         let mut todo = self.device.create_command_encoder(&Default::default());
         let Painted { near, last, .. } = self.paint(&mut todo, ready, &world, &grade);
         let last = last.create_view(&Default::default());
         over.lay(&self.device, &mut todo, Some((&last, &near)), pages, to);
+        clock.at("paint");
         let shadows = ready.shadows.lock().unwrap().take();
         self.queue
             .submit(shadows.into_iter().chain([todo.finish()]));
+        clock.at("submit");
     }
 
     /// What a texture shows, once all is drawn.
@@ -2021,6 +2103,7 @@ impl Drawer {
         for (_, corners, n) in clear {
             if n < first {
                 calls.clear.push(Call {
+                    base: 0,
                     corners,
                     ones: n..n + 1,
                     leaves: false,
@@ -2030,6 +2113,7 @@ impl Drawer {
                 });
             } else if panes.contains(&n) {
                 calls.clear.push(Call {
+                    base: 0,
                     corners,
                     ones: n..n + 1,
                     leaves: false,
@@ -2158,13 +2242,27 @@ impl Drawer {
             Some((skin, self.shapes.get(name)?, self.folds.get(name)?))
         });
         let known: Vec<_> = known.collect();
-        let lie = bent.skins(&known);
         let first = self.threes.len() as u32;
-        for ((skin, shape, _), (lies, torn)) in known.into_iter().zip(lie) {
+        let lie: Vec<(Range<u32>, i32, Option<f32>)> = match &self.by_card {
+            Some(card) => known
+                .iter()
+                .map(|(skin, shape, _)| {
+                    let (made, count, threes) = card.known[&skin.part.shape].clone();
+                    let to = bent.corners.len() as u32 + bent.later.count;
+                    bent.later.add(skin, shape, (made, count), to);
+                    (threes, (self.own() + to) as i32, None)
+                })
+                .collect(),
+            None => bent
+                .skins(&known)
+                .into_iter()
+                .map(|(lies, torn)| (first + lies.start..first + lies.end, 0, torn))
+                .collect(),
+        };
+        for ((skin, shape, _), (corners, base, torn)) in known.into_iter().zip(lie) {
             if let Some(studs) = torn {
                 self.torn.push((skin.name.clone(), studs));
             }
-            let corners = first + lies.start..first + lies.end;
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
             name_it(&mut calls.names, n, &skin.part);
@@ -2185,20 +2283,20 @@ impl Drawer {
             } else {
                 &mut calls.seen
             };
-            call(list, &corners, n, leaves, kind.x as usize);
+            call_from(list, &corners, base, n, leaves, kind.x as usize);
             if skin.part.casts && skin.part.clear < 0.5 {
                 // An arm may reach out of where the skin was made.
                 let (at, far) = (skin.part.placed.at, skin.part.size.length());
                 let (suns, lamps) = from.split_at(calls.suns.len());
                 for (k, sun) in suns.iter().enumerate() {
                     if sees(sun, at, far) {
-                        call(&mut calls.suns[k], &corners, n, false, 0);
+                        call_from(&mut calls.suns[k], &corners, base, n, false, 0);
                         calls.stirred[k] = true;
                     }
                 }
                 for (k, lamp) in lamps.iter().enumerate() {
                     if sees(lamp, at, far) {
-                        call(&mut calls.lamps[k], &corners, n, false, 0);
+                        call_from(&mut calls.lamps[k], &corners, base, n, false, 0);
                     }
                 }
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
@@ -2231,19 +2329,22 @@ impl Drawer {
             lamp_views
         };
         let ones = if ones.is_empty() { &no_one } else { ones };
+        let (first, corner) = (self.own(), size_of::<Corner>());
+        let own = first as usize;
         let corners = self.both(
             bytemuck::cast_slice(&self.corners),
             bytemuck::cast_slice(&bent.corners),
-            Use::VERTEX,
+            Use::VERTEX | Use::STORAGE,
             |kept| &mut kept.corners,
+            (own * corner, bent.later.count as usize * corner),
         );
-        let first = self.corners.len() as u32;
         let threes: Vec<u32> = bent.threes.iter().map(|n| first + n).collect();
         let threes = self.both(
             bytemuck::cast_slice(&self.threes),
             bytemuck::cast_slice(&threes),
             Use::INDEX,
             |kept| &mut kept.threes,
+            (self.threes.len() * 4, 0),
         );
         let world_b = self.buffer(bytemuck::bytes_of(&world), Use::UNIFORM | Use::COPY_DST);
         let lamps_b = self.buffer(bytemuck::cast_slice(lamps), Use::STORAGE);
@@ -2285,14 +2386,8 @@ impl Drawer {
         let first_t = self.texture([wide, high, 1], 1, deep, read);
         // Both are looked up many times for each dot, and a driver without a graphics card reads a row of numbers far faster than
         // a picture.
-        let [roof_b, first_b] = [&roof_t, &first_t].map(|t| {
-            self.device.create_buffer(&wgpu::BufferDescriptor {
-                label: None,
-                size: (row_of(t.width()) * t.height() * 4) as u64,
-                usage: Use::STORAGE | Use::COPY_DST,
-                mapped_at_creation: false,
-            })
-        });
+        let [roof_b, first_b] =
+            [&roof_t, &first_t].map(|t| self.numbers((row_of(t.width()) * t.height() * 4) as u64));
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -2325,6 +2420,18 @@ impl Drawer {
         );
 
         let mut todo = self.device.create_command_encoder(&Default::default());
+        if let Some(skins) = &self.by_card {
+            let all: &[u8] = bytemuck::cast_slice(&skins.made);
+            let room: fn(&mut Kept) -> &mut Room = |kept| &mut kept.made;
+            let made = self.both(all, &[], Use::STORAGE, room, (all.len(), 0));
+            let size = (bent.corners.len() as u64 + u64::from(bent.later.count)) * corner as u64;
+            let to = wgpu::BufferBinding {
+                buffer: &corners,
+                offset: (own * corner) as u64,
+                size: std::num::NonZero::new(size),
+            };
+            skins.bend(&self.device, &mut todo, &made, &bent.later, to);
+        }
         let mut shadows: Vec<(wgpu::TextureView, &Mat4, &Vec<Call>, bool, &'static str)> = vec![];
         if world.way.y > 0. {
             for (k, list) in calls.suns.iter().enumerate() {
@@ -2589,9 +2696,9 @@ impl Drawer {
                 if run[0].glass {
                     for c in run.iter() {
                         pass.set_pipeline(&self.pipes.glass[0]);
-                        pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                        pass.draw_indexed(c.corners.clone(), c.base, c.ones.clone());
                         pass.set_pipeline(with);
-                        pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                        pass.draw_indexed(c.corners.clone(), c.base, c.ones.clone());
                     }
                 } else {
                     draw(&mut pass, &orders, of);

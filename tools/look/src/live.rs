@@ -8,9 +8,10 @@
 //! `LOOK_HANDS=<file>` plays it without a window: each line of the file is what the hands did in one frame, in the words of
 //! `live.luau`. `shot <name>` among them draws the frame after it into `<name>.png`, and the same looks go into `shots.seen`, so
 //! that the picture tool can draw them too: then both pictures have to be the same. `paint` draws the frame after it and only
-//! says how long that took.
+//! says how long that took. What was heard lies in `heard.f32`: both ears, 44,100 of each in a second.
 
 use crate::draw::{Card, Drawer, device, instance};
+use crate::hears::{self, Sounds};
 use crate::over::{Over, Page};
 use crate::scene::{Files, Scene};
 use crate::words::Words;
@@ -107,6 +108,16 @@ pub fn packed(folder: &Path) -> Result<(), String> {
     if let Ok(hands) = std::env::var("LOOK_HANDS") {
         return tried(play, &hands);
     }
+    // A card that refuses something stops a thread, and without this nobody would see why.
+    let written = own.with_extension("error.txt");
+    std::panic::set_hook(Box::new(move |why| {
+        let _ = std::fs::write(&written, format!("{why}\n"));
+        tell(&format!(
+            "It stopped.\n\n{why}\n\nThis stands in {} too.",
+            written.display()
+        ));
+        std::process::exit(1);
+    }));
     open(play)
 }
 
@@ -233,6 +244,14 @@ impl Hands {
     }
 }
 
+/// The files behind the sounds of a game, whose list lies beside what the drawer needs.
+fn sounds(play: &Play) -> Arc<Sounds> {
+    let list = Path::new(&play.files).with_file_name("sounds.txt");
+    Arc::new(Sounds::read(
+        &std::fs::read_to_string(list).unwrap_or_default(),
+    ))
+}
+
 /// Starts the game in its folder: what it is to see goes in, and what its player sees comes out.
 fn start(play: &Play) -> Result<(Child, ChildStdin, ChildStderr), String> {
     let [wide, high] = play.size;
@@ -263,7 +282,7 @@ fn start(play: &Play) -> Result<(Child, ChildStdin, ChildStderr), String> {
 }
 
 /// Gathers what the game writes, until it ends. `hold` hears whether the game wants the mouse for looking round.
-fn listen(from: ChildStderr, shared: &Shared, hold: impl Fn(bool)) {
+fn listen(from: ChildStderr, shared: &Shared, sounds: &Sounds, hold: impl Fn(bool)) {
     let mut from = BufReader::with_capacity(1 << 20, from);
     let (mut look, mut line) = (String::new(), vec![]);
     loop {
@@ -273,6 +292,8 @@ fn listen(from: ChildStderr, shared: &Shared, hold: impl Fn(bool)) {
         }
         let text = String::from_utf8_lossy(&line);
         if text.starts_with("A\t") {
+            // Before the picture of it is drawn: one hears a shot that is a picture too late.
+            sounds.hear(&look);
             let mut now = shared.now();
             now.looks.push_back(std::mem::take(&mut look));
             now.written += 1;
@@ -543,10 +564,13 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
     let mut seen = std::io::BufWriter::new(std::fs::File::create("shots.seen").map_err(bad)?);
     let (mut child, mut hear, from) = start(&play)?;
     let shared = Arc::new(Shared::default());
+    let sounds = sounds(&play);
     let listens = {
-        let shared = shared.clone();
-        std::thread::spawn(move || listen(from, &shared, |_| {}))
+        // What is heard is mixed below, as long as a frame of the game is.
+        let (shared, none) = (shared.clone(), Sounds::read(""));
+        std::thread::spawn(move || listen(from, &shared, &none, |_| {}))
     };
+    let mut heard: Vec<u8> = vec![];
     let (mut frames, mut shots) = (hands.lines(), 0);
     let mut shot: Option<&str> = None;
     let (mut paint, mut took) = (false, vec![]);
@@ -555,6 +579,10 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
             break;
         };
         painter.scene.hear(&look);
+        sounds.hear(&look);
+        let mut moment = [0.; 2 * 44100 / FRAMES as usize];
+        sounds.fill(&mut moment, 44100.);
+        heard.extend(moment.iter().flat_map(|one| one.to_le_bytes()));
         seen.write_all(look.as_bytes()).map_err(bad)?;
         if let Some(name) = shot.take() {
             shots += 1;
@@ -595,17 +623,20 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
             .map_err(bad)?;
     }
     drop(hear);
+    std::fs::write("heard.f32", heard).map_err(bad)?;
     let ended = frames.next().is_some();
     let _ = child.wait();
     let _ = listens.join();
     let now = shared.now();
     let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len().max(1) as f32;
+    // With the first one all that the place wears comes to the card.
+    let took = took.get(1..).unwrap_or_default();
     println!(
         "{} looks, each after {:.1} ms; {} pictures, each after {:.1} ms",
         now.written,
         mean(&now.steps),
         took.len(),
-        mean(&took)
+        mean(took)
     );
     if ended {
         let said: Vec<_> = now.said.iter().cloned().collect();
@@ -700,14 +731,17 @@ impl Canvas {
     /// Shows the game until it ends or somebody closes the window.
     fn play(&mut self, play: &Play, tell: EventLoopProxy<Told>) -> Result<(), String> {
         self.only(&["The game is being set up.".into()]);
+        let sounds = sounds(play);
+        let _heard = hears::play(sounds.clone());
         let (mut child, hear, from) = start(play)?;
         let screens = Arc::new(Screens::default());
         let threads = {
             let (one, two) = (self.shared.clone(), self.shared.clone());
             let (screens, words) = (screens.clone(), self.words.clone());
+            let sounds = sounds.clone();
             [
                 std::thread::spawn(move || {
-                    listen(from, &one, |held| {
+                    listen(from, &one, &sounds, |held| {
                         // Nobody hears it once the window is closed.
                         let _ = tell.send_event(Told::Hold(held));
                     })

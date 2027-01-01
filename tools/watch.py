@@ -225,6 +225,11 @@ def luau(args):
     put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
     # What the compiler asks of this Luau, which is the quickest way for a test, or machine code for all of it.
     ways = [] if timed else args[:-1] or ["--codegen"]
+    if os.environ.get("WATCH_LIVE"):
+        # Only for `--tries`: `window.py` starts a game in its window by itself. Somebody presses a key, and looks on.
+        hands = [""] * 100 + ["k E 1\tm 10 0", "k E 0"] + [""] * 2000
+        with open(os.environ["WATCH_RECORD"], "w") as record:
+            sys.exit(subprocess.run([real, *ways, args[-1]], input="\n".join(hands) + "\n", stderr=record, text=True).returncode)
     run = subprocess.Popen([real, *ways, args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
     places = set()
     with open(os.environ["WATCH_RECORD"], "w") as record:
@@ -325,6 +330,8 @@ return S
         put("seen.luau", "local EVERY = 6 --", "local EVERY = 1 --")
         for name in ("hands", "live"):
             shutil.copy(os.path.join(HERE, name + ".luau"), f"watch-{name}.luau")
+        with open("watch-size.luau", "w") as f:
+            f.write("return { 1280, 720 }\n")
         put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.machine = { screen = require("./watch-size") }\n')
         put("server.luau", "\t\t\tS.sides.frame()\n", LIVE[0] + "\t\t\tS.sides.frame()\n")
         put("server.luau", "\t\t\tS.watch()\n", "\t\t\tS.watch()\n" + LIVE[1])
@@ -336,7 +343,7 @@ return S
 
 # Each way of watching, by what `change` reads.
 WAYS = {
-    "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".",
+    "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".", "WATCH_LIVE": "1",
     "WATCH_ALONE": '{"name": "Lamp", "which": 1, "count": 1, "from": 0}',
     "WATCH_JOB": '{"eye": "local function eye(_, CFrame) return CFrame.new(0, 5, 0) end", "from": "from here on", "bare": true, "looks": [0.5]}',
 }
@@ -375,7 +382,7 @@ def tries():
             record = folder + ".seen"
             said = play_it(folder, record)
             seen = open(record, errors="replace").read().split("\n") if os.path.exists(record) else []
-        words = "\n".join(line for line in seen if line.startswith("W\t"))
+        words = "\n".join(line for line in seen if line.startswith(("W\t", "G\t")))
         wants = {
             "it plays to its end": "ok    watched" in said,
             "nothing stops while it is written down": not any(line.startswith("!") for line in seen),
@@ -387,7 +394,7 @@ def tries():
                 wants[what] = any(line.startswith(sign + "\t") for line in seen)
             wants["the sign on the lamp"] = "a sign" in words
             wants["the screen, where one looks through the player's eyes"] = ("jumps: " in words) == (way not in ("WATCH_ALONE", "WATCH_JOB"))
-            wants["a key"] = way != "WATCH_HANDS" or "jumps: 1" in words
+            wants["a key"] = way not in ("WATCH_HANDS", "WATCH_LIVE") or "jumps: 1" in words
         for what, there in wants.items():
             if not there:
                 wrong.append(f"{way or 'a film'}: {what}? No.")

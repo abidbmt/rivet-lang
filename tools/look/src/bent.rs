@@ -2,6 +2,7 @@
 
 use crate::scene::Skin;
 use crate::shapes::{Corner, Held, Shape};
+use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -42,11 +43,149 @@ impl Fold {
     }
 }
 
+/// Skins that the graphics card bends (`bend.wgsl`).
+pub struct OnCard {
+    pipe: wgpu::ComputePipeline,
+    /// The corners of all folds as they were made, and where each fold's lie: the first, how many, and its triangles among
+    /// those that stay.
+    pub made: Vec<u32>,
+    pub known: HashMap<String, (u32, u32, Range<u32>)>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Bending {
+    lies: Mat4,
+    turned: Mat4,
+    first: u32,
+    count: u32,
+    to: u32,
+    bone: u32,
+}
+
+/// What the card shall bend for a picture.
+#[derive(Default)]
+pub struct Later {
+    skins: Vec<Bending>,
+    bones: Vec<Mat4>,
+    /// How many corners they have together.
+    pub count: u32,
+}
+
+impl OnCard {
+    pub fn new(device: &wgpu::Device) -> OnCard {
+        let shader = device.create_shader_module(wgpu::include_wgsl!("bend.wgsl"));
+        let pipe = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &shader,
+            entry_point: None,
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        OnCard {
+            pipe,
+            made: vec![],
+            known: HashMap::new(),
+        }
+    }
+
+    /// Keeps a fold, and its triangles among the `threes` that stay. They count from its own first corner.
+    pub fn keep(&mut self, name: &str, fold: &Fold, threes: &mut Vec<u32>) {
+        let first = (self.made.len() / 18) as u32;
+        for (corner, held) in fold.corners.iter().zip(&fold.held) {
+            self.made.extend(bytemuck::cast::<_, [u32; 12]>(*corner));
+            let [a, b, c, d] = held.by.map(u32::from);
+            self.made.extend([a | b << 16, c | d << 16]);
+            self.made.extend(held.share.map(f32::to_bits));
+        }
+        let from = threes.len() as u32;
+        threes.extend(&fold.threes);
+        let count = fold.corners.len() as u32;
+        let lies = (first, count, from..threes.len() as u32);
+        self.known.insert(name.into(), lies);
+    }
+
+    /// Bends all of them into `bent`, whose first bytes are the first corner of the first one.
+    pub fn bend(
+        &self,
+        device: &wgpu::Device,
+        todo: &mut wgpu::CommandEncoder,
+        made: &wgpu::Buffer,
+        later: &Later,
+        bent: wgpu::BufferBinding,
+    ) {
+        use wgpu::util::DeviceExt;
+        if later.skins.is_empty() {
+            return;
+        }
+        let buffer = |contents: &[u8], usage| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: None,
+                contents,
+                usage,
+            })
+        };
+        let bones = buffer(
+            bytemuck::cast_slice(&later.bones),
+            wgpu::BufferUsages::STORAGE,
+        );
+        let mut pass = todo.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&self.pipe);
+        for skin in &later.skins {
+            let skin_b = buffer(bytemuck::bytes_of(skin), wgpu::BufferUsages::UNIFORM);
+            let all = [
+                skin_b.as_entire_binding(),
+                made.as_entire_binding(),
+                bones.as_entire_binding(),
+                wgpu::BindingResource::Buffer(bent.clone()),
+            ];
+            let entries: Vec<_> = (0..)
+                .zip(all)
+                .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+                .collect();
+            let bound = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.pipe.get_bind_group_layout(0),
+                entries: &entries,
+            });
+            pass.set_bind_group(0, &bound, &[]);
+            pass.dispatch_workgroups(skin.count.div_ceil(64), 1, 1);
+        }
+    }
+}
+
+impl Later {
+    /// One more, whose first corner is `to`, counted from the picture's own first.
+    pub fn add(&mut self, skin: &Skin, shape: &Shape, (first, count): (u32, u32), to: u32) {
+        let placed = skin.part.placed.matrix();
+        let bone = self.bones.len() as u32;
+        self.bones.extend(bones(shape, skin));
+        // A bone that nobody has, for a shape that names none.
+        self.bones.push(Mat4::IDENTITY);
+        self.skins.push(Bending {
+            lies: placed * Mat4::from_scale(skin.part.size),
+            turned: placed * Mat4::from_scale(skin.part.size.max(Vec3::splat(1e-6)).recip()),
+            first,
+            count,
+            to,
+            bone,
+        });
+        self.count += count;
+    }
+}
+
+fn bones(shape: &Shape, skin: &Skin) -> impl Iterator<Item = Mat4> {
+    let of = |bone| skin.bones.get(bone).copied().unwrap_or(Mat4::IDENTITY);
+    shape.bones.iter().map(of)
+}
+
 /// All of a picture's own corners, and which three make each triangle. They lie behind those that stay (`Drawer::lies`).
 #[derive(Default)]
 pub struct Bent {
     pub corners: Vec<Corner>,
     pub threes: Vec<u32>,
+    pub later: Later,
 }
 
 impl Bent {
@@ -108,11 +247,7 @@ impl Bent {
 fn bend(shape: &Shape, fold: &Fold, skin: &Skin, out: &mut [Corner]) {
     let lies = skin.part.placed.matrix() * Mat4::from_scale(skin.part.size);
     let turned = skin.part.placed.matrix();
-    let bones: Vec<Mat4> = shape
-        .bones
-        .iter()
-        .map(|b| skin.bones.get(b).copied().unwrap_or(Mat4::IDENTITY))
-        .collect();
+    let bones: Vec<Mat4> = bones(shape, skin).collect();
     for ((c, held), out) in fold.corners.iter().zip(&fold.held).zip(out) {
         let at = lies.transform_point3(c.at.into());
         let up = turned.transform_vector3(Vec3::from(c.up) / skin.part.size.max(Vec3::splat(1e-6)));

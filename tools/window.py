@@ -5,6 +5,7 @@
     python3 tools/window.py examples/farm --size 1280 720       in a window of that size
     python3 tools/window.py examples/farm --hands file.txt      without a window, by what stands in a file
     python3 tools/window.py examples/farm --pack farm.exe       one file that somebody else can start
+    python3 tools/window.py --tries                             whether the window shows what the picture tool draws
 
 `--pack` wants the drawer and our Luau as the other machine runs them: `--with look.exe luau.exe`. For Windows `windows.sh` beside
 the drawer builds both. What goes into the file is ours or free to hand on with a game. Roblox's own pictures stay out, also where
@@ -13,7 +14,7 @@ this machine has them: its sky and its smoke then look plainer than in Roblox.
 It is no Roblox. Nothing falls or collides here as there, and what the test server doesn't know stops the game with a line that
 says so. In the window Escape gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Afterwards
 a file beside the program (`<name>.times.txt`) holds the same numbers for each second."""
-import argparse, glob, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tools/watch")]
@@ -38,7 +39,7 @@ def prepared(args):
 
 def prepare(game, to, ping):
     """The game's folder and what the drawer needs of it, in `to`."""
-    import look, watch
+    import hear, look, watch
 
     watch.CACHE = tempfile.mkdtemp(prefix="rivet-window-")
     try:
@@ -67,6 +68,19 @@ def prepare(game, to, ping):
                     words[k] = names[word]
             rows.append("\t".join(words) + "\n")
         with open(os.path.join(to, "files.txt"), "w") as f:
+            f.writelines(rows)
+        # Its sounds as plain numbers, so that the window needs nothing to read a file with. Some are free for a game and not to be
+        # handed on, so this folder and a packed file go to nobody but who plays the game.
+        rows = []
+        code = "".join(open(path, errors="replace").read() for path in glob.glob(os.path.join(to, "game/*.luau")))
+        ids = set(re.findall(r"\b\d{6,}\b", code))
+        for n, (id, path) in enumerate(sorted(hear.files_of(glob.glob(watch.SOUNDS) + watch.homes(folder)).items())):
+            if id not in ids or not path.endswith((".ogg", ".mp3", ".wav", ".flac")) or not os.path.exists(path):
+                continue
+            plain = f"drawn/{n}.pcm"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(hear.RATE), "-f", "s16le", os.path.join(to, plain)], check=True)
+            rows.append(f"{id}\t{plain}\n")
+        with open(os.path.join(to, "sounds.txt"), "w") as f:
             f.writelines(rows)
     finally:
         shutil.rmtree(watch.CACHE)
@@ -98,9 +112,41 @@ def pack(folder, name, program, luau, out):
     print(f"{out}: {os.path.getsize(out) / 1e6:.0f} MB")
 
 
+def tries():
+    """`--tries`: a small game, played by a few keys, in two pictures: the window's, and the picture tool's of the same looks.
+    The window lets the graphics card bend skins and lay words over the picture, and keeps its buffers from picture to picture;
+    the picture tool does none of it. So both are the same but for what the rounding makes of it."""
+    import look
+    import numpy as np
+    from PIL import Image
+
+    game = os.path.join(ROOT, "tools/watch/small")
+    with tempfile.TemporaryDirectory() as at:
+        luau = prepare(game, at, PING)
+        text = open(os.path.join(at, "files.txt")).read().replace("\tdrawn/", f"\t{at}/drawn/")
+        open(os.path.join(at, "files.txt"), "w").write(text)
+        hands = [""] * 60 + ["shot before\tk E 1", "k E 0", "m 40 0"] + [""] * 20 + ["shot after", ""]
+        open(os.path.join(at, "hands.txt"), "w").write("\n".join(hands) + "\n")
+        size, program = ["640", "360"], look.program()
+        subprocess.run([program, "live", "files.txt", "game", *size, luau, *WAYS, "./task1.luau"], cwd=at, check=True,
+                       env={**os.environ, "LOOK_HANDS": "hands.txt"}, stdout=subprocess.DEVNULL)
+        subprocess.run([program, "files.txt", "shots.seen", "tool", *size], cwd=at, check=True, stdin=subprocess.DEVNULL,
+                       env={**os.environ, "LOOK_EXACT": "1"}, stdout=subprocess.DEVNULL)
+        dots = [np.asarray(Image.open(os.path.join(at, name)).convert("RGB")).astype(int)
+                for name in ("before.png", "tool/1.png", "after.png", "tool/2.png")]
+        wrong = [f"{name}: {(off > 1).mean():.2%} of the dots are off by more than 1, the most by {off.max()}"
+                 for name, off in (("before", abs(dots[0] - dots[1])), ("after", abs(dots[2] - dots[3]))) if (off > 1).mean() > 0.001]
+        if (dots[0] == dots[2]).all():
+            wrong.append("the key and the mouse changed nothing")
+        if wrong:
+            sys.exit("tools/window.py --tries:\n" + "\n".join(wrong))
+
+
 def main():
     if sys.argv[1:2] == ["--as-luau"]:
         return prepared(sys.argv[2:])
+    if sys.argv[1:2] == ["--tries"]:
+        return tries()
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
     ask.add_argument("--size", nargs=2, type=int, metavar=("WIDE", "HIGH"))
