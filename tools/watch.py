@@ -87,6 +87,24 @@ TRAILS = """	if class_name == "Trail" then
 """
 
 
+# And what changes in a world, or comes and goes: most of it stands still, and is gone past (`S.stir`, `S.moves_to` in `seen.luau`).
+STIRS = "if S.stir ~= nil then\n\t\t\tS.stir(r)\n\t\tend\n"
+TELLS = [
+    ("server.luau", "\tr.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v\n",
+     "\tr.props[key] = if v == nil then NIL elseif rule.odd then UNSURE else v\n\tif old ~= v and S.stir ~= nil then\n\t\tS.stir(r)\n\tend\n"),
+    ("server.luau", "\t\tif other then\n\t\t\tprops[key] = v\n", "\t\tif other then\n\t\t\tprops[key] = v\n\t\t\t" + STIRS),
+    ("server.luau", "\t\tif old ~= v then\n\t\t\tprops[key] = v\n", "\t\tif old ~= v then\n\t\t\tprops[key] = v\n\t\t\t" + STIRS),
+    ("together.luau", "\t\tr.props.CFrame = to\n\t\tstamps += 1\n", "\t\tr.props.CFrame = to\n\t\tstamps += 1\n\t\t" + STIRS),
+    ("players.luau", "\t\t\t\tr.props[key] = v\n\t\t\t\tS.values.clear(r, key)\n", "\t\t\t\tr.props[key] = v\n\t\t\t\tS.values.clear(r, key)\n\t\t\t\t" + STIRS),
+    ("server.luau", "function S.inside.keep(i, r, key: string, v: any)\n", "function S.inside.keep(i, r, key: string, v: any)\n\t\t" + STIRS),
+    ("players.luau", "\t\tfor key, v in op.props do\n\t\t\tr.props[key] = v\n\t\tend\n",
+     "\t\tfor key, v in op.props do\n\t\t\tr.props[key] = v\n\t\tend\n\t\t" + STIRS),
+    ("server.luau", "\t\tr.parent = parent\n\t\tif parent ~= nil then\n\t\t\ttable.insert(rec[parent].kids, i)\n",
+     "\t\tr.parent = parent\n\t\tif S.moves_to ~= nil then\n\t\t\tS.moves_to(i, r, old, parent)\n\t\tend\n"
+     "\t\tif parent ~= nil then\n\t\t\ttable.insert(rec[parent].kids, i)\n"),
+]
+
+
 # For `timed.py`: which function each thread began with.
 TIMED = """S.began = setmetatable({}, { __mode = "k" })
 function S.born(f)
@@ -239,6 +257,8 @@ def change():
     put("server.luau", "methods.Emit = nothing\n", FUMES)
     put("server.luau", "\tif parent ~= nil then\n\t\tset_parent(i, parent)\n\tend\n\treturn i\n", TRAILS)
     put("server.luau", "local made_count = 0\n", "local made_count = 0\nS.trails = {}\n")
+    for name, old, new in TELLS:
+        put(name, old, new)
     if timed:
         # Whose turn it is: each thread is known by the function that it began with.
         for name in ("server.luau", "players.luau"):

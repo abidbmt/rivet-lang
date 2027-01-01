@@ -12,7 +12,9 @@
 //!
 //! lays the pictures of the same names beside each other (`beside.rs`).
 
+mod bent;
 mod beside;
+mod clock;
 mod draw;
 mod fit;
 mod flies;
@@ -28,6 +30,7 @@ mod stack;
 mod tune;
 mod words;
 
+use clock::Clock;
 use draw::{Drawer, Drawn};
 use scene::{Asked, Camera, Files, Placed, Record, Scene};
 use std::sync::Arc;
@@ -289,7 +292,9 @@ impl Studio {
     fn film(&mut self, mut record: Record, from: f32, to: f32, rate: f32) -> Result<(), String> {
         for n in 0..=((to - from) * rate).round() as usize {
             let second = from + n as f32 / rate;
+            let mut clock = Clock::begin();
             record.until(second - 0.006, &mut self.scene);
+            clock.at("read");
             if (self.scene.second - second).abs() > 0.4 / rate {
                 return Err(format!(
                     "the record has no look at second {second:.2}, only at {:.2}: {rate} pictures a second need as many looks",
@@ -311,7 +316,9 @@ impl Studio {
         let ready = self
             .drawer
             .ready(&mut self.scene, &camera, self.wide, self.high);
+        let mut clock = Clock::begin();
         let drawing = self.drawer.begin(&self.scene, &ready);
+        clock.at("begin");
         let mut spread = None;
         let drawn: Box<dyn FnOnce() -> Drawn + Send> = if self.scene.lit.is_empty() {
             Box::new(move || drawing.end())
