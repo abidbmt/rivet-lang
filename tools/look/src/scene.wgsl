@@ -434,7 +434,9 @@ fn air_light(way: vec3f, left: f32) -> vec3f {
   let hazed = W.decay.w > 0.0;
   let paler = select(PALER * (1.0 - left), 0.0, hazed);
   let light = textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb * pow(max(W.air.rgb, vec3f(0.0001)), vec3f(-paler));
-  return mix(light, sky_seen(way, washed + 2.0), select(0.0, pow(1.0 - left, LOST), hazed));
+  // With `Haze`, what the air takes from the sky is 2 to 3 of 100 less blue than the sky itself: read off the farm's hills, and right
+  // for its far trees, the racer and card 30. Without, as in the depot, it is as blue.
+  return mix(light * select(vec3f(1.0), vec3f(1.006, 1.007, 0.972), hazed), sky_seen(way, washed + 2.0), select(0.0, pow(1.0 - left, LOST), hazed));
 }
 
 // How much of a thing one still sees through the air.
@@ -600,10 +602,11 @@ struct Grain { color: vec3f, bump: vec3f, rough: f32 };
 // A material's pictures at a place.
 // How much of its light a picture that a thing wears gives: the same for five materials, dark and bright ones.
 const WORN = 0.982;
-// Of a picture on glossy matter, such as `SmoothPlastic`, there is more: read off the F-16's rocks, meadows and clouds. The
-// rocks' white slopes came out where Roblox has them once the gloss was kept. What lies over a part's own color has less of it:
-// read off the depot's soldiers and guns.
-const GLOSSED = vec2f(1.25, 1.05);
+// Of a picture on glossy matter, such as `SmoothPlastic`, there is more, and the more the darker it is: 1.07 times as much where it
+// is nearly white, 1.2 where it is dark. Read off the log ends of the farm, and it holds on its sacks and on the F-16's clouds and
+// islands. What lies over a part's own color has less of it: read off the depot's soldiers and guns.
+fn glossed(base: vec3f) -> vec3f { return base * 1.06 * pow(max(base, vec3f(0.001)), vec3f(-0.05)); }
+const GLOSSED = 1.05;
 
 // How a picture is read that lies slanted: at several spots along the way in which it is squeezed. The driver does it only where
 // it finds out itself how far apart two dots lie, and smeared slanted floors sideways here.
@@ -766,7 +769,8 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
     // Leaves are read from one picture for both ways, however flat one looks along them: read off cards 168 and 169.
-    let step_ = max(length(dpdx(f.uv)), length(dpdy(f.uv))) * exp2(0.3);
+    // How much smaller that picture is was read off the farm's grass, and holds in the evening, the road and card 168.
+    let step_ = max(length(dpdx(f.uv)), length(dpdy(f.uv))) * exp2(0.14);
     let t = select(worn_at(f.uv, i32(q.mat.y), BIAS), coarse_at(f.uv, i32(q.mat.y), step_), cut);
     if (kind == 7) { // over the part's own color, which shows where the picture is clear
       base = mix(ones[f.i + 1u].color.rgb, base * WORN * t.rgb, t.a);
@@ -776,7 +780,7 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
       base *= WORN * t.rgb;
     }
     // Without a picture of its own for how rough it is, it keeps the gloss of its material.
-    if (rough > -1.0 && q.mat.z <= 0.5) { base *= select(GLOSSED.x, GLOSSED.y, kind == 7); }
+    if (rough > -1.0 && q.mat.z <= 0.5) { base = select(glossed(base), base * GLOSSED, kind == 7); }
     rough = -rough;
     if (q.mat.z > 0.5 && cornered >= 0.0) {
       rough = -DULLED;
