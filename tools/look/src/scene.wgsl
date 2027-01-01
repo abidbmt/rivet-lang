@@ -478,6 +478,7 @@ const LEAF_SHINE = 1.03;
 // between 350 and 2,500 studs, whichever way they face, and seen in its hedges and its near trees too. A game's own fog seems to do
 // the same: with it the road's far trees are nearer to Roblox's (0.964 to 0.960 %). Nobody knows why it is so.
 const LEAF_FAR = 0.55;
+const FLAT = 0.11; // how flat one can look along a thing until it mirrors no more sky for it
 const LEAF_SKY = 0.7; // how much of a metal a leaf is in what it mirrors of the sky: read off the evening's oak, and a little better in the farm and on the road
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32) -> vec3f {
@@ -489,8 +490,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves are metal by their picture (`shapes.rs`), and lose less of their matt light by it than what is firm: read off the farm
   // and the road, whose skies count for 0.5 and 0.31, and off card 54 at 1.
   let matt = base * (1.0 - metal * select(1.0, 0.3, leafy));
-  // A material of the game's own gives a little less of the sun back than a plain part does (platform/roblox.md).
-  let in_sun = base * select(1.0 - metal, max(1.0 - metal * (LEAF.x + LEAF.y * W.more.w), 0.0), leafy) * select(1.0, 0.968, leafy || (of_ours && !banded_));
+  // What is very rough gives a little less of the sun back than a plain part does, whatever it wears (platform/roblox.md): our own
+  // materials, leaves, the road's gravel and the farm's hills, but not the F-16 (0.55), the islands or the soldiers.
+  let in_sun = base * select(1.0 - metal, max(1.0 - metal * (LEAF.x + LEAF.y * W.more.w), 0.0), leafy) * select(1.0, 0.968, leafy || ((of_ours || shine > 0.7) && !banded_));
   let free = open(w, up);
   // Beside a wall or under a tree it is as bright as in the open. Only where next to no sky is left does one stand inside.
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free);
@@ -512,7 +514,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let turned = reflect(-v, n);
   // The ground mirrors its sky as if it were half as far from the roughest: read off the evening's mud and tracks.
   let dull = select(rough, 0.5 + 0.5 * rough, ground_);
-  let share = thrown_back(dull, nv);
+  // What one looks along mirrors more of the sky, and stops to at about 6 degrees: read off the evening's ground and grass, which
+  // turned too blue toward the distance. It held on the farm and the road, and changes nothing where the sky counts for little.
+  let share = thrown_back(dull, max(nv, FLAT));
   // And it mirrors a hundredth of the sky more than the table says: grass, mud and track alike, read off two views of the evening,
   // and it holds in a third and in the farm's. So does a material of the game's own, if it is very rough: read off the evening's
   // rubble (0.92) and bark (0.98), while the farm's stone (0.86) doesn't.
