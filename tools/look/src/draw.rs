@@ -1,5 +1,7 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
+use crate::bent::{Bent, Fold};
+use crate::clock::Clock;
 use crate::flies;
 use crate::hidden;
 use crate::measured::Measured;
@@ -17,7 +19,7 @@ use image::RgbaImage;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
-use wgpu::util::DeviceExt;
+use wgpu::util::{DeviceExt, DrawIndexedIndirectArgs};
 use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
 
 /// What is nearer or farther isn't seen, in studs.
@@ -58,9 +60,6 @@ const SPOT: f32 = 0.7072;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
-/// Studs by which a triangle of a skin may be longer than it was made. A soldier far away has few of them, and one under the
-/// arm grows by one stud when he raises his gun.
-const TORN: f32 = 1.5;
 /// The strongest light that the air before a thing takes from the haze toward the sun: read off card 34, with a `Glare` of 5.
 const BLINDS: f32 = 3.;
 
@@ -206,6 +205,44 @@ struct Call {
     kind: usize,
 }
 
+/// What is to be drawn, handed to the driver as one list: one call for each thing took most of a picture's time outside the
+/// graphics card.
+#[derive(Default)]
+struct Orders(Vec<DrawIndexedIndirectArgs>);
+
+impl Orders {
+    fn of<'a>(&mut self, calls: impl Iterator<Item = &'a Call>) -> Range<usize> {
+        let from = self.0.len();
+        self.0.extend(calls.map(|c| DrawIndexedIndirectArgs {
+            index_count: c.corners.len() as u32,
+            instance_count: c.ones.len() as u32,
+            first_index: c.corners.start,
+            base_vertex: 0,
+            first_instance: c.ones.start,
+        }));
+        from..self.0.len()
+    }
+
+    /// For the driver to read.
+    fn laid(&self, by: &Drawer) -> wgpu::Buffer {
+        let none = [DrawIndexedIndirectArgs::default()];
+        let all = if self.0.is_empty() {
+            &none
+        } else {
+            &self.0[..]
+        };
+        let bytes: Vec<u8> = all.iter().flat_map(|a| a.as_bytes().to_vec()).collect();
+        by.buffer(&bytes, Use::INDIRECT)
+    }
+}
+
+fn draw(pass: &mut wgpu::RenderPass, laid: &wgpu::Buffer, orders: &Range<usize>) {
+    if !orders.is_empty() {
+        let from = (orders.start * size_of::<DrawIndexedIndirectArgs>()) as u64;
+        pass.multi_draw_indexed_indirect(laid, from, orders.len() as u32);
+    }
+}
+
 /// What a graphics card had to do for a picture, asked of the driver itself: how many triangles were in sight, and how
 /// many dots were colored, also those that something else then covered. For guessing how fast a game runs (`LOOK_COUNT`).
 struct Count {
@@ -310,6 +347,8 @@ pub struct Drawer {
     threes: Vec<u32>,
     count: Option<Count>,
     lies: HashMap<String, Range<u32>>,
+    /// The shapes of skins, which are bent anew for each picture.
+    folds: HashMap<String, Fold>,
     materials: HashMap<String, (u32, f32, Laid)>,
     /// The small picture that the bands follow.
     field: wgpu::Buffer,
@@ -818,6 +857,7 @@ impl Drawer {
             shapes,
             corners: vec![],
             threes: vec![],
+            folds: HashMap::new(),
             lies: HashMap::new(),
             count,
             materials,
@@ -1302,6 +1342,25 @@ impl Drawer {
             })
     }
 
+    /// What stays and what this picture alone has, one behind the other.
+    fn both(&self, stays: &[u8], own: &[u8], usage: Use) -> wgpu::Buffer {
+        let size = (stays.len() + own.len()) as u64;
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage,
+            mapped_at_creation: true,
+        });
+        {
+            let mut all = buffer.slice(..).get_mapped_range_mut();
+            let (first, last) = all.split_at_mut(stays.len());
+            first.copy_from_slice(stays);
+            last.copy_from_slice(own);
+        }
+        buffer.unmap();
+        buffer
+    }
+
     fn texture(&self, size: [u32; 3], samples: u32, format: Format, usage: For) -> wgpu::Texture {
         self.steps(size, 1, samples, format, usage)
     }
@@ -1354,10 +1413,13 @@ impl Drawer {
     pub fn ready(&mut self, scene: &mut Scene, camera: &Camera, wide: u32, high: u32) -> Ready {
         self.missing.clear();
         self.torn.clear();
+        let mut clock = Clock::begin();
         self.turn_shapes(scene);
         self.fetch(scene);
+        clock.at("fetch");
         self.lay_shapes(scene);
         self.lay(scene);
+        clock.at("lay");
         let eye = camera.placed.at;
         self.screens(scene, eye);
         let ahead = -camera.placed.back();
@@ -1389,8 +1451,10 @@ impl Drawer {
             ..Default::default()
         };
         let mut ones: Vec<One> = vec![];
-        let mut bent: Vec<Corner> = vec![];
+        let mut bent = Bent::default();
+        clock.at("lamps");
         let flying = self.flying(scene, &camera.placed, &mut ones, &mut bent);
+        clock.at("fly");
         self.sort(
             scene,
             flying,
@@ -1403,9 +1467,11 @@ impl Drawer {
             &mut ones,
             &mut calls,
         );
+        clock.at("sort");
         let from = [&suns[..], &lamp_views[..]].concat();
         self.skins(scene, &from, &every, &mut ones, &mut bent, &mut calls);
         self.bars(&scene.bars, &mut ones, &mut calls);
+        clock.at("skins");
         let world = World {
             view,
             back: view.inverse(),
@@ -1418,7 +1484,7 @@ impl Drawer {
             ..Zeroable::zeroed()
         };
         let softness = scene.number("ShadowSoftness", 0.2);
-        self.shadows(
+        let ready = self.shadows(
             world,
             &shut,
             &lamps,
@@ -1429,7 +1495,9 @@ impl Drawer {
             wide,
             high,
             softness,
-        )
+        );
+        clock.at("shadows");
+        ready
     }
 
     /// Whose each dot of a picture is: a number for each, and the names that the numbers from 1 on stand for. 0 is the sky.
@@ -1854,7 +1922,7 @@ impl Drawer {
         scene: &Scene,
         eye: &Placed,
         ones: &mut Vec<One>,
-        bent: &mut Vec<Corner>,
+        bent: &mut Bent,
     ) -> Vec<(f32, Range<u32>, u32)> {
         let mut out = vec![];
         let flights = scene.flights.iter().map(|flight| {
@@ -1873,9 +1941,9 @@ impl Drawer {
             if corners.is_empty() {
                 continue;
             }
-            let first = (self.threes.len() + bent.len()) as u32;
-            out.push((far, first..first + corners.len() as u32, ones.len() as u32));
-            bent.extend(corners);
+            let lies = bent.flat(corners);
+            let first = self.threes.len() as u32;
+            out.push((far, first + lies.start..first + lies.end, ones.len() as u32));
             ones.push(One {
                 x: Vec4::new(1., 0., 0., 1.),
                 y: Vec4::new(0., 1., 0., 1.),
@@ -1931,7 +1999,7 @@ impl Drawer {
         from: &[Mat4],
         every: &[[Vec4; 6]],
         ones: &mut Vec<One>,
-        bent: &mut Vec<Corner>,
+        bent: &mut Bent,
         calls: &mut Calls,
     ) {
         let from: Vec<_> = from.iter().map(planes).collect();
@@ -1946,18 +2014,29 @@ impl Drawer {
                 bones: HashMap::new(),
             })
             .collect();
-        for skin in scene.skins.iter().chain(&unbent) {
-            let Some(shape) = self.shapes.get(&skin.part.shape) else {
-                *self.missing.entry(skin.part.shape.clone()).or_default() += 1;
-                continue;
-            };
-            let first = (self.threes.len() + bent.len()) as u32;
-            let begins = bent.len();
-            bend(shape, skin, bent);
-            if let Some(studs) = torn(shape, skin, &bent[begins..]) {
+        let all: Vec<&Skin> = scene.skins.iter().chain(&unbent).collect();
+        for skin in &all {
+            let name = &skin.part.shape;
+            match self.shapes.get(name) {
+                Some(shape) if !self.folds.contains_key(name) => {
+                    self.folds.insert(name.clone(), Fold::of(shape));
+                }
+                Some(_) => {}
+                None => *self.missing.entry(name.clone()).or_default() += 1,
+            }
+        }
+        let known = all.into_iter().filter_map(|skin| {
+            let name = &skin.part.shape;
+            Some((skin, self.shapes.get(name)?, self.folds.get(name)?))
+        });
+        let known: Vec<_> = known.collect();
+        let lie = bent.skins(&known);
+        let first = self.threes.len() as u32;
+        for ((skin, shape, _), (lies, torn)) in known.into_iter().zip(lie) {
+            if let Some(studs) = torn {
                 self.torn.push((skin.name.clone(), studs));
             }
-            let corners = first..(self.threes.len() + bent.len()) as u32;
+            let corners = first + lies.start..first + lies.end;
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
             name_it(&mut calls.names, n, &skin.part);
@@ -2008,7 +2087,7 @@ impl Drawer {
         lamps: &[Shine],
         lamp_views: &[Mat4],
         ones: &[One],
-        bent: &[Corner],
+        bent: &Bent,
         calls: Calls,
         wide: u32,
         high: u32,
@@ -2024,13 +2103,18 @@ impl Drawer {
             lamp_views
         };
         let ones = if ones.is_empty() { &no_one } else { ones };
-        let mut corners: Vec<u8> = Vec::with_capacity((self.corners.len() + bent.len()) * 48);
-        corners.extend_from_slice(bytemuck::cast_slice(&self.corners));
-        corners.extend_from_slice(bytemuck::cast_slice(bent));
-        let corners = self.buffer(&corners, Use::VERTEX);
-        let bends = self.corners.len() as u32..(self.corners.len() + bent.len()) as u32;
-        let threes: Vec<u32> = self.threes.iter().copied().chain(bends).collect();
-        let threes = self.buffer(bytemuck::cast_slice(&threes), Use::INDEX);
+        let corners = self.both(
+            bytemuck::cast_slice(&self.corners),
+            bytemuck::cast_slice(&bent.corners),
+            Use::VERTEX,
+        );
+        let first = self.corners.len() as u32;
+        let threes: Vec<u32> = bent.threes.iter().map(|n| first + n).collect();
+        let threes = self.both(
+            bytemuck::cast_slice(&self.threes),
+            bytemuck::cast_slice(&threes),
+            Use::INDEX,
+        );
         let world_b = self.buffer(bytemuck::bytes_of(&world), Use::UNIFORM | Use::COPY_DST);
         let lamps_b = self.buffer(bytemuck::cast_slice(lamps), Use::STORAGE);
         let ones_b = self.buffer(bytemuck::cast_slice(ones), Use::STORAGE);
@@ -2125,7 +2209,15 @@ impl Drawer {
         // Leaves darken each other and what they stand on, like all else: read off the farm's hedges and card 52.
         let first: Vec<Call> = calls.seen.iter().chain(&calls.dims).cloned().collect();
         shadows.push((layer(&first_t, 0), shut, &first, true, "first"));
-        for (target, from, list, soil, what) in &shadows {
+        let mut orders = Orders::default();
+        let of: Vec<_> = shadows
+            .iter()
+            .map(|one| {
+                [false, true].map(|leaves| orders.of(one.2.iter().filter(|c| c.leaves == leaves)))
+            })
+            .collect();
+        let orders = orders.laid(self);
+        for ((target, from, _, soil, what), of) in shadows.iter().zip(of) {
             let from = self.buffer(bytemuck::bytes_of(*from), Use::UNIFORM);
             let only = self.bind(&self.pipes.one, &[from.as_entire_binding()]);
             let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2146,9 +2238,7 @@ impl Drawer {
                 } else {
                     &self.pipes.shadow[outside]
                 });
-                for c in list.iter().filter(|c| c.leaves == leaves) {
-                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
-                }
+                draw(&mut pass, &orders, &of[usize::from(leaves)]);
             }
             if let Some((_, ground, count)) = &self.ground
                 && *soil
@@ -2286,6 +2376,27 @@ impl Drawer {
         let made = light.create_view(&Default::default());
         let last = self.texture([wide, high, 1], 1, Format::Rgba8Unorm, many | For::COPY_SRC);
         let raw = self.tune.part > 0.;
+        let mut orders = Orders::default();
+        let hides = orders.of(calls.seen.iter().filter(|c| !c.leaves));
+        let same = calls.seen.chunk_by(|a, b| a.kind == b.kind);
+        let seen: Vec<_> = same.map(|c| (c[0].kind, orders.of(c.iter()))).collect();
+        // Leaves hide what is behind them, so they come before what one sees through, the nearest first.
+        let (leaves, through): (Vec<&Call>, _) = calls.clear.iter().partition(|c| c.leaves);
+        let leaves: Vec<&Call> = leaves.into_iter().rev().collect();
+        let same = leaves.chunk_by(|a, b| a.kind == b.kind);
+        let leaves: Vec<_> = same
+            .map(|c| (c[0].kind, orders.of(c.iter().copied())))
+            .collect();
+        let kind = |c: &Call| match (c.flies, c.glass) {
+            (true, _) => ("smoke", &self.pipes.flying),
+            (_, true) => ("panes", &self.pipes.glass[1]),
+            _ => ("glass", &self.pipes.clear),
+        };
+        let runs = through.chunk_by(|a, b| kind(a).0 == kind(b).0);
+        let through: Vec<_> = runs
+            .map(|run| (run, orders.of(run.iter().copied())))
+            .collect();
+        let orders = orders.laid(self);
         {
             let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2306,15 +2417,11 @@ impl Drawer {
             pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
             // Among many things only what is seen gets a color, as on the ground below.
             pass.set_pipeline(&self.pipes.hides);
-            for c in calls.seen.iter().filter(|c| !c.leaves) {
-                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
-            }
+            draw(&mut pass, &orders, &hides);
             Count::begin(&self.count, &mut pass, "seen");
-            for same in calls.seen.chunk_by(|a, b| a.kind == b.kind) {
-                pass.set_pipeline(self.pipes.seen.of(same[0].kind));
-                for c in same {
-                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
-                }
+            for (kind, same) in &seen {
+                pass.set_pipeline(self.pipes.seen.of(*kind));
+                draw(&mut pass, &orders, same);
             }
             Count::end(&self.count, &mut pass);
             if let Some((_, ground, count)) = &self.ground
@@ -2334,36 +2441,26 @@ impl Drawer {
             pass.set_pipeline(&self.pipes.sky);
             pass.draw(0..3, 0..1);
             Count::end(&self.count, &mut pass);
-            // Leaves hide what is behind them, so they come before what one sees through, the nearest first.
             pass.set_vertex_buffer(0, corners.slice(..));
             Count::begin(&self.count, &mut pass, "leaves");
-            for c in calls.clear.iter().rev().filter(|c| c.leaves) {
-                pass.set_pipeline(self.pipes.leafy.of(c.kind));
-                pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+            for (kind, same) in &leaves {
+                pass.set_pipeline(self.pipes.leafy.of(*kind));
+                draw(&mut pass, &orders, same);
             }
             Count::end(&self.count, &mut pass);
-            pass.set_vertex_buffer(0, corners.slice(..));
-            let kind = |c: &Call| match (c.flies, c.glass) {
-                (true, _) => ("smoke", &self.pipes.flying),
-                (_, true) => ("panes", &self.pipes.glass[1]),
-                _ => ("glass", &self.pipes.clear),
-            };
-            for run in calls
-                .clear
-                .iter()
-                .filter(|c| !c.leaves)
-                .cloned()
-                .collect::<Vec<_>>()
-                .chunk_by(|a, b| kind(a).0 == kind(b).0)
-            {
-                Count::begin(&self.count, &mut pass, kind(&run[0]).0);
-                for c in run {
-                    if c.glass {
+            for (run, of) in &through {
+                let (what, with) = kind(run[0]);
+                Count::begin(&self.count, &mut pass, what);
+                pass.set_pipeline(with);
+                if run[0].glass {
+                    for c in run.iter() {
                         pass.set_pipeline(&self.pipes.glass[0]);
                         pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                        pass.set_pipeline(with);
+                        pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
                     }
-                    pass.set_pipeline(kind(c).1);
-                    pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
+                } else {
+                    draw(&mut pass, &orders, of);
                 }
                 Count::end(&self.count, &mut pass);
             }
@@ -2704,59 +2801,20 @@ fn lamps(
     (shines, views)
 }
 
-/// Bends a skin around its bones: each corner goes with the bones that hold it, as much as each does.
-fn bend(shape: &Shape, skin: &Skin, out: &mut Vec<Corner>) {
-    let lies = skin.part.placed.matrix() * Mat4::from_scale(skin.part.size);
-    let turned = skin.part.placed.matrix();
-    let bones: Vec<Mat4> = shape
-        .bones
-        .iter()
-        .map(|b| skin.bones.get(b).copied().unwrap_or(Mat4::IDENTITY))
-        .collect();
-    out.extend(shape.corners.iter().zip(&shape.held).map(|(c, held)| {
-        let at = lies.transform_point3(c.at.into());
-        let up = turned.transform_vector3(Vec3::from(c.up) / skin.part.size.max(Vec3::splat(1e-6)));
-        let (mut to, mut faces, mut sum) = (Vec3::ZERO, Vec3::ZERO, 0.);
-        for (by, share) in held.by.iter().zip(held.share) {
-            if share > 0.
-                && let Some(bone) = bones.get(*by as usize)
-            {
-                to += bone.transform_point3(at) * share;
-                faces += bone.transform_vector3(up) * share;
-                sum += share;
-            }
-        }
-        Corner {
-            at: (to / sum.max(1e-6)).into(),
-            up: faces.normalize_or(Vec3::Y).into(),
-            uv: c.uv,
-            color: c.color,
-        }
-    }));
-}
-
-/// How many studs a side of a triangle is too long, where a skin is pulled apart: cloth and skin give a little, and an arm
-/// that reaches across the picture is a fault of the record or of ours.
-fn torn(shape: &Shape, skin: &Skin, bent: &[Corner]) -> Option<f32> {
-    let sides = |all: &[Corner], n: usize, wide: Vec3| {
-        let at = |i: usize| Vec3::from(all[n + i % 3].at) * wide;
-        [0, 1, 2].map(|i| at(i).distance(at(i + 1)))
-    };
-    let mut most = 0f32;
-    for n in (0..bent.len()).step_by(3) {
-        let made = sides(&shape.corners, n, skin.part.size);
-        for (is, was) in sides(bent, n, Vec3::ONE).into_iter().zip(made) {
-            if is > 2. * was {
-                most = most.max(is - was);
-            }
-        }
-    }
-    (most > TORN).then_some(most)
-}
-
 fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::VULKAN,
+        backends: if std::env::var_os("LOOK_NOOP").is_some() {
+            wgpu::Backends::NOOP
+        } else {
+            wgpu::Backends::VULKAN
+        },
+        backend_options: wgpu::BackendOptions {
+            noop: wgpu::NoopBackendOptions { enable: true },
+            ..Default::default()
+        },
+        // Each order is made in `Orders`, so nobody has to read them through.
+        flags: wgpu::InstanceFlags::from_build_config()
+            - wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL,
         ..Default::default()
     });
     let adapter =
@@ -2765,12 +2823,13 @@ fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
                 "no driver to draw with (mesa-vulkan-drivers is one without a graphics card): {e}"
             )
         })?;
+    let lists = wgpu::Features::INDIRECT_FIRST_INSTANCE | wgpu::Features::MULTI_DRAW_INDIRECT;
     let counts = match std::env::var_os("LOOK_COUNT") {
         Some(_) => wgpu::Features::PIPELINE_STATISTICS_QUERY,
         None => wgpu::Features::empty(),
     };
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: counts,
+        required_features: lists | counts,
         required_limits: wgpu::Limits {
             max_texture_array_layers: 256,
             // The ground of the evening takes 1.3 GB.
@@ -3131,68 +3190,5 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         last,
         glow,
         deep: depth,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_skin_pulled_apart_is_told_of() {
-        // One triangle a stud wide, whose third corner hangs on a bone of its own.
-        let corners = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]].map(|at| Corner {
-            at,
-            up: [0., 0., 1.],
-            uv: [0.; 2],
-            color: [1.; 4],
-        });
-        let held = [0, 0, 1].map(|bone| crate::shapes::Held {
-            by: [bone, 0, 0, 0],
-            share: [1., 0., 0., 0.],
-        });
-        let shape = Shape {
-            corners: corners.to_vec(),
-            picture: None,
-            rough: None,
-            bumps: None,
-            metal: 0.,
-            holed: false,
-            look: String::new(),
-            held: held.to_vec(),
-            bones: vec!["still".into(), "arm".into()],
-        };
-        let far = |studs: f32| {
-            let skin = Skin {
-                name: "somebody".into(),
-                part: Part {
-                    placed: Placed {
-                        at: Vec3::new(150., 5., 80.),
-                        right: Vec3::X,
-                        up: Vec3::Y,
-                    },
-                    size: Vec3::ONE,
-                    color: Vec3::ONE,
-                    clear: 0.,
-                    shape: String::new(),
-                    material: String::new(),
-                    variant: String::new(),
-                    wears: String::new(),
-                    casts: true,
-                    mirrors: 0.,
-                    paint: None,
-                    shown: None,
-                },
-                bones: HashMap::from([(
-                    "arm".to_string(),
-                    Mat4::from_translation(Vec3::Y * studs),
-                )]),
-            };
-            let mut bent = vec![];
-            bend(&shape, &skin, &mut bent);
-            torn(&shape, &skin, &bent)
-        };
-        assert_eq!(far(0.3), None, "cloth gives a little");
-        assert_eq!(far(4.).map(f32::round), Some(4.));
     }
 }

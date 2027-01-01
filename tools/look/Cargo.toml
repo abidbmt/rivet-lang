@@ -11,7 +11,7 @@ gltf = { version = "1", default-features = false, features = ["import", "names",
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 pollster = "0.4"
 resvg = { version = "0.45", default-features = false, features = ["text"] }
-wgpu = { version = "26", default-features = false, features = ["vulkan", "wgsl"] }
+wgpu = { version = "26", default-features = false, features = ["noop", "vulkan", "wgsl"] }
 
 [profile.release]
 debug = false
