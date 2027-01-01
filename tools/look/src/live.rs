@@ -10,10 +10,12 @@
 //! that the picture tool can draw them too: then both pictures have to be the same. `paint` draws the frame after it and only
 //! says how long that took. What was heard lies in `heard.f32`: both ears, 44,100 of each in a second.
 
+use crate::clock::Marks;
 use crate::draw::{Card, Drawer, device, instance};
 use crate::hears::{self, Sounds};
 use crate::over::{Over, Page};
 use crate::scene::{Files, Scene};
+use crate::start::{SEEN, step};
 use crate::words::Words;
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
@@ -102,7 +104,7 @@ pub fn packed(folder: &Path) -> Result<(), String> {
             size.first().map_or(1280, |n| *n),
             size.get(1).map_or(720, |n| *n),
         ],
-        whole: size.len() < 2,
+        whole: size.len() < 2 && std::env::var_os("ANVIL_SMALL").is_none(),
         luau,
         times: beside("times.txt"),
         said: beside("said.txt"),
@@ -141,6 +143,7 @@ pub fn tell(why: &str) {
 }
 
 fn open(play: Play) -> Result<(), String> {
+    step("it runs");
     let events = EventLoop::with_user_event()
         .build()
         .map_err(|e| e.to_string())?;
@@ -352,7 +355,6 @@ struct Times {
     /// Milliseconds from one picture to the next, and what the processor and the card need for one.
     between: Vec<f32>,
     ours: Vec<f32>,
-    card: Arc<Mutex<Vec<f32>>>,
     /// Which of `SHARES` is drawn, and for how many seconds it was fast enough for the next larger one.
     share: usize,
     well: u32,
@@ -368,7 +370,6 @@ impl Times {
             last: now,
             between: vec![],
             ours: vec![],
-            card: Arc::default(),
             share: 0,
             well: 0,
             told: vec![],
@@ -402,7 +403,7 @@ impl Times {
     }
 
     /// Says whether there is something new to read.
-    fn picture(&mut self, began: Instant, shared: &Shared) -> bool {
+    fn picture(&mut self, began: Instant, shared: &Shared, marks: Option<&Marks>) -> bool {
         self.ours.push(began.elapsed().as_secs_f32() * 1e3);
         self.between.push(self.last.elapsed().as_secs_f32() * 1e3);
         self.last = Instant::now();
@@ -411,7 +412,7 @@ impl Times {
             return false;
         }
         let steps = std::mem::take(&mut shared.now().steps);
-        let card = std::mem::take(&mut *self.card.lock().unwrap());
+        let card = marks.map(Marks::taken).unwrap_or_default();
         let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len().max(1) as f32;
         let most = |all: &[f32]| all.iter().copied().fold(0., f32::max);
         let pictures = self.between.len() as f32 / passed;
@@ -505,6 +506,8 @@ struct Painter {
     over: Over,
     words: Arc<Words>,
     scene: Scene,
+    /// How long the card needs, if it says so.
+    marks: Option<Marks>,
 }
 
 impl Painter {
@@ -517,6 +520,7 @@ impl Painter {
             adapter: card.adapter.clone(),
         };
         let over = Over::new(&card.device, format);
+        let marks = Marks::new(&card.device, &card.queue);
         let mut drawer = Drawer::on(|| Ok(card), &Files::read(&files), words.clone())?;
         drawer.keep();
         Ok(Painter {
@@ -524,6 +528,7 @@ impl Painter {
             over,
             words,
             scene: Scene::default(),
+            marks,
         })
     }
 
@@ -542,7 +547,9 @@ impl Painter {
         };
         let [wide, high] = [to.width(), to.height()].map(|n| (n as f32 * share).round() as u32);
         let ready = self.drawer.ready(&mut self.scene, &camera, wide, high);
-        self.drawer.show(&self.scene, &ready, &self.over, pages, to);
+        let (over, marks) = (&self.over, self.marks.as_ref());
+        self.drawer
+            .show(&self.scene, &ready, over, pages, to, marks);
     }
 }
 
@@ -741,6 +748,7 @@ impl Canvas {
         let sounds = sounds(play);
         let _heard = hears::play(sounds.clone());
         let (mut child, hear, from) = start(play)?;
+        step("the game runs");
         let screens = Arc::new(Screens::default());
         let threads = {
             let (one, two) = (self.shared.clone(), self.shared.clone());
@@ -759,11 +767,18 @@ impl Canvas {
         };
         let mut times = Times::new();
         let drawn = Painter::new(&self.card, play, self.words.clone(), self.format)
+            .inspect(|_| step("the drawing is ready"))
             .map(|painter| self.draw(play, painter, &screens, &mut times));
         // By itself, or because nobody is at the window any more.
         let by_itself = self.shared.now().over && !self.shared.closed.load(Ordering::Acquire);
         self.shared.end();
         screens.end();
+        // Nobody tells it about the hands any more, so it ends by itself and writes what it has printed into its file. What it
+        // had of that would be lost if it were ended from outside: up to 4 KB, as the end of what U keeps.
+        let latest = Instant::now() + Duration::from_secs(3);
+        while matches!(child.try_wait(), Ok(None)) && Instant::now() < latest {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         let _ = child.kill();
         let _ = child.wait();
         for thread in threads {
@@ -799,7 +814,7 @@ impl Canvas {
     fn draw(&mut self, play: &Play, mut painter: Painter, screens: &Screens, times: &mut Times) {
         let shared = self.shared.clone();
         let [mut screen, mut numbers, mut loose]: [Option<Page>; 3] = Default::default();
-        let mut laid = (String::new(), 0);
+        let (mut laid, mut seen) = ((String::new(), 0), false);
         loop {
             let mut now = shared.until(|now| !now.looks.is_empty());
             let looks = std::mem::take(&mut now.looks);
@@ -837,14 +852,12 @@ impl Canvas {
             let signs = painter.signs(&self.card, larger);
             let over = signs.iter().chain(&screen).chain(&numbers).chain(&loose);
             painter.paint(&over.collect::<Vec<_>>(), &frame.texture, times.share());
-            let (sent, took) = (Instant::now(), times.card.clone());
-            self.card.queue.on_submitted_work_done(move || {
-                let ms = sent.elapsed().as_secs_f32() * 1e3;
-                took.lock().unwrap().push(ms);
-            });
             frame.present();
             let _ = self.card.device.poll(wgpu::PollType::Poll);
-            let told = times.picture(began, &shared);
+            if !std::mem::replace(&mut seen, true) {
+                step(SEEN);
+            }
+            let told = times.picture(began, &shared, painter.marks.as_ref());
             // Now and then, for nobody may get to close it as it should be closed.
             if told && times.all.lines().count() % 5 == 2 {
                 self.keep(play, times, &[]);
@@ -899,13 +912,20 @@ impl App {
         let window = Arc::new(window);
         self.window = Some(window.clone());
         self.sized(window.inner_size());
+        step(&format!("a window of {:?}", window.inner_size()));
         let instance = instance();
+        step("it asks for the card");
         let surface = instance.create_surface(window);
-        let surface = surface.map_err(|e| e.to_string())?;
+        let surface = surface.map_err(|e| {
+            format!("There is no Vulkan here, which our drawing needs. The newest driver of the graphics card brings it.\n\n{e}")
+        })?;
         let card = device(&instance, Some(&surface))?;
+        step(&format!("{:?}", card.adapter.get_info()));
         let mut canvas = Canvas::new(card, surface, self.shared.clone())?;
         let (play, tell) = (self.play.clone(), self.tell.clone());
-        self.painter = Some(std::thread::spawn(move || {
+        // The driver of a card translates what it is to draw on the thread that asks for it, and some want much room for that.
+        let roomy = std::thread::Builder::new().stack_size(64 << 20);
+        let painter = roomy.spawn(move || {
             let ended = canvas.play(&play, tell.clone());
             if let Err(why) = &ended {
                 let why: Vec<_> = why.lines().map(String::from).collect();
@@ -913,7 +933,8 @@ impl App {
             }
             // Nobody hears it once the window is closed.
             let _ = tell.send_event(Told::Ended(ended));
-        }));
+        });
+        self.painter = Some(painter.map_err(|e| e.to_string())?);
         Ok(())
     }
 
