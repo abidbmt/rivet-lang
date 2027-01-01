@@ -1233,8 +1233,8 @@ impl Drawer {
         self.aired_for = Some(now);
         let tune = self.tune;
         // The same as `hazy`, `air_to`, `glare` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
-        // root, if one card with a grey of 0.78 is enough to tell.
-        let darker = color.powf(0.25) * tune.sky_shown;
+        // root, read off one card with a grey of 0.78, and all three colors alike: read off the farm's hills, which were too blue.
+        let darker = color.dot(Vec3::new(0.2126, 0.7152, 0.0722)).powf(0.25) * tune.sky_shown;
         let strong = tune.haze * (haze / 0.9).min(1.) * (1.8 * (haze - 2.).max(0.)).exp();
         let steps = aired(&self.sides, |way, bare, whole| {
             let high = way.y;

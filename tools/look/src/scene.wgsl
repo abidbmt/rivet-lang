@@ -421,14 +421,18 @@ fn sky_seen(way: vec3f, blur: f32) -> vec3f {
 // a smaller `Offset` takes as much of that change away, and a share of the washing always stays. Read off cards 26 to 38, and off
 // the depot's concrete and dark plain, the farm's hills and the racer's land, whose steps lie on one curve to a quarter of a step.
 // Where no haze lies over the sky, the far air also has less of the darkening that its color brings (`lay_air`): on the depot's
-// plain it is 1.05 times as light. In the farm's haze and the racer's it is not.
+// plain it is 1.05 times as light. Where haze does, what is very far takes the color of the sky behind it, as one sees it: read off
+// the farm's farthest hills, which were 8 of 100 too dark, and off card 33, whose last plates can't be told from what is behind them.
 const WASH = vec4f(5.45, 2.2, 5.65, 0.74);
 const PALER = 0.09;
+const LOST = 8.0;
 fn air_light(way: vec3f, left: f32) -> vec3f {
   let offset = W.more.x;
   let washed = max(WASH.x + WASH.y * (1.0 - offset) * log2(max(left, 0.0001)), WASH.z * pow(offset, WASH.w));
-  let paler = select(PALER, 0.0, W.decay.w > 0.0);
-  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb * pow(max(W.air.rgb, vec3f(0.0001)), vec3f(paler * (left - 1.0)));
+  let hazed = W.decay.w > 0.0;
+  let paler = select(PALER * (1.0 - left), 0.0, hazed);
+  let light = textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), washed).rgb * pow(max(W.air.rgb, vec3f(0.0001)), vec3f(-paler));
+  return mix(light, sky_seen(way, washed + 2.0), select(0.0, pow(1.0 - left, LOST), hazed));
 }
 
 // How much of a thing one still sees through the air.
@@ -459,6 +463,10 @@ var<private> of_ours: bool = false; // whether this dot is of a material of our 
 // five pictures of the farm and two of the road, and it held on the evening: their skies count for 0.5, 0.31 and 0.82.
 const LEAF_MATT = 1.15;
 const LEAF_SHINE = vec2f(0.77, 0.22);
+// What air lies before leaves takes less of their sunlight than of everything else: read off 7,500 pieces of the farm's far trees
+// between 350 and 2,500 studs, whichever way they face, and seen in its hedges and its near trees too. The same kind of far trees on
+// the road and in the evening, which have no `Atmosphere`, have nothing of it at the same distances. Nobody knows why it is so.
+const LEAF_FAR = 0.55;
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
 const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
@@ -529,7 +537,8 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     // matt white cards, the other off the depot's floor and the road's.
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
-    let got = W.tune[0].x * nl * sun_seen(w);
+    let hazed = select(0.0, 1.0 - left_of(length(W.eye.xyz - w)), leafy && W.air.w > 0.0);
+    let got = W.tune[0].x * nl * sun_seen(w) * (1.0 + LEAF_FAR * hazed);
     by_sun = true;
     let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
