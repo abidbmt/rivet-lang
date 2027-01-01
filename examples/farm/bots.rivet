@@ -1943,13 +1943,19 @@ fn reels(bot: Bot) -> bool {
 -- What passes close enough to send them down, as it shakes the arms.
 let DUCKS_AT = 0.25
 
--- What a hit does to them, a bullet that passes, and a mate who falls beside them.
+-- Who was shot at a quarter of a second ago. Those so many metres beside him heard the bullets too and saw him duck.
+let STARTLES = RATE // 4
+let BESIDE_HIM = 5
+let startled: [Bot] = []
+
+-- What a hit does to them, a bullet that passes, and a mate who falls or is shot at beside them.
 fn feel(bot: Bot, fell: [Soldier]) {
     let nerve = bot.nerve
     let man = bot.man
     let health = man.kept().health
     let shaken = man.near.arms.shaken
-    let beside = fell.any(|other| other.near.side == man.near.side and (other.near.body.at - man.near.body.at).Magnitude < 9 * METRE)
+    let by_me = |other: Soldier, far: number| other != man and other.near.side == man.near.side and (other.near.body.at - man.near.body.at).Magnitude < far * METRE
+    let beside = fell.any(|other| by_me(other, 9)) or startled.any(|other| by_me(other.man, BESIDE_HIM))
 
     if health < nerve.health or shaken > nerve.shaken + DUCKS_AT {
         nerve.shot_at = arena.at.tick
@@ -2066,6 +2072,14 @@ pub fn think(tick: int) {
             if bot.burst > 0 {
                 firing[bot.target] += 1
             }
+        }
+    }
+
+    startled.clear()
+
+    for bot in bots {
+        if bot.alive and tick - bot.nerve.shot_at == STARTLES {
+            startled.push(bot)
         }
     }
 
