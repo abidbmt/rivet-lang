@@ -5,11 +5,12 @@
     python3 tools/window.py examples/farm --size 1280 720       in a window of that size
     python3 tools/window.py examples/farm --hands file.txt      without a window, by what stands in a file
     python3 tools/window.py examples/farm --pack farm.exe       one file that somebody else can start
-    python3 tools/window.py --tries                             whether the window shows what the picture tool draws
+    python3 tools/window.py --tries                             whether the window shows what the picture tool draws, and sounds like a film
 
 `--pack` wants the drawer and our Luau as the other machine runs them: `--with look.exe luau.exe`. For Windows `windows.sh` beside
-the drawer builds both. What goes into the file is ours or free to hand on with a game. Roblox's own pictures stay out, also where
-this machine has them: its sky and its smoke then look plainer than in Roblox.
+the drawer builds both. What goes into the file is ours or free in a game; some of its sounds may not be handed on as files, so give
+it to nobody but who plays the game. Roblox's own pictures stay out, also where this machine has them: its sky and its smoke then look
+plainer than in Roblox.
 
 It is no Roblox. Nothing falls or collides here as there, and what the test server doesn't know stops the game with a line that
 says so. In the window Escape gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Afterwards
@@ -87,6 +88,15 @@ def prepare(game, to, ping):
     return luau
 
 
+def whole(folder):
+    """Names the files of a prepared game from the root, for a program that runs elsewhere."""
+    for name in ("files.txt", "sounds.txt"):
+        with open(os.path.join(folder, name)) as f:
+            text = f.read().replace("\tdrawn/", f"\t{folder}/drawn/")
+        with open(os.path.join(folder, name), "w") as f:
+            f.write(text)
+
+
 def pack(folder, name, program, luau, out):
     """One program that carries the folder behind its last byte, as `look/src/pack.rs` reads it."""
     shutil.copy(luau, os.path.join(folder, os.path.basename(luau)))
@@ -115,17 +125,24 @@ def pack(folder, name, program, luau, out):
 def tries():
     """`--tries`: a small game, played by a few keys, in two pictures: the window's, and the picture tool's of the same looks.
     The window lets the graphics card bend skins and lay words over the picture, and keeps its buffers from picture to picture;
-    the picture tool does none of it. So both are the same but for what the rounding makes of it."""
-    import look
+    the picture tool does none of it. So both are the same but for what the rounding makes of it. And what one hears in the
+    window, beside what `watch/hear.py` lays under a film of the same looks."""
+    import hear, look, watch
     import numpy as np
     from PIL import Image
 
     game = os.path.join(ROOT, "tools/watch/small")
     with tempfile.TemporaryDirectory() as at:
+        # A hum that differs between the ears, for the sound that the small game plays.
+        watch.SOUNDS = os.path.join(at, "own")
+        os.makedirs(watch.SOUNDS)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=300:d=9", "-f", "lavfi", "-i", "sine=470:d=9",
+                        "-filter_complex", "amerge", os.path.join(watch.SOUNDS, "hum.wav")], check=True)
+        with open(os.path.join(watch.SOUNDS, "assets.lock.json"), "w") as f:
+            f.write('{"hum.wav": {"id": 100000001}}')
         luau = prepare(game, at, PING)
-        text = open(os.path.join(at, "files.txt")).read().replace("\tdrawn/", f"\t{at}/drawn/")
-        open(os.path.join(at, "files.txt"), "w").write(text)
-        hands = [""] * 60 + ["shot before\tk E 1", "k E 0", "m 40 0"] + [""] * 20 + ["shot after", ""]
+        whole(at)
+        hands = [""] * 60 + ["shot before\tk E 1", "k E 0", "m 40 0"] + [""] * 90 + ["shot after", ""]
         open(os.path.join(at, "hands.txt"), "w").write("\n".join(hands) + "\n")
         size, program = ["640", "360"], look.program()
         subprocess.run([program, "live", "files.txt", "game", *size, luau, *WAYS, "./task1.luau"], cwd=at, check=True,
@@ -138,6 +155,16 @@ def tries():
                  for name, off in (("before", abs(dots[0] - dots[1])), ("after", abs(dots[2] - dots[3]))) if (off > 1).mean() > 0.001]
         if (dots[0] == dots[2]).all():
             wrong.append("the key and the mouse changed nothing")
+        film = hear.mixed(os.path.join(at, "shots.seen"), [watch.SOUNDS])[0]
+        ours = np.fromfile(os.path.join(at, "heard.f32"), np.float32).reshape(-1, 2)
+        # Both end with the last look, which the window plays to its end.
+        ours = ours[: -(hear.RATE // 60)]
+        long = min(len(film), len(ours)) // 4410 * 4410
+        film, ours = (np.sqrt((one[-long:].reshape(-1, 4410, 2) ** 2).mean(axis=1)) for one in (film, ours))
+        # A tenth of a second in which a sound begins may be louder in one of them.
+        off = (abs(film - ours) > 0.05 * film.max()).any(axis=1).sum()
+        if film.max() < 0.05 or off > 2:
+            wrong.append(f"what one hears is as loud as {film.max():.2f} in a film and {ours.max():.2f} in the window, and {off} of {len(film)} tenths of a second differ")
         if wrong:
             sys.exit("tools/window.py --tries:\n" + "\n".join(wrong))
 
@@ -172,11 +199,8 @@ def main():
         elif not ask.size:
             env["LOOK_WHOLE"] = "1"
         size = [str(n) for n in ask.size or (1280, 720)]
-        # Where somebody called it from, so that what it draws comes to lie there. The files of the game are named from its folder.
-        with open(os.path.join(to, "files.txt")) as f:
-            text = f.read().replace("\tdrawn/", f"\t{to}/drawn/")
-        with open(os.path.join(to, "files.txt"), "w") as f:
-            f.write(text)
+        # It runs where somebody called it from, so that what it draws comes to lie there.
+        whole(to)
         sys.exit(subprocess.run([program, "live", f"{to}/files.txt", f"{to}/game", *size, luau, *WAYS, "./task1.luau"], env=env).returncode)
     finally:
         shutil.rmtree(to)

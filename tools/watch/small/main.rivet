@@ -1,7 +1,13 @@
 -- One of each kind of thing that the picture tool writes down, for `python3 tools/watch.py --tries`.
+use rivet.sound.{Recording, play}
+
 asset struct Sounds {
     @id("rbxasset://sounds/action_jump.mp3")
     jump: Sound
+
+    -- There is no such file: `window.py --tries` makes one.
+    @id(100000001)
+    hum: Sound
 }
 
 client input struct Keys {
@@ -38,6 +44,8 @@ client {
 
     on Keys.jump.Pressed {
         jumps += 1
+        play(Recording(file: Sounds.hum, takes: [(1, 2)]), Vector3(-15, 5, -20))
+        play(Recording(file: Sounds.hum, takes: [(2, 3)]))
     }
 
     on Keys.back.Pressed {

@@ -79,8 +79,9 @@ def side_of(place, ears, t):
     return 0.0 if far < 0.01 else float(way @ ear[3:6] / far)
 
 
-def mix(record, folders, out):
-    """Writes `out`, and says what it found: seconds of silence, and what has no file here."""
+def mixed(record, folders):
+    """What both ears hear of a record, and what it found: how many sounds, how loud each tenth of a second is, how much of it
+    the limiter held down, and what has no file here."""
     sounds, ears, long = read(record)
     where, loaded, missing = files_of(folders), {}, {}
     whole = np.zeros((int(long * RATE) + RATE, 2), np.float32)
@@ -129,11 +130,17 @@ def mix(record, folders, out):
         held = min(0.89 / max(most, 1e-9), held + (1 - held) * 0.06, 1.0)
         gain[i] = held
     whole *= np.interp(np.arange(len(whole)), np.arange(len(gain)) * BLOCK, gain)[:, None]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "160k", out],
-                   input=whole.astype(np.float32).tobytes(), check=True)
     tenth = RATE // 10
     level = np.sqrt((whole[:len(whole) // tenth * tenth].reshape(-1, tenth * 2) ** 2).mean(axis=1))
-    return dict(sounds=len(sounds), level=[float(v) for v in level], limited=float((gain < 0.7).mean()), missing=missing)
+    return whole, dict(sounds=len(sounds), level=[float(v) for v in level], limited=float((gain < 0.7).mean()), missing=missing)
+
+
+def mix(record, folders, out):
+    """Writes it, and says what it found."""
+    whole, found = mixed(record, folders)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "160k", out],
+                   input=whole.astype(np.float32).tobytes(), check=True)
+    return found
 
 
 WAYS = ["ahead", "ahead to the right", "right", "behind to the right", "behind", "behind to the left", "left", "ahead to the left"]

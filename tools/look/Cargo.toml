@@ -4,6 +4,8 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+# Each of these, and all that they bring, is free also in something that is sold, if its license goes along: MIT or Apache-2.0, and
+# eight of BSD, Zlib, ISC or CC0. Ask `cargo metadata` for them before one more comes in.
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 flate2 = "1"
