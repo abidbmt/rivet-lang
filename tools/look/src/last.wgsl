@@ -3,7 +3,7 @@
 struct Grade {
   size: vec4f,   // of the picture | light | how high it is, from its middle, one ahead of the eye
   glow: vec4f,   // how strong
-  rays: vec4f,   // the sun, to the right and up as the eye sees it | how strong its rays are | degrees until they fall to a third
+  rays: vec4f,   // the sun, to the right and up as the eye sees it | how strong its rays are | how much of the way to it they gather
   adds: vec4f,   // brightness, contrast, saturation: each the sum over all of the game's corrections
   tint: vec4f,   // theirs multiplied
 };
@@ -33,7 +33,19 @@ fn at(p: vec2f) -> vec3f {
   if (G.rays.z > 0.0) {
     let to = normalize(vec3f((p.xy - 0.5 * G.size.xy) * vec2f(1.0, -1.0) / (0.5 * G.size.y) * G.size.w, 1.0));
     let sun = vec3f(G.rays.xy, sqrt(max(1.0 - dot(G.rays.xy, G.rays.xy), 0.0)));
-    c += vec3f(1.0, 1.13, 1.70) * G.rays.z * exp(-degrees(acos(clamp(dot(to, sun), -1.0, 1.0))) / G.rays.w);
+    // Each place gathers the light round the sun along its way there, the more of that way the wider the rays spread, and the
+    // near part of it counts more. What the way crosses outside the picture counts as the picture's edge does.
+    let edge = vec2f(G.size.x / G.size.y, 1.0) * G.size.w;
+    var sum = 0.0;
+    var all = 0.0;
+    for (var i = 0; i < 8; i++) {
+      let t = (f32(i) + 0.5) / 8.0;
+      let there = clamp(mix(to.xy / to.z, sun.xy / sun.z, t * G.rays.w), -edge, edge);
+      let k = exp(-3.16 * t);
+      sum += k * exp(-degrees(acos(clamp(dot(normalize(vec3f(there, 1.0)), sun), -1.0, 1.0))) / 9.7);
+      all += k;
+    }
+    c += vec3f(1.0, 1.13, 1.70) * G.rays.z * sum / all;
   }
   // From light to how a color is written, in one step: read off 17 greys in six exposures, right to a third of a 255th.
   c = clamp(c * (4.1052 * c + 3.3922) / (c * (3.9506 * c + 3.5865) + 1.0), vec3f(0.0), vec3f(1.0));

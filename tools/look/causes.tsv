@@ -75,3 +75,4 @@ farm	FarGreen|Hill	*	The haze before the far hills is off by a hair.
 farm	^$	*	Many small things, each off by a hair: nothing one would notice.
 farm 4	LogCaps	light	The ends of the logs, a tenth too light in ours. Nobody knows why yet.
 evening 6	Kit/man	shape	The soldiers and the hills behind them: a hair softer in ours at each edge.
+evening 3	ValleyBark|weeds 12	shape	A trunk near by and the grass behind it. The bark is a little browner in ours, and the grass mirrors too much of the blue sky.
