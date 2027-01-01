@@ -65,37 +65,122 @@ impl Worn {
         queue: &wgpu::Queue,
         list: Vec<Bumped>,
     ) -> Vec<u32> {
-        let (mut small, mut large, mut huge) = (vec![], vec![], vec![]);
-        let numbers = list
-            .into_iter()
-            .map(|mut p| {
-                let times = if self.small.light { piled(&mut p.0) } else { 0 };
-                let long = p.0.width().max(p.0.height());
-                let (list, first) = match long_of([Some(&p.0)]) {
-                    LARGE if long > LARGE && self.huge.light => {
-                        (&mut huge, HUGES + self.huge.count)
-                    }
-                    LARGE => (&mut large, LARGES + self.large.count),
-                    _ => (&mut small, self.small.count),
-                };
-                list.push(p);
-                first + list.len() as u32 - 1 + times * TWICE
+        let light = self.small.light;
+        let all: Vec<Folded> = std::thread::scope(|s| {
+            let each: Vec<_> = list
+                .into_iter()
+                .map(|one| s.spawn(move || Folded::of(one, light)))
+                .collect();
+            each.into_iter()
+                .map(|one| one.join().expect("a picture is made smaller"))
+                .collect()
+        });
+        for among in 0..3 {
+            let more = all.iter().filter(|one| one.among == among).count() as u32;
+            self.room(device, queue, among, more);
+        }
+        let mut left = usize::MAX;
+        all.into_iter()
+            .map(|one| {
+                let mut laying = self.begin(device, queue, one);
+                self.goes_on(queue, &mut laying, &mut left);
+                laying.number
             })
-            .collect();
-        if !huge.is_empty() && self.huge.long < HUGE {
-            self.huge = Stack::new(device, true, false, huge.len() as u32, HUGE);
-        }
-        let all = [
-            (&mut self.small, small),
-            (&mut self.large, large),
-            (&mut self.huge, huge),
-        ];
-        for (to, list) in all {
-            let of = if to.light { Of::Colors } else { Of::Bumps };
-            to.add(device, queue, steps(list, of, to.long));
-        }
-        numbers
+            .collect()
     }
+
+    fn among(&mut self, which: usize) -> &mut Stack {
+        match which {
+            0 => &mut self.small,
+            1 => &mut self.large,
+            _ => &mut self.huge,
+        }
+    }
+
+    fn room(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, among: usize, more: u32) {
+        if among == 2 && more > 0 && self.huge.long < HUGE {
+            self.huge = Stack::new(device, true, false, more, HUGE);
+        }
+        let to = self.among(among);
+        to.room(device, queue, to.count + more);
+    }
+
+    /// Takes a place for a picture, whose dots come with `goes_on`.
+    pub fn begin(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, one: Folded) -> Laying {
+        self.room(device, queue, one.among, 1);
+        let to = self.among(one.among);
+        let layer = to.count;
+        to.count += 1;
+        Laying {
+            number: [0, LARGES, HUGES][one.among] + layer + one.times * TWICE,
+            layer,
+            step: 0,
+            row: 0,
+            one,
+        }
+    }
+
+    /// Brings so many bytes of a picture to the card, and says whether that was the last of it.
+    pub fn goes_on(&self, queue: &wgpu::Queue, laying: &mut Laying, left: &mut usize) -> bool {
+        let to = [&self.small, &self.large, &self.huge][laying.one.among];
+        while let Some(picture) = laying.one.steps.get(laying.step) {
+            if *left == 0 {
+                return false;
+            }
+            let row = picture.width() as usize * 4;
+            let rest = (picture.height() - laying.row) as usize;
+            let rows = left.div_ceil(row).min(rest) as u32;
+            to.put_rows(
+                queue,
+                laying.layer,
+                laying.step,
+                picture,
+                laying.row..laying.row + rows,
+            );
+            *left = left.saturating_sub(rows as usize * row);
+            laying.row += rows;
+            if laying.row == picture.height() {
+                (laying.step, laying.row) = (laying.step + 1, 0);
+            }
+        }
+        true
+    }
+}
+
+/// A picture with its smaller ones, made ready for the card: among which ones it is to lie, and how often it lies below itself.
+pub struct Folded {
+    among: usize,
+    times: u32,
+    steps: Vec<RgbaImage>,
+}
+
+impl Folded {
+    pub fn of(mut one: Bumped, light: bool) -> Folded {
+        let times = if light { piled(&mut one.0) } else { 0 };
+        let long = one.0.width().max(one.0.height());
+        let (among, kept) = match long_of([Some(&one.0)]) {
+            LARGE if long > LARGE && light => (2, HUGE),
+            LARGE => (1, LARGE),
+            _ => (0, LONG),
+        };
+        let of = if light { Of::Colors } else { Of::Bumps };
+        let steps = steps(vec![one], of, kept).remove(0);
+        Folded {
+            among,
+            times,
+            steps,
+        }
+    }
+}
+
+/// A picture on its way to the card.
+pub struct Laying {
+    /// By which `scene.wgsl` finds it.
+    pub number: u32,
+    layer: u32,
+    step: usize,
+    row: u32,
+    one: Folded,
 }
 
 /// Lays a picture that is twice as wide as high below itself, or four times as wide, until it is square, and says how often.
@@ -477,32 +562,38 @@ impl Stack {
         }
     }
 
+    /// Makes room for so many in all.
+    fn room(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, count: u32) {
+        if count <= self.texture.depth_or_array_layers() {
+            return;
+        }
+        let mut more = Stack::new(device, self.light, false, count + 8, self.long);
+        let mut todo = device.create_command_encoder(&Default::default());
+        for m in 0..self.texture.mip_level_count() {
+            let whole = |texture| wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: m,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            };
+            let size = wgpu::Extent3d {
+                width: self.long >> m,
+                height: self.long >> m,
+                depth_or_array_layers: self.count,
+            };
+            if self.count > 0 {
+                todo.copy_texture_to_texture(whole(&self.texture), whole(&more.texture), size);
+            }
+        }
+        queue.submit([todo.finish()]);
+        more.count = self.count;
+        *self = more;
+    }
+
     /// Lays more pictures behind those that are there.
     pub fn add(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, list: Vec<Vec<RgbaImage>>) {
         let count = self.count + list.len() as u32;
-        if count > self.texture.depth_or_array_layers() {
-            let mut more = Stack::new(device, self.light, false, count + 8, self.long);
-            let mut todo = device.create_command_encoder(&Default::default());
-            for m in 0..self.texture.mip_level_count() {
-                let whole = |texture| wgpu::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: m,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                };
-                let size = wgpu::Extent3d {
-                    width: self.long >> m,
-                    height: self.long >> m,
-                    depth_or_array_layers: self.count,
-                };
-                if self.count > 0 {
-                    todo.copy_texture_to_texture(whole(&self.texture), whole(&more.texture), size);
-                }
-            }
-            queue.submit([todo.finish()]);
-            more.count = self.count;
-            *self = more;
-        }
+        self.room(device, queue, count);
         for (k, steps) in list.iter().enumerate() {
             self.put(queue, self.count + k as u32, steps);
         }
@@ -512,30 +603,43 @@ impl Stack {
     /// Lays a picture where another one lay.
     pub fn put(&self, queue: &wgpu::Queue, layer: u32, steps: &[RgbaImage]) {
         for (m, picture) in steps.iter().enumerate() {
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &self.texture,
-                    mip_level: m as u32,
-                    origin: wgpu::Origin3d {
-                        x: 0,
-                        y: 0,
-                        z: layer,
-                    },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                picture,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(picture.width() * 4),
-                    rows_per_image: Some(picture.height()),
-                },
-                wgpu::Extent3d {
-                    width: picture.width(),
-                    height: picture.height(),
-                    depth_or_array_layers: 1,
-                },
-            );
+            self.put_rows(queue, layer, m, picture, 0..picture.height());
         }
+    }
+
+    fn put_rows(
+        &self,
+        queue: &wgpu::Queue,
+        layer: u32,
+        step: usize,
+        picture: &RgbaImage,
+        rows: std::ops::Range<u32>,
+    ) {
+        let row = picture.width() * 4;
+        let dots = (rows.start * row) as usize..(rows.end * row) as usize;
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.texture,
+                mip_level: step as u32,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: rows.start,
+                    z: layer,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &picture.as_raw()[dots],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row),
+                rows_per_image: Some(rows.end - rows.start),
+            },
+            wgpu::Extent3d {
+                width: picture.width(),
+                height: rows.end - rows.start,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
 

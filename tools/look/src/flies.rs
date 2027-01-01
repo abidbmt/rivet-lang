@@ -275,6 +275,13 @@ impl Flight {
     }
 }
 
+/// The picture of what flies: the game's own, if there is one. Smoke stands in for what isn't here, but not for a flame: that
+/// was a white ball on each torch.
+pub fn picture(name: &str, read: Option<RgbaImage>) -> Option<RgbaImage> {
+    let smoke = || own("smoke_main").filter(|_| name != "fire_main");
+    read.or_else(|| own(name)).or_else(smoke)
+}
+
 /// Our own picture for one that every Roblox has: those aren't free. Smoke is a soft cloud, sparkles a small star.
 pub fn own(name: &str) -> Option<RgbaImage> {
     const LONG: u32 = 256;
