@@ -9,7 +9,7 @@
 -- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
 
 use rivet.by_hand_loops.{LOOPS}
-use rivet.by_hand_moves.{GETS_UP, GOES_DOWN, RUNS}
+use rivet.by_hand_moves.{GETS_UP, GOES_DOWN, WRITTEN}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, mirrored}
 use rivet.steps.{run_share}
 
@@ -109,12 +109,9 @@ fn read(texts: [string], repeats: bool) -> Move {
     Move(count: texts.len(), rows: rows, repeats: repeats)
 }
 
-let RUN = read(RUNS.rows, true)
+let MOVES = WRITTEN.map(|one| read(one.rows, true))
 let DOWN = read(GOES_DOWN, false)
 let UP = read(GETS_UP, false)
-
--- How fast the jog was made for, in metres a second.
-let JOGS_AT = 2.8
 
 -- How many seconds it takes from the knee until the chest is on the ground, and until he lies behind the rifle.
 pub let LANDS = 0.61
@@ -155,11 +152,22 @@ pub fn gun_of(joints: [CFrame]) -> CFrame {
     joints[13] * GUN_AT
 }
 
--- How somebody goes straight on who makes `speed` metres a second, from 0 standing to 1 on the knee, so many strides after
--- the left foot came down.
+-- How somebody goes who makes `speed` metres a second, from 0 standing to 1 on the knee, so many strides after the left
+-- foot came down. All of these begin with that foot, so a share of each is a step too.
 pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
-    let held = held_at(Does(crouch: crouch, goes: 1, speed: speed, stride: stride))
-    Made(numbers: held.numbers, down: held.down)
+    let runs = run_share(speed)
+    let fast = math.clamp((speed - WRITTEN[2].speed) / (WRITTEN[3].speed - WRITTEN[2].speed), 0, 1)
+    let all: [number] = table.create(WIDE, 0)
+    var down = 0.0
+
+    for (i, much) in [(1 - runs) * (1 - crouch), runs * (1 - fast) * (1 - crouch), runs * fast * (1 - crouch), crouch].enumerate() {
+        if much > 0.001 {
+            MOVES[i].add(all, stride, much, much)
+            down += WRITTEN[i].down * much
+        }
+    }
+
+    Made(numbers: all, down: down)
 }
 
 -- Somebody who goes down to lie, so many seconds after the right knee came to the ground. He goes on ahead meanwhile: the
@@ -195,21 +203,17 @@ pub struct Does {
 pub struct Held {
     numbers: [number]
 
-    -- For which share of a stride a foot stays on the ground. The left one comes down as it begins, the right one half of it
-    -- later.
+    -- When in a stride each foot comes down, and for which share of it it stays.
+    left: number
+    right: number
     down: number
 
     -- Where the head is in the middle of all that, in metres over the ground.
     high: number
-
-    -- How far a stride of it takes him, and where his ankles are on average, to the right and back of his head, in metres.
-    goes: Vector3
-    under: Vector3
 }
 
--- Of who runs: where the head is, and the ankles, in metres.
-let RUNS_HIGH = 1.487
-let RUNS_UNDER = Vector3(0, 0, 0.3)
+-- Where the head of who jogs and who runs is, in metres.
+let RUNS_HIGH = [1.507, 1.487]
 
 let READ = LOOPS.map(|one| read(one.rows, true))
 let RESTS = 1
@@ -223,89 +227,87 @@ let TO_THE_RIGHT = 8
 let TO_THE_LEFT = 9
 let CREEPS = 10
 let CREEPS_AIMING = 11
-let JOGS = 12
-let CREEPS_BACK = 13
-let CREEPS_RIGHT = 14
-let CREEPS_LEFT = 15
 
 -- Which movements that is, each with how much of it there is in the legs, and in what is above them.
 fn parts(does: Does) -> [(int, number, number)] {
     let aims = does.aims
     let crouch = does.crouch
     let goes = does.goes
+    let way = does.way
     let stays = 1 - goes
     let stands = 1 - crouch
     let calm = 1 - aims
+    let ahead = math.max(math.cos(way), 0)
+    let back = math.max(-math.cos(way), 0)
+    let left = math.max(math.sin(way), 0)
+    let right = math.max(-math.sin(way), 0)
 
-    -- With the rifle at the eye, or low, nobody turns the hips to where he goes: he sidesteps. Half to a side is a step ahead
-    -- that crosses, not half a leap.
-    let sides = math.max(aims, crouch)
-    let along = math.cos(does.way)
-    let aside = math.sin(does.way)
-    let all = along ^ 4 + aside ^ 4
-    let across = aside ^ 4 / all * sides
-    let on = (1 - across) * math.clamp(0.5 + along / 0.5, 0, 1)
-    let back = 1 - across - on
-    let (left, right) = if aside > 0 { (across, 0) } else { (0, across) }
+    -- Half to a side is a step ahead that crosses, not half a leap.
+    let all = ahead * ahead + back * back + left * left + right * right
+    let (ahead, back, left, right) = (ahead * ahead / all, back * back / all, left * left / all, right * right / all)
+    let slow = 1 - run_share(does.speed)
     let upright = goes * stands
     let creeps = goes * crouch
-    let slow = 1 - run_share(does.speed)
-    let runs = math.clamp((does.speed - JOGS_AT) / (RUNS.speed - JOGS_AT), 0, 1)
 
     [
         (RESTS, stays * stands * calm, stays * stands * calm),
         (AIMS, stays * stands * aims, stays * stands * aims),
         (KNEELS, stays * crouch * calm, stays * crouch * calm),
         (KNEELS_AIMING, stays * crouch * aims, stays * crouch * aims),
-        (WALKS, upright * on * calm * slow, upright * calm * (1 - on * (1 - slow))),
-        (WALKS_AIMING, upright * on * aims, upright * aims * on),
+        (WALKS, upright * ahead * calm * slow, upright * calm * (1 - ahead * (1 - slow))),
+        (WALKS_AIMING, upright * ahead * aims, upright * aims * ahead),
         (BACKS, upright * back, upright * back * aims),
         (TO_THE_RIGHT, upright * right, upright * right * aims),
         (TO_THE_LEFT, upright * left, upright * left * aims),
-        (CREEPS, creeps * on * calm, creeps * calm),
-        (CREEPS_AIMING, creeps * on * aims, creeps * on * aims),
-        (JOGS, upright * on * calm * (1 - slow) * (1 - runs), upright * on * calm * (1 - slow) * (1 - runs)),
-        (CREEPS_BACK, creeps * back, creeps * back * aims),
-        (CREEPS_RIGHT, creeps * right, creeps * right * aims),
-        (CREEPS_LEFT, creeps * left, creeps * left * aims),
-        (0, upright * on * calm * (1 - slow) * runs, upright * on * calm * (1 - slow) * runs),
+        (CREEPS, creeps * calm, creeps * calm),
+        (CREEPS_AIMING, creeps * aims, creeps * aims),
     ]
 }
 
 -- The body of somebody who stands, kneels, walks or steps to a side, aiming or not.
 pub fn held_at(does: Does) -> Held {
     let all: [number] = table.create(WIDE, 0)
-    var (down, high, steps) = (0.0, 0.0, 0.0)
-    var goes = Vector3.zero
-    var under = Vector3.zero
+    var (left, right, down, high, steps) = (0.0, 0.0, 0.0, 0.0, 0.0)
+    var most = 0.0
 
     for (i, legs, above) in parts(does) {
-        if legs < 0.001 and above < 0.001 {
-            continue
-        }
+        if legs > 0.001 or above > 0.001 {
+            let one = LOOPS[i]
+            let share = if one.strides > 0 { does.stride / one.strides } else { does.seconds / one.seconds }
+            READ[i].add(all, share, legs, above)
+            high += one.high * legs
 
-        if i == 0 {
-            RUN.add(all, does.stride, legs, above)
-            high += RUNS_HIGH * legs
-            down += RUNS.down * legs
-            steps += legs
-            goes += Vector3(0, 0, -RUNS.stride) * legs
-            under += RUNS_UNDER * legs
-            continue
-        }
+            if one.strides > 0 {
+                down += one.down * legs
+                steps += legs
 
-        let one = LOOPS[i]
-        READ[i].add(all, if one.strides > 0 { does.stride / one.strides } else { does.seconds / one.seconds }, legs, above)
-        high += one.high * legs
-
-        if one.strides > 0 {
-            down += one.down * legs
-            steps += legs
-            goes += one.goes * legs
-            under += one.under * legs
+                if legs > most {
+                    most = legs
+                    left = one.left
+                    right = one.right
+                }
+            }
         }
     }
 
-    let share = if steps > 0 { 1 / steps } else { 0 }
-    Held(numbers: all, down: if steps > 0 { down / steps } else { 1 }, high: high, goes: goes * share, under: under * share)
+    let runs = does.goes * (1 - does.crouch) * (1 - does.aims) * run_share(does.speed) * math.max(math.cos(does.way), 0) ^ 2
+
+    if runs > 0.001 {
+        let fast = math.clamp((does.speed - WRITTEN[2].speed) / (WRITTEN[3].speed - WRITTEN[2].speed), 0, 1)
+
+        for (i, much) in [(2, runs * (1 - fast)), (3, runs * fast)] {
+            MOVES[i].add(all, does.stride, much, much)
+            down += WRITTEN[i].down * much
+            high += RUNS_HIGH[i - 1] * much
+            steps += much
+
+            if much > most {
+                most = much
+                left = 0
+                right = 0.5
+            }
+        }
+    }
+
+    Held(numbers: all, left: left, right: right, down: if steps > 0 { down / steps } else { 1 }, high: high)
 }

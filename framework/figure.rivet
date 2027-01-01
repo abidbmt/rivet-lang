@@ -28,7 +28,7 @@ use rivet.walk.{Ground, Walls, ahead_of}
 use rivet.reload.{FRONT, gives, grasp_of, reloading, times}
 use rivet.person.{Person, Posture, Stance, falls, flat_speed}
 use rivet.prone.{leg_down, trunk}
-use rivet.by_hand.{Does, HANGS_AT, Held, LANDS, LIES, Made, coming_up, going_down, gun_of, hand_at, held_at, pose_at}
+use rivet.by_hand.{Does, HANGS_AT, LANDS, LIES, Made, coming_up, going_down, gun_of, hand_at, held_at, pose_at}
 use rivet.fall.{Fall, begin, dropped, fall_on, joints_of, points, toes_up}
 use rivet.feet.{Feet, Foot, HIPS, ankle_of, climb_feet, hunch, shorter_way, throw_feet, turn_along, walk_feet}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
@@ -238,9 +238,6 @@ fn stoops(near: Person, aims: number) -> number {
     bowed(near.body.pitch) * aims - STRAIGHTENS * smooth(0.35, 0.8, near.body.pitch) * kneels
 }
 
--- How much lower the eye of a shooter is who stands bent into his rifle, in metres.
-let AIMS_LOW = 0.05
-
 -- The eye of somebody else, for `from_eye`: `leans` from -1 to 1, and what they bow by.
 -- With the sight at the eye it is lower the steeper they aim down, or the neck would lift the whole body onto its toes.
 pub fn eye_of(body: Stance, leans: number, bow: Vector3, aims: number) -> CFrame {
@@ -248,7 +245,7 @@ pub fn eye_of(body: Stance, leans: number, bow: Vector3, aims: number) -> CFrame
     let lowers = stoops(near, aims) * (1 - math.min(near.body.prone * 3, 1))
     let speed = flat_speed(near)
     let turns_off = if body.how.by_hand { math.max(near.body.aside(), eased(-math.cos(near.body.way()))) } else { 0 }
-    let lower = (if body.how.by_hand { AIMS_LOW * aims } else { 0 } + RUNS_LOW * smooth(1.5, 4, speed) + STEPS_LOW * turns_off * smooth(0.3, 1.2, speed) * (1 - run_share(speed))) * (1 - eased(near.body.crouch))
+    let lower = (RUNS_LOW * smooth(1.5, 4, speed) + STEPS_LOW * turns_off * smooth(0.3, 1.2, speed) * (1 - run_share(speed))) * (1 - eased(near.body.crouch))
     let rises = |speed: number| rise_at(near.body.stride + body.ahead, speed, near.body.aside())
 
     -- A walker is highest where a runner is lowest: who goes over from the one to the other does it in a while.
@@ -465,7 +462,7 @@ let SITS_AHEAD = 0.45
 let ON_HEEL = 0.2
 
 -- How high the joint of a knee is that lies on the ground, in studs: 7 centimetres, with a pad under it.
-pub let KNEE_LIES = 0.25
+let KNEE_LIES = 0.25
 
 -- How far ahead of an ankle the hip has to be for the knee between them to come down to `low`.
 fn knee_reaches(hip: number, ankle: number, low: number) -> number {
@@ -853,7 +850,7 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
 let GIVES_WAY = 0.4
 
 -- A knee turned about the line from hip to ankle until it is no lower than `low`.
-pub fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector3 {
+fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector3 {
     if knee.Y >= low {
         return knee
     }
@@ -1171,9 +1168,11 @@ struct ByHand {
     -- The speed that says which movement it is, in metres a second: from one to another it takes a moment.
     speed: number = 0
 
-    -- How much of him goes, 0 to 1, against staying where he is; which way against the hips, in radians.
+    -- How much of him goes, 0 to 1, against staying where he is; which way against the hips, in radians; and for how many
+    -- seconds he has been there, by his own time.
     goes: number = 0
     way: number = 0
+    seconds: number = 0
 
     -- How many strides its steps are ahead of the body's count, as `Feet.ahead`.
     ahead: number = 0
@@ -1829,12 +1828,6 @@ let SETS_OFF_IN = 0.28
 let TWISTS = [0, 0.35, 0.8, 0.9, 1, 0.8, 1, 1, 1, 0.8, 1, 1, 1]
 let NODS = [0, 0.12, 0.4, 0.7, 1, 0.5, 0.9, 1, 1, 0.5, 0.9, 1, 1]
 
--- How far along he is in what he does while he stays where he is, in seconds: the same on every screen and where a bullet
--- is judged. Who stands somewhere else is somewhere else in it, so no two of them breathe together.
-pub fn own_time(body: Stance) -> number {
-    body.near.since.age() + (body.feet.X + body.feet.Z * 1.7) * 0.35
-}
-
 -- Whole movements made by hand for all that somebody does on his feet or his knee. The rules go on beneath: they say where
 -- he is, where his eye is and where the rifle points, and have him when his hands are busy, when he is hurt and climbs.
 fn act_by_hand(figure: Drawn, body: Stance, dt: number) {
@@ -1866,19 +1859,22 @@ fn act_by_hand(figure: Drawn, body: Stance, dt: number) {
         mine.speed = if mine.goes < 0.1 or first { speed } else { mine.speed + math.clamp(speed - mine.speed, -GOES_ALONG * dt, GOES_ALONG * dt) }
     }
 
+    -- Each by his own time: no two of them breathe together.
+    mine.seconds = if first { (body.feet.X * 1.7 + body.feet.Z * 2.9) % 60 } else { mine.seconds + dt }
+
     let off = feet.ahead - mine.ahead
     let off = off - math.round(off)
     mine.ahead += if mine.goes < 0.1 or first { off } else { math.clamp(off, -CATCHES_UP * dt, CATCHES_UP * dt) }
     let aims = eased(math.clamp(figure.hold.carry.at.X, 0, 1))
 
-    let does = Does(aims: aims, crouch: eased(near.body.crouch), goes: goes, speed: mine.speed, way: mine.way, stride: near.body.stride + mine.ahead, seconds: own_time(body))
+    let does = Does(aims: aims, crouch: eased(near.body.crouch), goes: goes, speed: mine.speed, way: mine.way, stride: near.body.stride + mine.ahead, seconds: mine.seconds)
     var held = held_at(does)
 
     -- Strides take longer the slower he gets, and who brakes would hang in the air for it: his foot comes down all the sooner.
     let brakes = speed > 0.5 and -feet.way.Unit.Dot(feet.gains) / METRE > BRAKES
     let in_air = |begins: number| (does.stride - begins) % 1 > held.down
 
-    if brakes and in_air(0) and in_air(0.5) {
+    if brakes and in_air(held.left) and in_air(held.right) {
         let sooner = math.max(LANDS_SOONER - speed / body.how.walking.stride(near.body), 0) * dt
         mine.ahead += sooner
         feet.ahead += sooner
@@ -1886,59 +1882,10 @@ fn act_by_hand(figure: Drawn, body: Stance, dt: number) {
         held = held_at(does)
     }
 
-    let (made, whole, shifts) = bodied(near, held, goes, aims, feet.hips, Vector3(body.feet.X, figure.height, body.feet.Z), goals.head.Position, goals.gun, (if speed > 0 { feet.way.Unit } else { Vector3.zero }) * body.how.walking.stride(near.body) * goes)
-    let tips = mine.tips.at * (eased(mine.arms) * (1 - aims))
-    let whole = tipped(whole, tips, hips, true)
-    let share = eased(mine.legs)
-    let steps = share * goes
-    let arms = share * eased(mine.arms)
-    feet.by_hand = steps
-
-    let joints = over(pose.joints, whole, Vector3.zero, steps, arms, 1, share, share)
-    let level = Vector3(shifts.X, 0, shifts.Z)
-
-    for (at, foot, stood, begins) in [(14, feet.left, mine.left, 0.0), (18, feet.right, mine.right, 0.5)] {
-        plant(joints, pose.joints, made, at, foot, stood, level + Vector3(0, foot.print.Y - figure.height, 0), (does.stride - begins) % 1 / held.down, steps, dt)
-    }
-
-    put_on(pose, joints, whole, arms)
-}
-
--- No movement whose stride is shorter is made to fit another, in metres; and a step gets that much longer at most.
-let SHORTEST = 0.3
-let LONGER = 1.5
-
--- The legs of a movement, made to fit how fast and which way he goes: what a foot goes along the movement's own way `made_for`
--- it goes along `there` instead, which is as long as his steps are longer than those. `under` is where his feet are on average.
-fn stepped(made: [CFrame], under: Vector3, made_for: Vector3, there: Vector3, much: number) {
-    let there = if there.Magnitude > LONGER { there.Unit * LONGER } else { there }
-
-    for at in [14, 18] {
-        let by = (there - made_for) * ((made[at + 2].Position - under).Dot(made_for) * much)
-        let hip = made[at].Position
-        let (knee, ankle) = bent(hip, made[at + 2].Position + by, THIGH, SHIN, made[at + 1].Position - hip + made[at].LookVector * 0.02)
-        let moved = ankle - made[at + 2].Position
-        made[at] = limb(hip, hip - knee, made[at].RightVector)
-        made[at + 1] = limb(knee, knee - ankle, made[at + 1].RightVector)
-        made[at + 2] += moved
-        made[at + 3] += moved
-    }
-}
-
--- The joints of somebody in the middle of a movement: as it was made, bent to where he looks, and how far the whole of him was
--- moved for that. `hips` is which way his hips point, `head` where the head is and `aimed` where the rifle is at the eye.
--- `stride` is how far he goes in two steps.
-pub fn bodied(near: Person, held: Held, goes: number, aims: number, hips: number, feet: Vector3, head: Vector3, aimed: CFrame, stride: Vector3) -> ([CFrame], [CFrame], Vector3) {
     -- Who stands has his feet turned out from the look, and the movement has that in it already.
-    let turn = hips - HIPS * (1 - goes)
-    let place = CFrame.Angles(0, turn, 0) + feet
+    let turn = feet.hips - HIPS * (1 - goes)
+    let place = CFrame.Angles(0, turn, 0) + Vector3(body.feet.X, figure.height, body.feet.Z)
     let made = Made(numbers: held.numbers, down: held.down).placed(place)
-    let steps = place.VectorToWorldSpace(held.goes)
-
-    if goes > 0.01 and steps.Magnitude > SHORTEST {
-        stepped(made, place * (held.under * METRE), steps.Unit, stride / METRE / goes / steps.Magnitude, goes)
-    }
-
     let looks = shorter_way(near.body.yaw - turn)
     let across = CFrame.Angles(0, near.body.yaw, 0)
     let bends = |i: int| across * CFrame.Angles(near.body.pitch * NODS[i], 0, 0) * across.Inverse() * CFrame.Angles(0, looks * TWISTS[i], 0)
@@ -1953,14 +1900,14 @@ pub fn bodied(near: Person, held: Held, goes: number, aims: number, hips: number
     }
 
     let drifts = (made[5].Position - place.Position - Vector3(0, held.high * METRE, 0)) * Vector3(1, 1 - goes, 1)
-    let shifts = head + drifts - whole[5].Position
+    let shifts = goals.head.Position + drifts - whole[5].Position
     let whole = whole.map(|joint| joint + shifts)
 
     -- Low, the rifle is where the movement has it. At the eye it is where he aims it, and sways with him.
     let was_gun = gun_of(made)
     let low = bends(3).Rotation * was_gun.Rotation + whole[3] * made[3].PointToObjectSpace(was_gun.Position)
     let sways = CFrame.identity.Lerp(place.Rotation.Inverse() * was_gun.Rotation, aims)
-    let gun = low.Lerp(aimed * sways + drifts, aims)
+    let gun = low.Lerp(goals.gun * sways + drifts, aims)
 
     for (at, hand) in [(7, gun * was_gun.ToObjectSpace(made[9])), (11, hand_at(gun))] {
         let shoulder = whole[at].Position
@@ -1976,7 +1923,21 @@ pub fn bodied(near: Person, held: Held, goes: number, aims: number, hips: number
         whole.push(made[i] + shifts)
     }
 
-    (made, whole, shifts)
+    let tips = mine.tips.at * (eased(mine.arms) * (1 - aims))
+    let whole = tipped(whole, tips, hips, true)
+    let share = eased(mine.legs)
+    let steps = share * goes
+    let arms = share * eased(mine.arms)
+    feet.by_hand = steps
+
+    let joints = over(pose.joints, whole, Vector3.zero, steps, arms, 1, share, share)
+    let level = Vector3(shifts.X, 0, shifts.Z)
+
+    for (at, foot, stood, begins) in [(14, feet.left, mine.left, held.left), (18, feet.right, mine.right, held.right)] {
+        plant(joints, pose.joints, made, at, foot, stood, level + Vector3(0, foot.print.Y - place.Y, 0), (does.stride - begins) % 1 / held.down, steps, dt)
+    }
+
+    put_on(pose, joints, whole, arms)
 }
 
 -- A leg ends where its foot is, on this ground. While it carries, that stays the same place. `t` is how much of its time on
@@ -2015,7 +1976,6 @@ fn plant(joints: [CFrame], was: [CFrame], made: [CFrame], at: int, foot: Foot, s
     let ankle = if stays { Vector3(lands.X, ankle.Y, lands.Z) } else { ankle }
     let right = joints[at].RightVector + knee.RightVector
     let (bends, ends) = bent(hip, ankle, THIGH, SHIN, right.Cross(ankle - hip))
-    let bends = over_ground(bends, hip, ends, foot.print.Y + KNEE_LIES)
     let toe = joints[at + 2].PointToObjectSpace(joints[at + 3].Position)
     joints[at] = limb(hip, hip - bends, joints[at].RightVector)
     joints[at + 1] = limb(bends, bends - ends, knee.RightVector)
