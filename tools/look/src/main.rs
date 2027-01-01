@@ -11,6 +11,10 @@
 //!     look beside <folder of ours> <folder of Roblox's> <out.jpg>
 //!
 //! lays the pictures of the same names beside each other (`beside.rs`).
+//!
+//!     look live <files> <folder of the game> <wide> <high> <luau> <what it is called with>...
+//!
+//! opens a window in which somebody plays it (`live.rs`, `tools/window.py`).
 
 mod bent;
 mod beside;
@@ -18,10 +22,14 @@ mod clock;
 mod draw;
 mod fit;
 mod flies;
+mod hears;
 mod height;
 mod hidden;
+mod live;
 mod measured;
 mod mirror;
+mod over;
+mod pack;
 mod ribbons;
 mod scene;
 mod shapes;
@@ -41,7 +49,17 @@ use std::time::Instant;
 use words::Words;
 
 fn main() {
-    if let Err(why) = run() {
+    let packed = match pack::unpacked() {
+        Ok(None) => None,
+        Ok(Some(folder)) => Some(live::packed(&folder)),
+        Err(why) => Some(Err(why)),
+    };
+    let done = match packed {
+        // Whoever started it by a click sees no console.
+        Some(done) => done.inspect_err(|why| live::tell(why)),
+        None => run(),
+    };
+    if let Err(why) = done {
         eprintln!("{why}");
         std::process::exit(1);
     }
@@ -99,6 +117,9 @@ fn run() -> Result<(), String> {
         && what == "beside"
     {
         return beside::beside(ours, real, out);
+    }
+    if args.first().is_some_and(|what| what == "live") {
+        return live::live(&args[1..]);
     }
     let [files, record, out, size @ ..] = &args[..] else {
         return Err(

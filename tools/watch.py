@@ -105,6 +105,15 @@ TELLS = [
 ]
 
 
+# For a window (`live.luau`): before each frame of the player's what the hands did, and after it what there is to see.
+LIVE = ["""			if S.feel == nil then
+				require("./watch-hands")(S, S.sides)
+				S.feel, S.shows = require("./watch-live")(S, S.sides, S.hands_do)
+			end
+			S.feel()
+""", "\t\t\tS.shows()\n"]
+
+
 # For `timed.py`: which function each thread began with.
 TIMED = """S.began = setmetatable({}, { __mode = "k" })
 function S.born(f)
@@ -216,6 +225,11 @@ def luau(args):
     put("task.luau", "os.clock() - started < 240", "os.clock() - started < 7200")
     # What the compiler asks of this Luau, which is the quickest way for a test, or machine code for all of it.
     ways = [] if timed else args[:-1] or ["--codegen"]
+    if os.environ.get("WATCH_LIVE"):
+        # Only for `--tries`: `window.py` starts a game in its window by itself. Somebody presses a key, and looks on.
+        hands = [""] * 100 + ["k E 1\tm 10 0", "k E 0"] + [""] * 2000
+        with open(os.environ["WATCH_RECORD"], "w") as record:
+            sys.exit(subprocess.run([real, *ways, args[-1]], input="\n".join(hands) + "\n", stderr=record, text=True).returncode)
     run = subprocess.Popen([real, *ways, args[-1]], stdout=subprocess.PIPE, text=True, errors="replace")
     places = set()
     with open(os.environ["WATCH_RECORD"], "w") as record:
@@ -311,6 +325,16 @@ return S
         shutil.copy(os.path.join(HERE, "hands.luau"), "watch-hands.luau")
         put("server.luau", "\t\t\tS.sides.frame()\n",
             '\t\t\tS.watch_hands = S.watch_hands or require("./watch-hands")(S, S.sides)\n\t\t\tS.watch_hands()\n\t\t\tS.sides.frame()\n')
+    if live := os.environ.get("WATCH_LIVE"):
+        # Somebody plays it in a window (`window.py`), as wide and high as it says.
+        put("seen.luau", "local EVERY = 6 --", "local EVERY = 1 --")
+        for name in ("hands", "live"):
+            shutil.copy(os.path.join(HERE, name + ".luau"), f"watch-{name}.luau")
+        with open("watch-size.luau", "w") as f:
+            f.write("return { 1280, 720 }\n")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.machine = { screen = require("./watch-size") }\n')
+        put("server.luau", "\t\t\tS.sides.frame()\n", LIVE[0] + "\t\t\tS.sides.frame()\n")
+        put("server.luau", "\t\t\tS.watch()\n", "\t\t\tS.watch()\n" + LIVE[1])
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -319,7 +343,7 @@ return S
 
 # Each way of watching, by what `change` reads.
 WAYS = {
-    "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".",
+    "": "", "WATCH_BY": "timed.luau", "WATCH_WALLS": "1", "WATCH_STILL": "1", "WATCH_HANDS": ".", "WATCH_LIVE": "1",
     "WATCH_ALONE": '{"name": "Lamp", "which": 1, "count": 1, "from": 0}',
     "WATCH_JOB": '{"eye": "local function eye(_, CFrame) return CFrame.new(0, 5, 0) end", "from": "from here on", "bare": true, "looks": [0.5]}',
 }
@@ -358,7 +382,7 @@ def tries():
             record = folder + ".seen"
             said = play_it(folder, record)
             seen = open(record, errors="replace").read().split("\n") if os.path.exists(record) else []
-        words = "\n".join(line for line in seen if line.startswith("W\t"))
+        words = "\n".join(line for line in seen if line.startswith(("W\t", "G\t")))
         wants = {
             "it plays to its end": "ok    watched" in said,
             "nothing stops while it is written down": not any(line.startswith("!") for line in seen),
@@ -370,7 +394,7 @@ def tries():
                 wants[what] = any(line.startswith(sign + "\t") for line in seen)
             wants["the sign on the lamp"] = "a sign" in words
             wants["the screen, where one looks through the player's eyes"] = ("jumps: " in words) == (way not in ("WATCH_ALONE", "WATCH_JOB"))
-            wants["a key"] = way != "WATCH_HANDS" or "jumps: 1" in words
+            wants["a key"] = way not in ("WATCH_HANDS", "WATCH_LIVE") or "jumps: 1" in words
         for what, there in wants.items():
             if not there:
                 wrong.append(f"{way or 'a film'}: {what}? No.")
@@ -431,7 +455,7 @@ def hands(job, skip):
     return "".join(f"    {line}\n" for line in lines)
 
 
-def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
+def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None, mouse=False):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
     copy_game(game, folder, private=private)
@@ -439,8 +463,8 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
         if name.endswith(".rivet"):
             path = os.path.join(folder, name)
             code = without_tests(open(path).read())
-            # The stand-in has no mouse.
-            open(path, "w").write(code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
+            # Nobody moves the mouse of a game that is only watched.
+            open(path, "w").write(code if mouse else code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
     if play:
         code = without_tests(open(play).read())
         open(os.path.join(folder, "watched_play.rivet"), "w").write(code)
@@ -503,9 +527,11 @@ def play_it(folder, record):
         "~/.cache/rivet-luau/*/build/luau")))), None) or sys.exit('no Luau: run eval "$(sh tools/build-luau.sh)" first')
     env["WATCH_RECORD"] = record
     stand = os.path.join(CACHE, "luau")
-    with open(stand, "w") as f:
+    # Written beside it and moved there: a program that is being written can't be started, and another film may start it just now.
+    with open(f"{stand}-{os.getpid()}", "w") as f:
         f.write(f'#!/bin/sh\nexec {sys.executable} {os.path.abspath(__file__)} --as-luau "$@"\n')
-    os.chmod(stand, 0o755)
+    os.chmod(f.name, 0o755)
+    os.replace(f.name, stand)
     env["RIVET_LUAU"] = stand
     rivet = os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet")
     if not os.path.exists(rivet):

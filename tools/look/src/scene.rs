@@ -201,6 +201,13 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Goes on by what the recorder wrote.
+    pub fn hear(&mut self, text: &str) {
+        for line in text.lines() {
+            read_line(line, self);
+        }
+    }
+
     pub fn number(&self, name: &str, usual: f32) -> f32 {
         self.light
             .get(name)

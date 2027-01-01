@@ -90,6 +90,18 @@ impl Words {
         }))
     }
 
+    /// A page for the graphics card, so many times as large as it says, and moved by less than a dot: how wide and high it is,
+    /// and its dots, each color with its share of them.
+    pub fn page(&self, svg: &str, larger: f32, by: [f32; 2]) -> Option<(u32, u32, Vec<u8>)> {
+        let tree = usvg::Tree::from_str(svg, &self.with).ok()?;
+        let size = tree.size();
+        let [wide, high] = [size.width(), size.height()].map(|n| (n * larger).ceil() as u32 + 1);
+        let mut own = tiny_skia::Pixmap::new(wide, high)?;
+        let put = tiny_skia::Transform::from_scale(larger, larger).post_translate(by[0], by[1]);
+        resvg::render(&tree, put, &mut own.as_mut());
+        Some((wide, high, own.take()))
+    }
+
     /// Lays one page of words over a picture of the same size.
     pub fn write(&self, picture: &mut RgbaImage, svg: &str) -> Result<(), String> {
         let mut page = Page {

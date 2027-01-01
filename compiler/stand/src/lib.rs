@@ -737,6 +737,29 @@ unsafe extern "C-unwind" fn own_weak(l: State) -> c_int {
     unsafe { marked(l, 8) }
 }
 
+/// `rivet_native.swap(text)`: says `text` and gives the next line that comes in, or nothing once nobody is there any more.
+/// For a game that somebody plays in a window (`tools/window.py`): what is seen goes out after each frame, and what the hands
+/// did comes in. It speaks where errors do, since what the game prints waits in Luau's own output until that is full.
+unsafe extern "C-unwind" fn swap(l: State) -> c_int {
+    unsafe {
+        use std::io::{BufRead, Write};
+        let mut long = 0;
+        let text = lua_tolstring(l, 1, &mut long);
+        let said = match text.is_null() {
+            true => Ok(()),
+            false => std::io::stderr().write_all(std::slice::from_raw_parts(text.cast(), long)),
+        };
+        let mut line = String::new();
+        let got = said.and_then(|()| std::io::stdin().lock().read_line(&mut line));
+        if matches!(got, Ok(n) if n > 0) {
+            lua_pushlstring(l, line.as_ptr().cast(), line.trim_end().len());
+        } else {
+            lua_pushnil(l);
+        }
+    }
+    1
+}
+
 /// Puts `rivet_native` into the globals. Luau's command-line program calls it
 /// before a script runs (`tools/build-luau.sh`).
 ///
@@ -766,6 +789,7 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"for_the_world", for_the_world),
         (c"own_weak", own_weak),
         (c"dice", dice::dice),
+        (c"swap", swap),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {

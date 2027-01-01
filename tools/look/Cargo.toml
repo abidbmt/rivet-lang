@@ -4,17 +4,25 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+# Each of these, and all that they bring, is free also in something that is sold, if its license goes along: MIT or Apache-2.0, and
+# eight of BSD, Zlib, ISC or CC0. Ask `cargo metadata` for them before one more comes in.
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
+flate2 = "1"
 glam = { version = "0.30", features = ["bytemuck"] }
 gltf = { version = "1", default-features = false, features = ["import", "names", "utils"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 pollster = "0.4"
 resvg = { version = "0.45", default-features = false, features = ["text"] }
 wgpu = { version = "26", default-features = false, features = ["noop", "vulkan", "wgsl"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+cpal = { version = "0.18", default-features = false }
 
 [profile.release]
 debug = false
+strip = true
 
 [profile.dev]
 opt-level = 2

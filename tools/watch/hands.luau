@@ -78,6 +78,8 @@ return function(S, sides)
 		end)
 	end
 
+	S.hands_do = { key = key, moved = moved }
+
 	-- Before each frame of the player's.
 	return function(): ()
 		local side = sides.all[1]
