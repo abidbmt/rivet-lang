@@ -441,12 +441,12 @@ fn left_of(far: f32) -> f32 {
   return exp(-W.tune[2].x * d * d * far);
 }
 
-// How much of a metal's shine the sun gives beside what `EnvironmentSpecularScale` lets through: the more, the farther the thing
-// leans from the middle between sun and eye, and next to none in the glint itself. Read off the road's gravel, which has some metal in
-// its picture, in six pictures toward the sun and away from it. By how the ground lies, not by its bumps. Matter that is no metal
-// doesn't have it: the depot got worse.
+// How much of a metal's shine a light gives beside what `EnvironmentSpecularScale` lets through: the more, the farther the thing
+// leans from the middle between light and eye, and next to none in the glint itself. Read off the road's gravel, which has some metal
+// in its picture, in six pictures toward the sun and away from it. By how the ground lies, not by its bumps. Matter that is no metal
+// doesn't have it: the depot got worse. A lamp gives about twice as much of it as the sun, read off the crypt's people and shields.
 fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
-  return min(1.5 * pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9) + 0.06, 1.0);
+  return pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9);
 }
 
 // Things far away get plain light in place of the sky's: read off the F-16's sea and land, 9,000 studs and more below it, which
@@ -486,9 +486,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Under the open sky each of the three colors is the larger one of the two.
   var light = mix(W.inside.rgb * W.tune[0].y, max(W.inside.rgb, W.outside.rgb) * W.tune[0].z, held);
   let off = smoothstep(PLAIN.x, PLAIN.y, length(W.eye.xyz - w));
+  // The game's own even light falls on metal as on all else. Of the sky's it loses what it mirrors: read off the road's gravel in the
+  // shade of a car, which was a fifth too dark and too blue while it lost both.
   // Leaves and grass keep all of the game's even light and lose 0.3 of the sky's, whatever its `EnvironmentSpecularScale` is: read off
   // the evening's grass in the shade (0.82), and right for the farm's (0.5).
-  let kept_ = select(1.0, 1.0 - 0.3 * metals, leafy);
+  let kept_ = select(1.0 - metal, 1.0 - 0.3 * metals, leafy);
   light = light * mix(1.0, PLAINER, off * W.more.z) + kept_ * sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * (1.0 - off);
   let near = touched(w, up);
   light *= near;
@@ -504,7 +506,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
-  var c = select(matt, base, leafy) * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
+  var c = base * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
   c += mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
@@ -536,7 +538,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let hazed = select(0.0, 1.0 - left_of(length(W.eye.xyz - w)), leafy && W.air.w > 0.0);
     let got = W.tune[0].x * nl * sun_seen(w) * (1.0 + LEAF_FAR * hazed);
     by_sun = true;
-    let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
+    let own = select(metals * mix(W.more.w, 1.0, 0.8 * beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
     let leaf_shines = select(1.0, LEAF_SHINE.x + LEAF_SHINE.y * (1.0 - dot(v, normalize(v + W.way.xyz))), leafy);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
@@ -562,7 +564,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (fall <= 0.001) { continue; }
     let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
     // What a metal shines goes by the same rule as in the sun.
-    let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, way)), metal, leafy);
+    let own = select(metals * mix(W.more.w, 1.0, min(1.5 * beside_glint(up, v, way) + 0.06, 1.0)), metal, leafy);
     c += got * (matt + sparkle(n, v, way, shine, mix(vec3f(0.04), base, own)) * by_lamp * W.tune[1].w * W.tune[3].w);
   }
   return c;
