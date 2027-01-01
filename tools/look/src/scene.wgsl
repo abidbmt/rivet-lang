@@ -451,12 +451,13 @@ fn beside_glint(up: vec3f, v: vec3f, l: vec3f) -> f32 {
   return pow(1.0 - clamp(dot(up, normalize(v + l)), 0.0, 1.0), 2.9);
 }
 
-// Things far away get plain light in place of the sky's: read off the F-16's sea and land, 9,000 studs and more below it, which
-// were too blue in ours, while the jet beside the eye was right. Where it begins nobody has measured: the road's hills, up to
-// 3,000 studs off, still have the sky's. The game's own fog is 8 of 100 thicker there, too: nearer than that, the evening and
-// the road get worse with it. A game that takes no light from its sky has none to lose: card 25.
+// Things very far away get plainer light than the sky's: about a third of its matt light and a fifth more of the game's own. They
+// mirror its even light and a little of a pale one, as the roughest things do, and none of the sky's picture. Fitted to the
+// F-16's sea and islands, 7,000 studs and more away, by drawing them over and over with other numbers, once their fog was right:
+// 0.547 to 0.417 %. Where it begins nobody has measured: the road's hills, up to 3,000 studs off, still have the sky's.
 const PLAIN = vec2f(3000.0, 6000.0);
-const PLAINER = 1.35;
+const PLAINER = vec3f(1.225, 0.35, 1.05); // how much of the game's even light, of the sky's and of the sun's
+const PALE = vec3f(0.027, 0.175, 1.4); // how much of the sky it mirrors, of the pale light where one looks along it, and how light that is
 
 var<private> cut: bool = false; // whether this dot belongs to leaves, whose rims have five steps (`fs_leafy`)
 var<private> leafy: bool = false; // whether this dot wears a picture with holes, such as leaves, grass and stains
@@ -466,8 +467,8 @@ var<private> of_ours: bool = false; // whether this dot is of a material of our 
 const LEAF_MATT = 1.15;
 const LEAF_SHINE = vec2f(0.77, 0.22);
 // What air lies before leaves takes less of their sunlight than of everything else: read off 7,500 pieces of the farm's far trees
-// between 350 and 2,500 studs, whichever way they face, and seen in its hedges and its near trees too. The same kind of far trees on
-// the road and in the evening, which have no `Atmosphere`, have nothing of it at the same distances. Nobody knows why it is so.
+// between 350 and 2,500 studs, whichever way they face, and seen in its hedges and its near trees too. A game's own fog seems to do
+// the same: with it the road's far trees are nearer to Roblox's (0.964 to 0.960 %). Nobody knows why it is so.
 const LEAF_FAR = 0.55;
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
 const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
@@ -494,7 +495,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves and grass keep all of the game's even light and lose 0.3 of the sky's, whatever its `EnvironmentSpecularScale` is: read off
   // the evening's grass in the shade (0.82), and right for the farm's (0.5).
   let kept_ = select(1.0 - metal, 1.0 - 0.3 * metals, leafy);
-  light = light * mix(1.0, PLAINER, off * W.more.z) + kept_ * sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * (1.0 - off);
+  let pale = light * PALE.z;
+  light = light * mix(1.0, PLAINER.x, off * W.more.z)
+    + kept_ * sky_on(n) * W.tune[0].w * W.more.z * held * W.reach.z * mix(1.0, PLAINER.y, off);
   let near = touched(w, up);
   light *= near;
 
@@ -509,8 +512,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
-  var c = base * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
-  c += mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.more.w * held * W.reach.z;
+  var c = base * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w * (1.0 - off));
+  let in_it = mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.reach.z;
+  c += mix(in_it, PALE.x * sky_on(turned) + PALE.y * pow(1.0 - nv, 5.0) * pale, off) * W.more.w * held;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
@@ -538,8 +542,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     // matt white cards, the other off the depot's floor and the road's.
     let white = vec3f(dot(W.sun.rgb, vec3f(1.0 / 3.0)));
     let shines = mix(W.sun.rgb, white, W.more.z);
-    let hazed = select(0.0, 1.0 - left_of(length(W.eye.xyz - w)), leafy && W.air.w > 0.0);
-    let got = W.tune[0].x * nl * sun_seen(w) * (1.0 + LEAF_FAR * hazed);
+    let away_ = length(W.eye.xyz - w);
+    let hazed = select(0.0, select(fogged(away_), 1.0 - left_of(away_), W.air.w > 0.0), leafy);
+    let got = W.tune[0].x * nl * sun_seen(w) * (1.0 + LEAF_FAR * hazed) * mix(1.0, PLAINER.z, off);
     by_sun = true;
     let own = select(metals * mix(W.more.w, 1.0, 0.8 * beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
@@ -579,13 +584,15 @@ fn through_air(c: vec3f, far: f32, way: vec3f) -> vec3f {
     let left = left_of(far);
     return mix(air_light(way, left), c, left);
   }
-  return mix(c, W.fog.rgb, fogged(far));
+  return mix(c, 0.975 * W.fog.rgb, fogged(far));
 }
 
-// How much of what lies so far is hidden in a game's own fog, which there is only without an `Atmosphere`.
+// How much of what lies so far is hidden in a game's own fog, which there is only without an `Atmosphere`. Read off card 39, and the
+// F-16's sea wants the same. From 100,000 studs on all is hidden, though that game's `FogEnd` is 121,429. Its color comes out 2.5 of
+// 100 darker than `FogColor`, on the card as over the sea.
 fn fogged(far: f32) -> f32 {
-  let deep = clamp((far - W.reach.x) / max(W.reach.y - W.reach.x, 1.0), 0.0, 1.0);
-  return min(mix(1.0, 1.08, smoothstep(PLAIN.x, PLAIN.y, far)) * deep / (0.711 + 0.289 * deep), 1.0);
+  let deep = clamp((far - W.reach.x) / max(min(W.reach.y, 1e5) - W.reach.x, 1.0), 0.0, 1.0);
+  return deep / (0.784 + 0.216 * deep);
 }
 
 struct Grain { color: vec3f, bump: vec3f, rough: f32 };
