@@ -279,9 +279,13 @@ return function(S, sides)
 		return up.class.name == "Part" and (up.props.Shape == nil or up.props.Shape.Name == "Block") and mesh_under(up) == nil
 	end
 
+	local function is_mark(r): boolean
+		return r.class.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent])
+	end
 	-- A mark lies flat on its block, which itself often isn't seen.
 	local function mark(i, r): boolean
 		local up = rec[r.parent]
+		up.marked = true
 		local picture = string.match(tostring(r.props.Texture or r.props.TextureContent or r.props.ColorMapContent or ""), "%d+$")
 		local clear = 1 - (1 - (r.props.Transparency or 0)) * (1 - (r.props.LocalTransparencyModifier or 0))
 		if picture == nil or clear >= 0.99 then
@@ -498,6 +502,7 @@ return function(S, sides)
 	-- looked at each time is marked `quiet`, and is gone past until something in it changes. `watch.py` has the stand-in tell of
 	-- each change (`S.stir`) and of each thing that comes or goes (`S.moves_to`).
 	local stirred, left = {}, {}
+	local marks_stirred = {} -- a mark lies still until it changes, or the block that it is on
 	local screen_stirred = true
 	local function on_screen(r): boolean
 		return r.class.is.GuiBase2d or r.class.is.UIBase or r.class.name == "GuiService" or r.class.name == "Folder"
@@ -522,9 +527,18 @@ return function(S, sides)
 			r.dresses.skin_as = nil
 		end
 		local i = r.met
+		if r.marked then
+			for _, k in r.kids do
+				if rec[k].class.name == "Decal" then
+					table.insert(marks_stirred, k)
+				end
+			end
+		end
 		if i == nil then
 			screen_stirred = screen_stirred or on_screen(r)
 			return
+		elseif r.class.name == "Decal" then
+			table.insert(marks_stirred, i)
 		elseif was[i] ~= nil and r.quiet then
 			stirred[i] = true
 		else
@@ -582,8 +596,7 @@ return function(S, sides)
 					local q = base.Position
 					say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0", if without_its_fire(i) then "1" else "0")
 				end
-			elseif c.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent]) then
-				quiet = false
+			elseif is_mark(r) then
 				if not mark(i, r) then
 					gone(i)
 				end
@@ -665,6 +678,13 @@ return function(S, sides)
 				gone(i)
 			end
 		end
+		for _, i in marks_stirred do
+			local r = rec[i]
+			if r ~= nil and r.quiet and not (is_mark(r) and mark(i, r)) then
+				gone(i)
+			end
+		end
+		table.clear(marks_stirred)
 		walk(rec[top])
 	end
 
