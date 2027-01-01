@@ -52,6 +52,8 @@ struct Play {
     luau: Vec<String>,
     /// Where it says afterwards how fast it ran.
     times: String,
+    /// Where what the game prints goes. What somebody keeps with U stands in it (`tools/here.py`).
+    said: String,
 }
 
 pub fn live(args: &[String]) -> Result<(), String> {
@@ -67,6 +69,7 @@ pub fn live(args: &[String]) -> Result<(), String> {
         whole: std::env::var_os("LOOK_WHOLE").is_some(),
         luau: luau.to_vec(),
         times: format!("{folder}/times.txt"),
+        said: format!("{folder}/said.txt"),
     };
     if let Ok(hands) = std::env::var("LOOK_HANDS") {
         return tried(play, &hands);
@@ -90,6 +93,7 @@ pub fn packed(folder: &Path) -> Result<(), String> {
     // The files of the game are named from here on.
     std::env::set_current_dir(folder).map_err(|e| e.to_string())?;
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
+    let beside = |name| own.with_extension(name).to_string_lossy().into_owned();
     let play = Play {
         name: name.into(),
         files: at("files.txt"),
@@ -100,10 +104,8 @@ pub fn packed(folder: &Path) -> Result<(), String> {
         ],
         whole: size.len() < 2,
         luau,
-        times: own
-            .with_extension("times.txt")
-            .to_string_lossy()
-            .into_owned(),
+        times: beside("times.txt"),
+        said: beside("said.txt"),
     };
     if let Ok(hands) = std::env::var("LOOK_HANDS") {
         return tried(play, &hands);
@@ -258,7 +260,7 @@ fn start(play: &Play) -> Result<(Child, ChildStdin, ChildStderr), String> {
     let at = |name: &str| format!("{}/{name}", play.folder);
     let size = format!("return {{ {wide}, {high} }}\n");
     std::fs::write(at("watch-size.luau"), size).map_err(|e| format!("{}: {e}", play.folder))?;
-    let log = std::fs::File::create(at("said.txt")).map_err(|e| e.to_string())?;
+    let log = std::fs::File::create(&play.said).map_err(|e| format!("{}: {e}", play.said))?;
     let (program, rest) = play.luau.split_first().ok_or("no Luau to run it with")?;
     // Else the folder would be looked for from inside itself.
     let program = std::path::absolute(program).map_err(|e| e.to_string())?;
@@ -1018,9 +1020,27 @@ impl ApplicationHandler<Told> for App {
             }
             WindowEvent::Resized(size) => self.sized(size),
             WindowEvent::Focused(false) => self.free(),
-            WindowEvent::KeyboardInput { event, .. } if !event.repeat => {
+            WindowEvent::KeyboardInput { event, .. } => {
+                let down = event.state == ElementState::Pressed;
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    self.key(code, event.state == ElementState::Pressed);
+                    if !event.repeat {
+                        self.key(code, down);
+                    } else if let KeyCode::Backspace | KeyCode::ArrowLeft | KeyCode::ArrowRight =
+                        code
+                        && let Some(name) = name_of(code)
+                    {
+                        // Held down, it goes on in a line of text. Nothing else in a game hears a key twice.
+                        let events = &mut self.shared.hands.lock().unwrap().events;
+                        events.push(format!("e {name} 1"));
+                    }
+                }
+                // What stands on the key, for a line of text. The game's side takes it only where there is one.
+                if down && self.lets {
+                    let letters = event.text.iter().flat_map(|text| text.chars());
+                    let typed = letters
+                        .filter(|one| !one.is_control())
+                        .map(|one| format!("t {}", one as u32));
+                    self.shared.hands.lock().unwrap().events.extend(typed);
                 }
             }
             WindowEvent::CursorMoved { position, .. } if !self.wants => {

@@ -7553,6 +7553,7 @@ local function new_game()
 	r.props.PlaceVersion = 1
 	r.props.CreatorId = 999999999 -- never 0 on Roblox, and nobody who plays here
 	r.props.CreatorType = Enum.CreatorType.User
+	r.props.PrivateServerId, r.props.PrivateServerOwnerId = "", 0 -- as where anybody may come in (create.roblox.com/docs, `DataModel`, read 2027-01-01)
 	return game
 end
 local game = new_game()

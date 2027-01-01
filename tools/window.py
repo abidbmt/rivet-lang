@@ -13,9 +13,11 @@ it to nobody but who plays the game. Roblox's own pictures stay out, also where 
 plainer than in Roblox.
 
 It is no Roblox. What a game leaves to Roblox's physics stands still here: the farm leaves nothing to it, and its people, cases and
-bullets fall by its own code. What the test server doesn't know stops the game with a line that says so. In the window Escape gives
-the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. A file beside the program (`<name>.times.txt`)
-holds the same numbers for each second."""
+bullets fall by its own code. What the test server doesn't know ends only what asked for it, and the window says so. Who plays is the
+place's maker, so the farm takes their wishes (Enter), and U keeps what was wrong. The sliders (I) aren't in it. In the window Escape
+gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Two files lie beside the program:
+`<name>.times.txt` has the numbers of F2 for each second, and `<name>.said.txt` what the game said and what U kept, which
+`tools/here.py <file>` plays again."""
 import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,11 +43,19 @@ def prepared(args):
 
 def prepare(game, to, ping):
     """The game's folder and what the drawer needs of it, in `to`."""
-    import hear, look, watch
+    import hear, look, places, watch
 
     watch.CACHE = tempfile.mkdtemp(prefix="rivet-window-")
     try:
         folder = watch.copy_of(os.path.abspath(game), None, 360000, mouse=True)
+        # What goes wrong under somebody's own hands is kept when they press U, and `tools/here.py` plays it again with the code of
+        # the version that it names.
+        version = f"{os.path.basename(os.path.normpath(game))}-{places.pull_request('HEAD')}"
+        with open(os.path.join(folder, "watched.rivet")) as f:
+            code = f.read()
+        keeps = f'workspace.SetAttribute("KeepsMoments", true)\n    workspace.SetAttribute("Version", "{version}")\n    let ana ='
+        with open(os.path.join(folder, "watched.rivet"), "w") as f:
+            f.write(code.replace("let ana =", keeps, 1))
         luau = os.environ.get("RIVET_LUAU") or next(iter(sorted(glob.glob(os.path.expanduser("~/.cache/rivet-luau/*/build/luau")))), None)
         stand = os.path.join(watch.CACHE, "luau")
         with open(stand, "w") as f:
@@ -143,7 +153,11 @@ def tries():
             f.write('{"hum.wav": {"id": 100000001}}')
         luau = prepare(game, at, PING)
         whole(at)
-        hands = [""] * 60 + ["shot before\tk E 1", "k E 0", "m 40 0"] + [""] * 90 + ["shot after", ""]
+        hands = [""] * 60 + ["shot before\tk E 1", "k E 0", "m 40 0", "k T 1", "k T 0", ""]
+        # Two letters, the last one wrong, a third, and the key that jumps, which a line of text keeps for itself.
+        hands += ["t 104", "t 120", "k Backspace 1", "k Backspace 0", "t 233", "k E 1\tt 101", "k E 0", "k Return 1", "k Return 0"]
+        # Over the button, which the top bar moves down by 58, and beside it.
+        hands += ["p 350 178", "k MouseLeftButton 1", "k MouseLeftButton 0", "p 350 90", "k MouseLeftButton 1", "k MouseLeftButton 0"] + [""] * 80 + ["shot after", ""]
         open(os.path.join(at, "hands.txt"), "w").write("\n".join(hands) + "\n")
         size, program = ["640", "360"], look.program()
         subprocess.run([program, "live", "files.txt", "game", *size, luau, *WAYS, "./task1.luau"], cwd=at, check=True,
@@ -166,6 +180,12 @@ def tries():
         off = (abs(film - ours) > 0.05 * film.max()).any(axis=1).sum()
         if film.max() < 0.05 or off > 2:
             wrong.append(f"what one hears is as loud as {film.max():.2f} in a film and {ours.max():.2f} in the window, and {off} of {len(film)} tenths of a second differ")
+        with open(os.path.join(at, "game/said.txt"), encoding="utf-8") as f:
+            said = f.read()
+        if "wrote hée, true" not in said:
+            wrong.append("what was typed into the box came out as: " + "; ".join(line for line in said.split("\n") if "wrote" in line))
+        if (times := said.count("pressed")) != 1:
+            wrong.append(f"one click on a button was heard {times} times")
         if wrong:
             sys.exit("tools/window.py --tries:\n" + "\n".join(wrong))
 

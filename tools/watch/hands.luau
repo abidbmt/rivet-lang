@@ -38,10 +38,31 @@ return function(S, sides)
 		return if key == nil then nil else key.Name
 	end
 
+	-- `UserInputService` hears each key and button, whether an action has it or not. `taken`: a box for text had it.
+	local BUTTONS = { MouseLeftButton = "MouseButton1", MouseRightButton = "MouseButton2", MouseMiddleButton = "MouseButton3" }
+	local function told(side, name: string, down: boolean, taken: boolean): boolean
+		local s = rec[side.services.UserInputService].signals[if down then "InputBegan" else "InputEnded"]
+		if s == nil or #s["\0list"] == 0 then
+			return false
+		end
+		local button = BUTTONS[name]
+		local input = setmetatable({
+			Position = vector.zero, Delta = vector.zero,
+			UserInputType = S.Enum.UserInputType[button or "Keyboard"],
+			UserInputState = S.Enum.UserInputState[if down then "Begin" else "End"],
+			KeyCode = S.Enum.KeyCode[if button then "Unknown" else name],
+		}, { __type = "InputObject", rivet_own = true })
+		I.on(side, function()
+			s["\0now"](input, taken)
+			I.run_deferred()
+		end)
+		return true
+	end
+
 	-- A key goes down or up: each action that has it hears so, a walk by all the keys of its four that are down.
 	local function key(side, name: string, down: boolean)
 		held[name] = down or nil
-		local reads = false
+		local reads = told(side, name, down, false)
 		for _, one in bound(side) do
 			local by = one.by
 			local function far(plus, minus): number
@@ -78,7 +99,7 @@ return function(S, sides)
 		end)
 	end
 
-	S.hands_do = { key = key, moved = moved }
+	S.hands_do = { key = key, moved = moved, told = told }
 
 	-- Before each frame of the player's.
 	return function(): ()

@@ -16,6 +16,9 @@ client input struct Keys {
 
     @keys(.S, .ButtonB, touch: nil)
     back: bool
+
+    @keys(.T, .ButtonY, touch: nil)
+    write: bool
 }
 
 Part(Name: "Floor", Anchored: true, Size: Vector3(100, 1, 100), Parent: workspace)
@@ -38,8 +41,23 @@ client {
     let gui = await me.PlayerGui ?? return
     var jumps = 0
 
-    ScreenGui(Name: "Small", Parent: gui) {
+    let screen = ScreenGui(Name: "Small", Parent: gui) {
         TextLabel(Text: "jumps: {jumps}", Size: UDim2.fromOffset(200, 40))
+    }
+
+    let box = TextBox(Text: "", Position: UDim2.fromOffset(0, 60), Size: UDim2.fromOffset(200, 40), Parent: screen)
+    let press = TextButton(Text: "press", Position: UDim2.fromOffset(300, 100), Size: UDim2.fromOffset(100, 40), Parent: screen)
+
+    on press.Activated {
+        print("pressed")
+    }
+
+    on Keys.write.Pressed {
+        box.CaptureFocus()
+    }
+
+    on box.FocusLost |entered, _| {
+        print("wrote {box.Text}, {entered}")
     }
 
     on Keys.jump.Pressed {
