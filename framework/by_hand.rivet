@@ -8,7 +8,6 @@
 --
 -- `stride` counts from the moment the left foot comes down, as `Walker.stride` does, so the feet keep step with the body.
 
-use rivet.by_hand_loops.{LOOPS}
 use rivet.by_hand_moves.{GETS_UP, GOES_DOWN, WRITTEN}
 use rivet.skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, mirrored}
 use rivet.steps.{run_share}
@@ -18,14 +17,10 @@ let METRE = 1 / 0.28
 -- Of one picture: where the hips are and how they are turned, and three angles for each of the twenty joints that follow.
 let WIDE = 66
 
--- After the hips come fifteen numbers and more for what is above them, and then the legs.
-let ABOVE_FROM = 6
-let LEGS_FROM = 43
-
 -- The joint that each one hangs from, and where on it.
 let BEFORE = [0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 1, 14, 15, 16, 1, 18, 19, 20]
 
-pub let HANGS_AT = [
+let HANGS_AT = [
     Vector3.zero,
     BELLY_AT,
     CHEST_AT,
@@ -65,9 +60,8 @@ struct Move {
         (if self.repeats { picture % self.count } else { math.clamp(picture, 0, self.count - 1) }) * WIDE * 4
     }
 
-    -- A smooth line through the four pictures around `share` of the movement, so much of it added to `all`: `legs` of the hips
-    -- and the legs, `above` of the rest.
-    fn add(self, all: [number], share: number, legs: number, above: number) {
+    -- A smooth line through the four pictures around `share` of the movement, `much` of it added to `all`.
+    fn add(self, all: [number], share: number, much: number) {
         let at = if self.repeats { (share - math.floor(share)) * self.count } else { math.clamp(share, 0, 1) * (self.count - 1) }
         let i = math.floor(at)
         let t = at - i
@@ -84,7 +78,7 @@ struct Move {
         for number in 1..WIDE {
             let byte = (number - 1) * 4
             let value = buffer.readf32(rows, before + byte) * a + buffer.readf32(rows, from + byte) * b + buffer.readf32(rows, to + byte) * c + buffer.readf32(rows, past + byte) * d
-            all[number] += value * (if number > ABOVE_FROM and number < LEGS_FROM { above } else { legs })
+            all[number] += value * much
         }
     }
 }
@@ -143,11 +137,6 @@ fn turned(x: number, y: number, z: number) -> CFrame {
     CFrame.Angles(x, 0, 0) * CFrame.Angles(0, 0, z) * CFrame.Angles(0, y, 0)
 }
 
--- Where the right hand is that holds a gun.
-pub fn hand_at(gun: CFrame) -> CFrame {
-    gun * GUN_AT.Inverse()
-}
-
 pub fn gun_of(joints: [CFrame]) -> CFrame {
     joints[13] * GUN_AT
 }
@@ -162,7 +151,7 @@ pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
 
     for (i, much) in [(1 - runs) * (1 - crouch), runs * (1 - fast) * (1 - crouch), runs * fast * (1 - crouch), crouch].enumerate() {
         if much > 0.001 {
-            MOVES[i].add(all, stride, much, much)
+            MOVES[i].add(all, stride, much)
             down += WRITTEN[i].down * much
         }
     }
@@ -174,7 +163,7 @@ pub fn pose_at(speed: number, crouch: number, stride: number) -> Made {
 -- place is the one that his head was over when the knee came down.
 pub fn going_down(seconds: number) -> Made {
     let all: [number] = table.create(WIDE, 0)
-    DOWN.add(all, seconds / LIES, 1, 1)
+    DOWN.add(all, seconds / LIES, 1)
     Made(numbers: all, down: 0)
 }
 
@@ -182,132 +171,6 @@ pub fn going_down(seconds: number) -> Made {
 -- under it.
 pub fn coming_up(share: number) -> Made {
     let all: [number] = table.create(WIDE, 0)
-    UP.add(all, share, 1, 1)
+    UP.add(all, share, 1)
     Made(numbers: all, down: 0)
-}
-
--- What somebody does, for `held_at`. `aims` and `crouch` go from 0 to 1, and `goes` from standing to going at `speed`, in
--- metres a second. `way` is how far his way is off his hips, in radians to the left; `stride` counts as above, and
--- `seconds` goes on while he stays where he is.
-pub struct Does {
-    aims: number = 0
-    crouch: number = 0
-    goes: number = 0
-    speed: number = 0
-    way: number = 0
-    stride: number = 0
-    seconds: number = 0
-}
-
--- Whole bodies in the middle of what they do: the legs, what is above them, and how their feet come down.
-pub struct Held {
-    numbers: [number]
-
-    -- When in a stride each foot comes down, and for which share of it it stays.
-    left: number
-    right: number
-    down: number
-
-    -- Where the head is in the middle of all that, in metres over the ground.
-    high: number
-}
-
--- Where the head of who jogs and who runs is, in metres.
-let RUNS_HIGH = [1.507, 1.487]
-
-let READ = LOOPS.map(|one| read(one.rows, true))
-let RESTS = 1
-let AIMS = 2
-let KNEELS = 3
-let KNEELS_AIMING = 4
-let WALKS = 5
-let WALKS_AIMING = 6
-let BACKS = 7
-let TO_THE_RIGHT = 8
-let TO_THE_LEFT = 9
-let CREEPS = 10
-let CREEPS_AIMING = 11
-
--- Which movements that is, each with how much of it there is in the legs, and in what is above them.
-fn parts(does: Does) -> [(int, number, number)] {
-    let aims = does.aims
-    let crouch = does.crouch
-    let goes = does.goes
-    let way = does.way
-    let stays = 1 - goes
-    let stands = 1 - crouch
-    let calm = 1 - aims
-    let ahead = math.max(math.cos(way), 0)
-    let back = math.max(-math.cos(way), 0)
-    let left = math.max(math.sin(way), 0)
-    let right = math.max(-math.sin(way), 0)
-
-    -- Half to a side is a step ahead that crosses, not half a leap.
-    let all = ahead * ahead + back * back + left * left + right * right
-    let (ahead, back, left, right) = (ahead * ahead / all, back * back / all, left * left / all, right * right / all)
-    let slow = 1 - run_share(does.speed)
-    let upright = goes * stands
-    let creeps = goes * crouch
-
-    [
-        (RESTS, stays * stands * calm, stays * stands * calm),
-        (AIMS, stays * stands * aims, stays * stands * aims),
-        (KNEELS, stays * crouch * calm, stays * crouch * calm),
-        (KNEELS_AIMING, stays * crouch * aims, stays * crouch * aims),
-        (WALKS, upright * ahead * calm * slow, upright * calm * (1 - ahead * (1 - slow))),
-        (WALKS_AIMING, upright * ahead * aims, upright * aims * ahead),
-        (BACKS, upright * back, upright * back * aims),
-        (TO_THE_RIGHT, upright * right, upright * right * aims),
-        (TO_THE_LEFT, upright * left, upright * left * aims),
-        (CREEPS, creeps * calm, creeps * calm),
-        (CREEPS_AIMING, creeps * aims, creeps * aims),
-    ]
-}
-
--- The body of somebody who stands, kneels, walks or steps to a side, aiming or not.
-pub fn held_at(does: Does) -> Held {
-    let all: [number] = table.create(WIDE, 0)
-    var (left, right, down, high, steps) = (0.0, 0.0, 0.0, 0.0, 0.0)
-    var most = 0.0
-
-    for (i, legs, above) in parts(does) {
-        if legs > 0.001 or above > 0.001 {
-            let one = LOOPS[i]
-            let share = if one.strides > 0 { does.stride / one.strides } else { does.seconds / one.seconds }
-            READ[i].add(all, share, legs, above)
-            high += one.high * legs
-
-            if one.strides > 0 {
-                down += one.down * legs
-                steps += legs
-
-                if legs > most {
-                    most = legs
-                    left = one.left
-                    right = one.right
-                }
-            }
-        }
-    }
-
-    let runs = does.goes * (1 - does.crouch) * (1 - does.aims) * run_share(does.speed) * math.max(math.cos(does.way), 0) ^ 2
-
-    if runs > 0.001 {
-        let fast = math.clamp((does.speed - WRITTEN[2].speed) / (WRITTEN[3].speed - WRITTEN[2].speed), 0, 1)
-
-        for (i, much) in [(2, runs * (1 - fast)), (3, runs * fast)] {
-            MOVES[i].add(all, does.stride, much, much)
-            down += WRITTEN[i].down * much
-            high += RUNS_HIGH[i - 1] * much
-            steps += much
-
-            if much > most {
-                most = much
-                left = 0
-                right = 0.5
-            }
-        }
-    }
-
-    Held(numbers: all, left: left, right: right, down: if steps > 0 { down / steps } else { 1 }, high: high)
 }

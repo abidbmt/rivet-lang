@@ -1,6 +1,5 @@
 -- Where a soldier's feet are, and how each goes to the next place. `rivet.figure` uses it. A game doesn't read it itself.
 
-use rivet.by_hand_loops.{STANDS}
 use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.steps.{down_at, hips_to, hips_turned, run_share, shuffles}
@@ -367,6 +366,14 @@ pub fn hunch(how: Walking) -> number {
     math.clamp(math.deg(math.acos(math.clamp(high / TO_NECK, 0, 1))) / KNEELS_BENT, 0.2, 1)
 }
 
+-- Where the feet of a shooter stand, as his hips see it: shoulder-wide against his look, the left one ahead, and both a little
+-- behind his eye, since he leans into the rifle.
+let SHOOTS_LEFT = Vector3(-0.62, 0, -0.15)
+let SHOOTS_RIGHT = Vector3(0.92, 0, 0.55)
+
+-- How much further back the foot of the knee is, in studs: nearer, the knee stayed 5 cm over the ground.
+let KNEE_DOWN = 0.13
+
 -- Where a foot stands when nothing moves, as the hips see it, against the body's middle, and which way it points: apart,
 -- the left one ahead. On the knee he sits on the right foot, right under its hip, and the left shin is upright. `hips` is
 -- how far the hips are turned from the look, and `hunched` how far he bends on the knee, from `hunch`. Who `leans` to a
@@ -378,21 +385,12 @@ pub fn standing(side: number, down: number, hips: number, spins: number = 0, hun
 
     let out = CFrame.Angles(0, -hips, 0) * Vector3(side * LEANS_OUT * math.max(leans * side, 0) * (1 - down * (if side < 0 { 1 } else { 0.2 })), 0, if side > 0 { -comes_nearer(pitch) * down } else { 0 })
 
-    if by_hand {
-        let first = if side < 0 { 1 } else { 2 }
-        let (x, z, turns) = STANDS[first]
-        let (low_x, low_z, low_turns) = STANDS[first + 2]
-        let at = Vector3(x, 0, z + side * -0.4 * spins).Lerp(Vector3(low_x, 0, low_z).Lerp(if side < 0 { TURNS_LEFT } else { TURNS_RIGHT } + Vector3(0, 0, 1.4), spins), down)
-        return (CFrame.Angles(0, -HIPS, 0) * at + out, math.lerp(turns, low_turns, down) - HIPS)
-    }
-
-    let left = Vector3(-0.5, 0, -0.55)
-    let right = Vector3(0.55, 0, 0.65)
+    let (left, right, toes) = if by_hand { (SHOOTS_LEFT, SHOOTS_RIGHT, 0.13) } else { (Vector3(-0.5, 0, -0.55), Vector3(0.55, 0, 0.65), 0) }
 
     if side < 0 {
-        (out + (left + Vector3(0, 0, 0.35 * spins)).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05)
+        (out + (left + Vector3(0, 0, 0.35 * spins)).Lerp(middle + Vector3(-0.5, 0, -2.2).Lerp(TURNS_LEFT, spins), down), 0.05 + 2 * toes * (1 - down))
     } else {
-        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3)
+        (out + (right - Vector3(0, 0, 0.45 * spins)).Lerp(middle + Vector3(0, 0, if by_hand { KNEE_DOWN } else { 0 }) + Vector3(0.5, 0, 0.38).Lerp(Vector3(0.44, 0, 0.51), hunched).Lerp(TURNS_RIGHT, spins), down), -0.3 + toes * (1 - down))
     }
 }
 
