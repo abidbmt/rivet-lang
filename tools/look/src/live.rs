@@ -10,7 +10,7 @@
 //! that the picture tool can draw them too: then both pictures have to be the same. `paint` draws the frame after it and only
 //! says how long that took. What was heard lies in `heard.f32`: both ears, 44,100 of each in a second.
 
-use crate::clock::Marks;
+use crate::clock::{Clock, Marks};
 use crate::draw::{Card, Drawer, device, instance};
 use crate::hears::{self, Sounds};
 use crate::over::{Over, Page};
@@ -592,7 +592,9 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
         let Some(look) = shared.until(|now| !now.looks.is_empty()).looks.pop_front() else {
             break;
         };
+        let mut clock = Clock::begin();
         painter.scene.hear(&look);
+        clock.at("hear");
         sounds.hear(&look);
         let mut moment = [0.; 2 * 44100 / FRAMES as usize];
         sounds.fill(&mut moment, 44100.);
@@ -608,6 +610,7 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
             let screen =
                 screen.map(|dots| Page::new(&card.device, &card.queue, &dots, [0.; 2], None));
             pages.extend(screen);
+            painter.drawer.waits = true;
             painter.paint(&pages.iter().collect::<Vec<_>>(), &to, 1.);
             let picture = painter.drawer.read(&to);
             let name = format!("{name}.png");
@@ -621,6 +624,8 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
             let began = Instant::now();
             let larger = wide as f32 / painter.scene.size[0].max(1.);
             let pages = painter.signs(&card, larger);
+            clock.at("signs");
+            painter.drawer.waits = took.is_empty();
             painter.paint(&pages.iter().collect::<Vec<_>>(), &to, 1.);
             took.push(began.elapsed().as_secs_f32() * 1e3);
         }
@@ -815,6 +820,13 @@ impl Canvas {
         let shared = self.shared.clone();
         let [mut screen, mut numbers, mut loose]: [Option<Page>; 3] = Default::default();
         let (mut laid, mut seen) = ((String::new(), 0), false);
+        // While the game is being set up.
+        let waits = || {
+            let now = shared.now();
+            now.looks.is_empty() && !now.over
+        };
+        while waits() && painter.drawer.gathers(Duration::from_millis(10)) {}
+        painter.drawer.plays();
         loop {
             let mut now = shared.until(|now| !now.looks.is_empty());
             let looks = std::mem::take(&mut now.looks);
@@ -856,6 +868,8 @@ impl Canvas {
             let _ = self.card.device.poll(wgpu::PollType::Poll);
             if !std::mem::replace(&mut seen, true) {
                 step(SEEN);
+                // From now on a thing is drawn without its picture until that has been read.
+                painter.drawer.waits = false;
             }
             let told = times.picture(began, &shared, painter.marks.as_ref());
             // Now and then, for nobody may get to close it as it should be closed.

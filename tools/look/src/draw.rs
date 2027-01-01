@@ -2,6 +2,7 @@
 
 use crate::bent::{Bent, Fold, OnCard};
 use crate::clock::{Clock, Marks};
+use crate::early::{self, Early, Key, Reads};
 use crate::flies;
 use crate::hidden;
 use crate::marked::Marked;
@@ -21,6 +22,7 @@ use image::RgbaImage;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use wgpu::util::{DeviceExt, DrawIndexedIndirectArgs};
 use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
 
@@ -184,13 +186,80 @@ fn rise(material: &str) -> [f32; 2] {
 
 /// Where the numbers of the ground's layers begin among those of all things, in `scene.wgsl` too.
 const GROUND: u32 = 1 << 30;
+/// So long a picture waits at once for what it shows, before it asks again whether all of it is here.
+const LONGEST: Duration = Duration::from_millis(50);
 
-/// Writes down what one of the things drawn is, by its number: the same shape in the same dress has the same name.
-fn name_it(names: &mut Vec<String>, n: u32, part: &Part) {
+/// Writes down what one of the things drawn is, by its number.
+fn name_it(names: &mut Vec<String>, n: u32, what: String) {
     names.resize(n as usize, "something small".into());
+    names.push(what);
+}
+
+/// The same shape in the same dress has the same name.
+fn name_of(part: &Part) -> String {
     let worn = [&part.material, &part.variant, &part.wears];
     let worn: Vec<&str> = worn.into_iter().map(|w| w.as_str()).collect();
-    names.push(format!("{} {}", part.shape, worn.join(" ").trim()));
+    format!("{} {}", part.shape, worn.join(" ").trim())
+}
+
+/// A part as the card is to have it.
+struct Thing {
+    one: One,
+    /// The color that shows where its picture is clear.
+    paint: Option<Vec4>,
+    lies: Range<u32>,
+    /// How far it reaches from its middle.
+    far: f32,
+    /// It wears a picture, and no color shows where that is clear.
+    leaves: bool,
+    /// Its picture has holes.
+    holed: bool,
+    /// Something behind it shows through.
+    clear: bool,
+    glass: bool,
+    hides: bool,
+    /// It neither darkens what is beside it nor throws a shadow: a stain, or what is more than half clear.
+    plain: bool,
+    casts: bool,
+}
+
+impl Thing {
+    fn at(&self) -> Vec3 {
+        self.one.at.truncate()
+    }
+
+    /// How far the box round it is from a place: 0 inside it.
+    fn off(&self, from: Vec3) -> f32 {
+        let to = from - self.at();
+        let sides = [self.one.x, self.one.y, self.one.z];
+        let on = sides.map(|way| to.dot(way.truncate()));
+        (Vec3::from(on).abs() - Vec3::from(sides.map(|way| way.w)) / 2.)
+            .max(Vec3::ZERO)
+            .length()
+    }
+}
+
+/// The parts of a scene as the card is to have them. Each is reckoned when it came or changed, and kept: from one picture of
+/// the farm to the next some 65 of its 7,700 parts change, and reckoning all of them took more time than everything else.
+#[derive(Default)]
+struct Things {
+    /// By their shape and their name, for what has the same shape is drawn with one call.
+    all: BTreeMap<(String, String), Thing>,
+    shape_of: HashMap<String, String>,
+    /// Those whose shape has bones: `skins` draws them as they were made.
+    boned: BTreeSet<String>,
+    /// Those whose shape isn't here, each with the model that it should be in.
+    lost: HashMap<String, String>,
+}
+
+impl Things {
+    fn take_out(&mut self, name: &str) {
+        if let Some(shape) = self.shape_of.remove(name) {
+            self.all.remove(&(shape, name.into()));
+        }
+        self.boned.remove(name);
+        self.lost.remove(name);
+    }
 }
 
 /// Corners and things that are drawn with one call.
@@ -381,6 +450,8 @@ pub struct Drawer {
     measured: Measured,
     /// Where the pictures by their ids are, and which layers each `SurfaceAppearance` wears, of its color and of the rest.
     pictures: HashMap<String, String>,
+    /// The files among them that are of a material.
+    of_materials: HashSet<String>,
     colored: HashMap<String, Option<u32>>,
     bumped: HashMap<String, u32>,
     worn: HashMap<String, (Option<u32>, u32)>,
@@ -410,9 +481,17 @@ pub struct Drawer {
     screens: Vec<(String, u32)>,
     /// They as things.
     sheets: Vec<Part>,
+    things: Things,
+    /// What the parts wear whose pictures nobody has asked for yet.
+    undressed: BTreeSet<String>,
+    /// Whether somebody asks whose each dot is.
+    named: bool,
     kept: Option<Mutex<Kept>>,
     /// The skins as they were made, where the card bends them itself.
     by_card: Option<OnCard>,
+    /// Where pictures are read beside the drawing, and whether each picture of the window waits for those that it shows.
+    early: Option<Early>,
+    pub waits: bool,
 }
 
 /// One way to draw, for any kind of thing (`One::kind`, and `shown` in `scene.wgsl`), and the same for one kind alone, where
@@ -937,6 +1016,7 @@ impl Drawer {
             count,
             materials,
             pictures: files.pictures.clone(),
+            of_materials: paths.iter().cloned().collect(),
             colored: HashMap::new(),
             bumped: HashMap::new(),
             worn: HashMap::new(),
@@ -963,8 +1043,13 @@ impl Drawer {
             words,
             screens: vec![],
             sheets: vec![],
+            things: Things::default(),
+            undressed: BTreeSet::new(),
+            named: std::env::var_os("LOOK_WHOSE").is_some(),
             kept: None,
             by_card: None,
+            early: None,
+            waits: true,
         })
     }
 
@@ -973,14 +1058,181 @@ impl Drawer {
     pub fn keep(&mut self) {
         self.kept = Some(Default::default());
         self.by_card = Some(OnCard::new(&self.device));
+        let mut early = Early::new();
+        for (id, path) in &self.pictures {
+            if !self.of_materials.contains(path) {
+                let path = path.clone();
+                let reads = move || Some((open(&path).filter(early::of_colors)?, None));
+                early.ask(Key::Color(id.clone()), true, Box::new(reads));
+            }
+        }
+        self.early = Some(early);
     }
 
-    /// Whatever the scene shows for the first time: shapes that the game made itself, the sky, and the pictures of what
-    /// somebody wears.
+    /// Brings what was read meanwhile to the card, while nobody waits for a picture. Says whether more is to come.
+    pub fn gathers(&mut self, long: Duration) -> bool {
+        let more = self.early.as_ref().is_some_and(Early::more);
+        if more {
+            self.comes(Some(long));
+        }
+        more
+    }
+
+    /// From now on the game needs the processor more than we do.
+    pub fn plays(&self) {
+        self.early.iter().for_each(Early::plays);
+    }
+
+    /// What was read beside the drawing finds its place among what things wear.
+    fn comes(&mut self, waits: Option<Duration>) {
+        let Some(early) = &mut self.early else { return };
+        let (colors, rest) = (&mut self.worn_colors, &mut self.worn_bumps);
+        for (key, number) in early.come(waits, &self.device, &self.queue, colors, rest) {
+            match key {
+                Key::Color(id) => {
+                    self.colored.insert(id, number);
+                }
+                // 1 more than its layer, since 0 is none.
+                Key::Rest(all) => {
+                    self.bumped.insert(all, number.map_or(0, |layer| layer + 1));
+                }
+            }
+        }
+    }
+
+    /// The same as `dress` where pictures are read beside the drawing: what isn't there yet is asked for, and comes with a later
+    /// picture.
+    fn dress_early(&mut self, scene: &Scene, mut wanted: BTreeSet<String>) -> HashSet<String> {
+        let flown = scene.flights.iter().map(|f| &f.emitter.picture);
+        let flown = flown.chain(scene.ribbons.iter().map(|r| &r.picture));
+        let flown: Vec<&String> = flown.filter(|id| !self.colored.contains_key(*id)).collect();
+        let at = |id: &String| self.pictures.get(id).cloned().unwrap_or_default();
+        let mut asks: Vec<(Key, Reads)> = vec![];
+        for id in &flown {
+            let (path, name) = (at(id), id.to_string());
+            let reads = move || Some((flies::picture(&name, open(&path))?, None));
+            asks.push((Key::Color(id.to_string()), Box::new(reads)));
+        }
+        let mut come = HashSet::new();
+        for worn in wanted.iter().filter_map(|name| scene.worn.get(name)) {
+            if !self.colored.contains_key(&worn.color) {
+                let path = at(&worn.color);
+                let reads = move || Some((open(&path)?, None));
+                asks.push((Key::Color(worn.color.clone()), Box::new(reads)));
+            }
+            let rest = [&worn.bumps, &worn.rough, &worn.metal];
+            let all = rest.map(String::as_str).join(" ");
+            if !all.trim().is_empty() && !self.bumped.contains_key(&all) {
+                let paths = rest.map(at);
+                let reads = move || Some(packed(paths.map(|path| open(&path))));
+                asks.push((Key::Rest(all), Box::new(reads)));
+            }
+        }
+        if let Some(early) = &mut self.early {
+            for (key, reads) in asks {
+                early.ask(key, false, reads);
+            }
+        }
+        loop {
+            self.comes(self.waits.then_some(LONGEST));
+            wanted.retain(|name| {
+                let Some(worn) = scene.worn.get(name) else {
+                    return true;
+                };
+                let rest = [&worn.bumps, &worn.rough, &worn.metal];
+                let all = rest.map(String::as_str).join(" ");
+                let rest = match all.trim() {
+                    "" => Some(0),
+                    _ => self.bumped.get(&all).copied(),
+                };
+                if let Some(color) = self.colored.get(&worn.color) {
+                    let now = (*color, rest.unwrap_or(0));
+                    if self.worn.insert(name.clone(), now) != Some(now) {
+                        come.insert(name.clone());
+                    }
+                }
+                rest.is_none() || !self.colored.contains_key(&worn.color)
+            });
+            let here = flown.iter().all(|id| self.colored.contains_key(*id))
+                && !wanted.iter().any(|name| scene.worn.contains_key(name));
+            if here || !self.waits {
+                break;
+            }
+        }
+        self.undressed = wanted;
+        come
+    }
+
+    /// Goes through what came, changed or went since the last picture, and through whatever the scene shows for the first time:
+    /// shapes that the game made itself, the sky, and the pictures of what somebody wears.
     fn fetch(&mut self, scene: &mut Scene) {
+        let mut touched = std::mem::take(&mut scene.touched);
+        let made: HashSet<String> = scene.made.iter().map(|made| made.name.clone()).collect();
         for made in scene.made.drain(..) {
             self.take(made);
         }
+        for part in touched.iter().filter_map(|name| scene.parts.get(name)) {
+            if !self.worn.contains_key(&part.wears) {
+                self.undressed.insert(part.wears.clone());
+            }
+        }
+        let worn = self.dress(scene);
+        if !made.is_empty() || !worn.is_empty() {
+            let anew = scene.parts.iter().filter(|(_, part)| {
+                let one = part.shape.strip_suffix(BOTH).unwrap_or(&part.shape);
+                made.contains(one) || worn.contains(&part.wears)
+            });
+            touched.extend(anew.map(|(name, _)| name.clone()));
+        }
+        for shape in ["Block", "Cylinder", "Ball", "Sheet"] {
+            self.lay_shape(shape);
+        }
+        for name in touched {
+            self.things.take_out(&name);
+            if let Some(part) = scene.parts.get(&name) {
+                self.keep_thing(name, part);
+            }
+        }
+        for held in &scene.held {
+            self.lay_shape(&held.shape);
+        }
+    }
+
+    /// Reckons how a part is drawn.
+    fn keep_thing(&mut self, name: String, part: &Part) {
+        // A shape that shows its faces from behind as well.
+        if let Some(one) = part.shape.strip_suffix(BOTH)
+            && !self.shapes.contains_key(&part.shape)
+            && let Some(shape) = self.shapes.get(one)
+        {
+            let shape = shape.on_both_sides();
+            self.shapes.insert(part.shape.clone(), shape);
+        }
+        if part.clear >= 0.99 {
+            return;
+        }
+        let shape = match self.shapes.get(&part.shape) {
+            // `skins` draws it as it was made.
+            Some(shape) if !shape.bones.is_empty() => {
+                self.things.boned.insert(name);
+                return;
+            }
+            Some(_) => part.shape.clone(),
+            None => {
+                let model = part.shape.split('|').next().unwrap_or("").to_string();
+                self.things.lost.insert(name.clone(), model);
+                "Block".into()
+            }
+        };
+        self.lay_shape(&shape);
+        if let Some(thing) = self.thing(part, &shape) {
+            self.things.shape_of.insert(name.clone(), shape.clone());
+            self.things.all.insert((shape, name), thing);
+        }
+    }
+
+    /// The sky, what flies and what is worn, as far as it is seen for the first time. Says which of the scene's `worn` have come.
+    fn dress(&mut self, scene: &Scene) -> HashSet<String> {
         let sides = ["Rt", "Lf", "Up", "Dn", "Bk", "Ft"]
             .map(|s| scene.sky.get(s).cloned().unwrap_or_default());
         let named = sides.join(" ");
@@ -1008,19 +1260,27 @@ impl Drawer {
         }
         self.lay_air(scene);
 
+        let mut all_worn = std::mem::take(&mut self.undressed);
+        for skin in &scene.skins {
+            if !self.worn.contains_key(&skin.part.wears) && !all_worn.contains(&skin.part.wears) {
+                all_worn.insert(skin.part.wears.clone());
+            }
+        }
+        if self.early.is_some() {
+            return self.dress_early(scene, all_worn);
+        }
         let flown = scene.flights.iter().map(|f| &f.emitter.picture);
         for name in flown.chain(scene.ribbons.iter().map(|r| &r.picture)) {
             if self.colored.contains_key(name) {
                 continue;
             }
             let path = self.pictures.get(name).cloned().unwrap_or_default();
-            let own = open(&path).or_else(|| flies::own(name));
-            if own.is_none() {
+            let own = open(&path);
+            if own.is_none() && flies::own(name).is_none() {
                 self.missing
                     .insert(format!("the picture {name}, which flies"), 1);
             }
-            // Smoke stands in for what isn't here, but not for a flame: that was a white ball on each torch.
-            let picture = own.or_else(|| flies::own("smoke_main").filter(|_| name != "fire_main"));
+            let picture = flies::picture(name, own);
             let layer = picture.map(|picture| {
                 self.worn_colors
                     .add(&self.device, &self.queue, vec![(picture, None)])[0]
@@ -1031,12 +1291,8 @@ impl Drawer {
         let mut colors: Vec<String> = vec![];
         let mut bumps: Vec<(String, [String; 3])> = vec![];
         let mut new = vec![];
-        let all_worn = scene
-            .parts
-            .values()
-            .chain(scene.skins.iter().map(|s| &s.part));
-        let all_worn: BTreeSet<&String> = all_worn.map(|p| &p.wears).collect();
-        for name in all_worn {
+        // What a game says later than who wears it is asked for again with the next picture.
+        for name in &all_worn {
             let Some(worn) = scene
                 .worn
                 .get(name)
@@ -1057,8 +1313,10 @@ impl Drawer {
             }
             new.push((name.clone(), worn.color.clone(), all));
         }
+        all_worn.retain(|name| !scene.worn.contains_key(name));
+        self.undressed = all_worn;
         if new.is_empty() {
-            return;
+            return HashSet::new();
         }
         let at = |id: &String| self.pictures.get(id).cloned().unwrap_or_default();
         let mut paths: Vec<String> = colors.iter().map(at).collect();
@@ -1114,13 +1372,16 @@ impl Drawer {
         // 1 more than its layer, since 0 is none.
         self.bumped
             .extend(names.into_iter().zip(layers.iter().map(|l| l + 1)));
+        let mut come = HashSet::new();
         for (name, color, all) in new {
             let layers = (
                 self.colored[&color],
                 self.bumped.get(&all).copied().unwrap_or(0),
             );
-            self.worn.insert(name, layers);
+            self.worn.insert(name.clone(), layers);
+            come.insert(name);
         }
+        come
     }
 
     /// A shape that the game made itself. It may wear what a shape of a file does.
@@ -1150,42 +1411,26 @@ impl Drawer {
         self.shapes.insert(made.name, shape);
     }
 
-    /// Makes the shapes that show their faces from behind as well.
-    fn turn_shapes(&mut self, scene: &Scene) {
-        for name in scene.parts.values().map(|part| &part.shape) {
-            let one = name.strip_suffix(BOTH).and_then(|n| self.shapes.get(n));
-            if let Some(shape) = one.filter(|_| !self.shapes.contains_key(name)) {
-                let shape = shape.on_both_sides();
-                self.shapes.insert(name.clone(), shape);
-            }
+    /// Puts a shape where the card finds it, when something shows it for the first time: a game has far more of them than one sees.
+    fn lay_shape(&mut self, name: &str) {
+        let Some(shape) = self.shapes.get(name) else {
+            return;
+        };
+        // A skin is bent anew for each picture.
+        if self.lies.contains_key(name) || !shape.bones.is_empty() {
+            return;
         }
-    }
-
-    /// Puts the shapes that this scene shows for the first time where the card finds them: a game has far more of them than one
-    /// sees.
-    fn lay_shapes(&mut self, scene: &Scene) {
-        let shown = scene.parts.values().chain(&scene.held);
-        let shown = shown.filter(|part| part.clear < 0.99).map(|p| &p.shape);
-        let always = ["Block", "Cylinder", "Ball", "Sheet"].map(String::from);
-        for name in always.iter().chain(shown) {
-            let Some(shape) = self.shapes.get(name) else {
-                continue;
-            };
-            // A skin is bent anew for each picture.
-            if !self.lies.contains_key(name) && shape.bones.is_empty() {
-                let first = self.threes.len() as u32;
-                let mut known: HashMap<[u32; 12], u32> = HashMap::new();
-                for corner in &shape.corners {
-                    let n = *known.entry(bytemuck::cast(*corner)).or_insert_with(|| {
-                        self.corners.push(*corner);
-                        self.corners.len() as u32 - 1
-                    });
-                    self.threes.push(n);
-                }
-                let lies = first..self.threes.len() as u32;
-                self.lies.insert(name.clone(), lies);
-            }
+        let first = self.threes.len() as u32;
+        let mut known: HashMap<[u32; 12], u32> = HashMap::new();
+        for corner in &shape.corners {
+            let n = *known.entry(bytemuck::cast(*corner)).or_insert_with(|| {
+                self.corners.push(*corner);
+                self.corners.len() as u32 - 1
+            });
+            self.threes.push(n);
         }
+        let lies = first..self.threes.len() as u32;
+        self.lies.insert(name.into(), lies);
     }
 
     /// Puts the skins that this scene shows for the first time where the card finds them, if it bends them itself.
@@ -1193,7 +1438,7 @@ impl Drawer {
         let Some(skins) = &mut self.by_card else {
             return;
         };
-        let parts = scene.parts.values().filter(|part| part.clear < 0.99);
+        let parts = self.things.boned.iter().map(|name| &scene.parts[name]);
         for part in scene.skins.iter().map(|skin| &skin.part).chain(parts) {
             let name = &part.shape;
             if let Some(shape) = self.shapes.get(name)
@@ -1307,6 +1552,65 @@ impl Drawer {
             let rough = if part.variant.is_empty() { rough } else { BARE };
             Vec4::new(0., f32::from(metal), 1., rough)
         }
+    }
+
+    /// A part of a shape as the card is to have it. None, if nothing of it is drawn.
+    fn thing(&self, part: &Part, name: &str) -> Option<Thing> {
+        let shape = self.shapes.get(name)?;
+        let kind = self.kind(part, shape);
+        // A mark whose picture isn't here is no white square.
+        if name == "Sheet" && kind.x < 2. {
+            return None;
+        }
+        // A picture hides the part's own color.
+        let bare = kind.x == 2. && part.wears.is_empty();
+        let color = match () {
+            _ if bare => Vec3::ONE,
+            // A `MaterialVariant` without pictures leaves the part its own color.
+            _ if kind.x == 0. && part.variant.is_empty() => on_material(&part.material, part.color),
+            _ => part.color,
+        };
+        let one = One {
+            x: part.placed.right.extend(part.size.x),
+            y: part.placed.up.extend(part.size.y),
+            z: part.placed.back().extend(part.size.z),
+            at: part.placed.at.extend(part.mirrors),
+            color: wide(
+                if kind.x == 2. && !bare && shape.holed && part.clear <= 0.02 {
+                    color.powf(TINT)
+                } else {
+                    linear(color)
+                },
+                1. - part.clear,
+            ),
+            kind: match part.paint {
+                Some(_) if kind.x == 2. => kind.with_x(7.),
+                None if kind.x == 2. && shape.holed => kind.with_x(6.),
+                _ => kind,
+            },
+            begins: self
+                .measured
+                .begins(part.placed.at)
+                .map_or(Vec4::ZERO, |b| Vec4::new(b.x, b.y, 0., 0.)),
+        };
+        let far = part.size.length() / 2.;
+        let leaves = kind.x == 2. && part.paint.is_none();
+        // A stain lies flat on what it stains, and its edge is soft.
+        let stain = shape.holed && leaves && part.size.min_element() < 0.02 * far;
+        Some(Thing {
+            one,
+            paint: part.paint.map(|paint| wide(linear(paint), 1.)),
+            lies: self.lies[name].clone(),
+            far,
+            leaves,
+            holed: shape.holed,
+            clear: part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves,
+            glass: kind.x == 0. && part.material == "Glass",
+            // Glass hides nothing, whatever it wears: a truck's window swallowed the trees behind it.
+            hides: shape.holed && leaves && !stain && part.clear <= 0.02,
+            plain: stain || part.clear > 0.5,
+            casts: part.casts,
+        })
     }
 
     /// The ground as the device wants it, made anew only when it changed.
@@ -1604,10 +1908,11 @@ impl Drawer {
             kept.free = std::mem::take(&mut kept.used);
         }
         let mut clock = Clock::begin();
-        self.turn_shapes(scene);
         self.fetch(scene);
+        for model in self.things.lost.values() {
+            *self.missing.entry(model.clone()).or_default() += 1;
+        }
         clock.at("fetch");
-        self.lay_shapes(scene);
         self.lay_skins(scene);
         self.lay(scene);
         clock.at("lay");
@@ -2002,27 +2307,11 @@ impl Drawer {
         ones: &mut Vec<One>,
         calls: &mut Calls,
     ) {
-        let mut by: BTreeMap<&str, Vec<(&Part, bool, &str)>> = BTreeMap::new();
+        let others: Vec<&Part> = scene.held.iter().chain(&self.sheets).collect();
+        let alone = others.iter().filter(|part| part.clear < 0.99);
+        let alone = alone.filter_map(|part| Some((*part, self.thing(part, &part.shape)?)));
+        let alone: Vec<(&Part, Thing)> = alone.collect();
         let lit: HashSet<&String> = scene.lit.iter().flat_map(|one| &one.parts).collect();
-        let parts = scene.parts.iter();
-        let parts = parts.map(|(name, part)| (part, scene.moved.contains(name), name.as_str()));
-        let others = scene.held.iter().chain(&self.sheets);
-        for (part, moved, id) in parts.chain(others.map(|part| (part, true, ""))) {
-            if part.clear >= 0.99 {
-                continue;
-            }
-            let shape = match self.shapes.get_key_value(&part.shape) {
-                // `skins` draws it as it was made.
-                Some((_, shape)) if !shape.bones.is_empty() => continue,
-                Some((name, _)) => name.as_str(),
-                None => {
-                    let model = part.shape.split('|').next().unwrap_or("").to_string();
-                    *self.missing.entry(model).or_default() += 1;
-                    "Block"
-                }
-            };
-            by.entry(shape).or_default().push((part, moved, id));
-        }
         let seen = planes(view);
         let suns = suns.map(|s| planes(&s));
         let lamp_views: Vec<_> = lamp_views.iter().map(planes).collect();
@@ -2032,104 +2321,68 @@ impl Drawer {
         let mut panes: HashSet<u32> = HashSet::new();
         let mut firm = vec![];
         let mut asked = vec![];
-        for (name, parts) in by {
-            let shape = &self.shapes[name];
-            let lies = &self.lies[name];
-            for (part, moved, id) in parts {
-                let n = ones.len() as u32;
-                let kind = self.kind(part, shape);
-                // A mark whose picture isn't here is no white square.
-                if name == "Sheet" && kind.x < 2. {
-                    continue;
-                }
-                name_it(&mut calls.names, n, part);
-                if lit.contains(&id.to_string()) {
-                    calls.lit.insert(id.into(), n);
-                }
-                // A picture hides the part's own color.
-                let bare = kind.x == 2. && part.wears.is_empty();
-                let color = match () {
-                    _ if bare => Vec3::ONE,
-                    // A `MaterialVariant` without pictures leaves the part its own color.
-                    _ if kind.x == 0. && part.variant.is_empty() => {
-                        on_material(&part.material, part.color)
-                    }
-                    _ => part.color,
-                };
-                ones.push(One {
-                    x: part.placed.right.extend(part.size.x),
-                    y: part.placed.up.extend(part.size.y),
-                    z: part.placed.back().extend(part.size.z),
-                    at: part.placed.at.extend(part.mirrors),
-                    color: wide(
-                        if kind.x == 2. && !bare && shape.holed && part.clear <= 0.02 {
-                            color.powf(TINT)
-                        } else {
-                            linear(color)
-                        },
-                        1. - part.clear,
-                    ),
-                    kind: match part.paint {
-                        Some(_) if kind.x == 2. => kind.with_x(7.),
-                        None if kind.x == 2. && shape.holed => kind.with_x(6.),
-                        _ => kind,
-                    },
-                    begins: self
-                        .measured
-                        .begins(part.placed.at)
-                        .map_or(Vec4::ZERO, |b| Vec4::new(b.x, b.y, 0., 0.)),
-                });
-                if let Some(paint) = part.paint {
-                    let paint = wide(linear(paint), 1.);
-                    ones.push(One {
-                        color: paint,
-                        ..ones[n as usize]
-                    });
-                }
-                let (at, far) = (part.placed.at, part.size.length() / 2.);
-                let leaves = kind.x == 2. && part.paint.is_none();
-                // A stain lies flat on what it stains, and its edge is soft.
-                let stain = shape.holed && leaves && part.size.min_element() < 0.02 * far;
-                if sees(&seen, at, far) {
-                    if self.count.is_some() {
-                        asked.push((part, name, shape));
-                    }
-                    if part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves {
-                        clear.push(((*view * at.extend(1.)).w, lies.clone(), n));
-                        let glass = kind.x == 0. && part.material == "Glass";
-                        panes.extend(glass.then_some(n));
-                        // Glass hides nothing, whatever it wears: a truck's window swallowed the trees behind it.
-                        let hides = shape.holed && leaves && !stain && part.clear <= 0.02;
-                        holed.extend(hides.then_some(n));
-                    } else {
-                        firm.push((part.off(eye), lies, n, leaves));
-                    }
-                }
-                if stain || part.clear > 0.5 {
-                    continue;
-                }
-                if shape.holed && leaves && (at - eye).length() < 340. + far && sees(&seen, at, far)
-                {
-                    call(&mut calls.dims, lies, n, true, 0);
-                }
-                if !part.casts {
-                    continue;
-                }
-                for (k, sun) in suns.iter().enumerate() {
-                    // From far away only what is large still throws a shadow that one sees.
-                    if sees(sun, at, far) && far > [0., 0.6, 2.5][k] {
-                        call(&mut calls.suns[k], lies, n, leaves, 0);
-                        calls.stirred[k] |= moved;
-                    }
-                }
-                for (k, lamp) in lamp_views.iter().enumerate() {
-                    if sees(lamp, at, far) {
-                        call(&mut calls.lamps[k], lies, n, leaves, 0);
-                    }
-                }
-                let all = every.iter().filter(|lamp| sees(lamp, at, far));
-                calls.of_lamps += (all.count() * lies.len()) as u64;
+        let none = String::new();
+        let all = self.things.all.iter();
+        let all = all.map(|((_, name), thing)| (name, thing, None));
+        let alone = alone
+            .iter()
+            .map(|(part, thing)| (&none, thing, Some(*part)));
+        for (name, thing, alone) in all.chain(alone) {
+            let n = ones.len() as u32;
+            let lies = &thing.lies;
+            if self.named {
+                let part = alone.unwrap_or_else(|| &scene.parts[name]);
+                name_it(&mut calls.names, n, name_of(part));
             }
+            if !lit.is_empty() && lit.contains(name) {
+                calls.lit.insert(name.clone(), n);
+            }
+            ones.push(thing.one);
+            if let Some(color) = thing.paint {
+                ones.push(One { color, ..thing.one });
+            }
+            let (at, far) = (thing.at(), thing.far);
+            let in_sight = sees(&seen, at, far);
+            if in_sight {
+                if self.count.is_some() {
+                    let part = alone.unwrap_or_else(|| &scene.parts[name]);
+                    let here = self.shapes.get_key_value(&part.shape);
+                    let block = || self.shapes.get_key_value("Block");
+                    if let Some((shape, of)) = here.or_else(block) {
+                        asked.push((part, shape.as_str(), of));
+                    }
+                }
+                if thing.clear {
+                    clear.push(((*view * at.extend(1.)).w, lies.clone(), n));
+                    panes.extend(thing.glass.then_some(n));
+                    holed.extend(thing.hides.then_some(n));
+                } else {
+                    firm.push((thing.off(eye), lies, n, thing.leaves));
+                }
+            }
+            if thing.plain {
+                continue;
+            }
+            if thing.holed && thing.leaves && in_sight && (at - eye).length() < 340. + far {
+                call(&mut calls.dims, lies, n, true, 0);
+            }
+            if !thing.casts {
+                continue;
+            }
+            for (k, sun) in suns.iter().enumerate() {
+                // From far away only what is large still throws a shadow that one sees.
+                if far > [0., 0.6, 2.5][k] && sees(sun, at, far) {
+                    call(&mut calls.suns[k], lies, n, thing.leaves, 0);
+                    calls.stirred[k] |= alone.is_some() || scene.moved.contains(name);
+                }
+            }
+            for (k, lamp) in lamp_views.iter().enumerate() {
+                if sees(lamp, at, far) {
+                    call(&mut calls.lamps[k], lies, n, thing.leaves, 0);
+                }
+            }
+            let all = every.iter().filter(|lamp| sees(lamp, at, far));
+            calls.of_lamps += (all.count() * lies.len()) as u64;
         }
         if self.count.is_some() {
             calls.hidden = hidden::corners(view, &seen[..4], &asked);
@@ -2256,14 +2509,13 @@ impl Drawer {
         calls: &mut Calls,
     ) {
         let from: Vec<_> = from.iter().map(planes).collect();
-        let unbent = scene.parts.iter().filter(|(_, part)| {
-            let shape = self.shapes.get(&part.shape);
-            part.clear < 0.99 && shape.is_some_and(|s| !s.bones.is_empty())
-        });
-        let unbent: Vec<Skin> = unbent
-            .map(|(name, part)| Skin {
+        let unbent: Vec<Skin> = self
+            .things
+            .boned
+            .iter()
+            .map(|name| Skin {
                 name: name.clone(),
-                part: part.clone(),
+                part: scene.parts[name].clone(),
                 bones: Default::default(),
             })
             .collect();
@@ -2306,7 +2558,9 @@ impl Drawer {
             }
             let n = ones.len() as u32;
             let kind = self.kind(&skin.part, shape);
-            name_it(&mut calls.names, n, &skin.part);
+            if self.named {
+                name_it(&mut calls.names, n, name_of(&skin.part));
+            }
             calls.lit.insert(skin.name.clone(), n);
             let color = linear(skin.part.color);
             ones.push(One {
@@ -3125,12 +3379,21 @@ pub struct Card {
 }
 
 pub fn instance() -> wgpu::Instance {
+    instance_of(match std::env::var_os("LOOK_NOOP") {
+        Some(_) => wgpu::Backends::NOOP,
+        None => wgpu::Backends::VULKAN,
+    })
+}
+
+/// A card that draws nothing, for the tests of our own part.
+#[cfg(test)]
+pub fn no_card() -> Card {
+    device(&instance_of(wgpu::Backends::NOOP), None).expect("it needs nothing")
+}
+
+fn instance_of(backends: wgpu::Backends) -> wgpu::Instance {
     wgpu::Instance::new(&wgpu::InstanceDescriptor {
-        backends: if std::env::var_os("LOOK_NOOP").is_some() {
-            wgpu::Backends::NOOP
-        } else {
-            wgpu::Backends::VULKAN
-        },
+        backends,
         backend_options: wgpu::BackendOptions {
             noop: wgpu::NoopBackendOptions { enable: true },
             ..Default::default()
@@ -3534,5 +3797,96 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         last,
         glow,
         deep: depth,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A part as `seen.luau` writes it: where it is, its color, how clear it is, its shape and what it wears.
+    fn part(n: u64, dice: &mut impl FnMut(u64) -> u64) -> String {
+        let shape = ["Block", "Ball", "Cylinder", "made|1", "made|2", "gone|1"][dice(6) as usize];
+        let material = ["Plastic", "Wood", "Glass", "Neon"][dice(4) as usize];
+        let (clear, both) = (["0", "0.3", "1"][dice(3) as usize], dice(2));
+        let worn = ["", "1", "2", "3", "4", "5", "6"][dice(7) as usize];
+        format!(
+            "+\tp{n}\t{} 2 {} 1 0 0 0 1 0\t1 {} 3\t0.5 0.25 {}\t{clear}\t{shape}\t\t{material}\t\t1\t\t{worn}\t0\t\t{both}\n",
+            dice(50),
+            dice(50),
+            1 + dice(4),
+            dice(3),
+        )
+    }
+
+    /// What was reckoned when a part came or changed, and kept, is the same as if all of it were reckoned anew: whatever comes,
+    /// moves, changes or goes, and whether a shape or what a part wears is told before the part or after it.
+    #[test]
+    fn what_is_kept_of_the_parts_is_what_they_are_now() {
+        let green = std::env::temp_dir().join(format!("look-green-{}.png", std::process::id()));
+        let dots = RgbaImage::from_pixel(8, 8, image::Rgba([40, 90, 30, 255]));
+        dots.save(&green).unwrap();
+        let files = Files {
+            pictures: [("101".into(), green.to_string_lossy().into_owned())].into(),
+            ..Default::default()
+        };
+        let drawer = || {
+            let words = Arc::new(Words::new());
+            let mut one = Drawer::on(|| Ok(no_card()), &files, words).unwrap();
+            one.keep();
+            one
+        };
+        let seen = |by: &Drawer| -> Vec<String> {
+            let all = by.things.all.iter();
+            let all = all.map(|((shape, name), t)| {
+                let bytes = bytemuck::bytes_of(&t.one);
+                let flags = [
+                    t.leaves, t.holed, t.clear, t.glass, t.hides, t.plain, t.casts,
+                ];
+                let long = t.lies.len();
+                format!(
+                    "{shape} {name} {bytes:?} {:?} {long} {} {flags:?}",
+                    t.paint, t.far
+                )
+            });
+            let lost = by.things.lost.iter().map(|one| format!("{one:?}"));
+            let mut all: Vec<String> = all.chain(lost).collect();
+            all.sort();
+            all
+        };
+        let mut luck = 7u64;
+        let mut dice = move |n: u64| {
+            luck = luck
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (luck >> 33) % n
+        };
+        let corner = |x: u64| format!("0 {x} 0 0 1 0 1 1 1 1 0 0 0 1 0 1 1 1 0 0 1 0 1 0 1 1 1");
+        let (mut keeps, mut scene, mut told) = (drawer(), Scene::default(), String::new());
+        for round in 0..40 {
+            let mut text = format!("T\t{round}\nC\t0 9 0 1 0 0 0 1 0 70 64 36\n");
+            for _ in 0..dice(12) {
+                let n = dice(25);
+                text += &match dice(8) {
+                    0..4 => part(n, &mut dice),
+                    4 => format!("@\tp{n}\t{} 5 1 0 0 1 0 1 0\n", dice(9)),
+                    5 => format!("-\tp{n}\n"),
+                    6 => format!("M\tmade|{}\t{}\n", 1 + dice(2), corner(dice(5))),
+                    _ => format!("U\t{}\t101\t\t\t\n", 1 + dice(6)),
+                };
+            }
+            told += &text;
+            scene.hear(&text);
+            let camera = scene.camera.unwrap();
+            keeps.ready(&mut scene, &camera, 64, 36);
+            if round % 4 > 0 {
+                continue;
+            }
+            let (mut anew, mut whole) = (drawer(), Scene::default());
+            whole.hear(&told);
+            anew.ready(&mut whole, &camera, 64, 36);
+            assert_eq!(seen(&keeps), seen(&anew), "round {round}");
+        }
+        std::fs::remove_file(green).unwrap();
     }
 }

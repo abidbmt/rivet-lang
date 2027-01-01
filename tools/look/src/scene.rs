@@ -52,17 +52,6 @@ pub struct Part {
     pub shown: Option<[f32; 2]>,
 }
 
-impl Part {
-    /// How far the box round it is from a place: 0 inside it.
-    pub fn off(&self, from: Vec3) -> f32 {
-        let to = from - self.placed.at;
-        let on = [self.placed.right, self.placed.up, self.placed.back()].map(|way| to.dot(way));
-        (Vec3::from(on).abs() - self.size / 2.)
-            .max(Vec3::ZERO)
-            .length()
-    }
-}
-
 /// By how much each bone of a figure has moved from where its skin was made around it.
 pub type Stands = HashMap<String, Mat4>;
 
@@ -184,6 +173,8 @@ pub struct Scene {
     paces: HashMap<String, f32>,
     /// The parts that are elsewhere than in the look before, or new.
     pub moved: HashSet<String>,
+    /// The parts that came, changed or went since somebody last took them away from here.
+    pub touched: HashSet<String>,
     pub ribbons: Vec<Ribbon>,
     pub flown: u64,
     /// Shapes that the game made since somebody last took them away from here.
@@ -664,6 +655,7 @@ fn read_line(line: &str, s: &mut Scene) {
         }
         "+" => {
             s.moved.insert(f[1].into());
+            s.touched.insert(f[1].into());
             let mut shape = String::from(if f[7].is_empty() { f[6] } else { f[7] });
             if f.get(15) == Some(&"1") {
                 shape += BOTH;
@@ -693,10 +685,12 @@ fn read_line(line: &str, s: &mut Scene) {
             if let Some(p) = s.parts.get_mut(f[1]) {
                 p.placed = placed(f[2]);
                 s.moved.insert(f[1].into());
+                s.touched.insert(f[1].into());
             }
         }
         "-" => {
             s.parts.remove(f[1]);
+            s.touched.insert(f[1].into());
         }
         "j" if f.len() >= 3 => {
             s.stands.insert(f[1].into(), Arc::new(stands(f[2])));
