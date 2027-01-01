@@ -169,9 +169,10 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
   let r = abs(rough);
   var a = max(r * r, 0.02);
-  // Under a lamp too a material of our own shines wider than its picture says: read off the crypt's tiles and flags (rough 0.38) and
-  // its walls (0.59) in three views, where each of them wants this number, and it held on the other three and in the app.
-  if (!by_sun && of_ours) { a = sqrt(a * a + 0.02); }
+  // Under a lamp what wears pictures shines wider than its picture says, our materials and what a thing wears alike: read off the
+  // crypt's tiles and flags (rough 0.38), its walls (0.59) and its knights and shields in three views. What is plain doesn't,
+  // nor do Roblox's own slate and metal.
+  if (!by_sun && rough > 0.0) { a = sqrt(a * a + 0.02); }
   let nh = max(dot(n, h), 0.0);
   let d = nh * nh * (a * a - 1.0) + 1.0;
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
@@ -188,8 +189,8 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
     return f * (0.325 + 0.267 * pow(r, 5.48)) * wide / (e * e) * pow(leans, -0.569) * (1.0 + 0.3 * away);
   }
   // Matter that is plain, below 0, begins to shine more sooner than what has a picture of how rough it is: cards 108 and 109, and
-  // the mud of card 51.
-  var more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0));
+  // the mud of card 51. Under a lamp all things do: the crypt's bones, knights, slate and banners wanted a fifth more shine.
+  var more = max(pow(r, 8.0), select(0.0, min(1.28 * pow(r, 6.0), 1.0), rough < 0.0 || !by_sun));
   if (banded_) { more = pow(r, 6.0); }
   let strong = mix(0.95 + 3.5 * away * away, select(2.4 + 1.6 * away, 3.1 / (max(dot(n, l), 0.0) + max(dot(n, v), 0.0) + 0.02), leafy), more);
   return f * a * a / (3.1416 * d * d) * strong;
@@ -537,10 +538,10 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
       + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w * leaf_shines);
   }
   by_sun = false;
-  // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
+  // A lamp shines up to 2.6 times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
   // crypt, right to 4 % from every side. That floor is the only one so rough under a lamp. Fabric and what wears a picture don't
   // have it.
-  let by_lamp = select(1.0, 1.0 + 1.45 * pow(rough, 16.0), of_ours && !ground_);
+  let by_lamp = select(1.0, 1.0 + 0.8 * pow(rough, 16.0), of_ours && !ground_);
   for (var i = 0; i < i32(W.eye.w); i++) {
     let l = lamps[i];
     let d = l.at.xyz - w;
@@ -555,7 +556,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     if (l.way.w > -1.0) { let t = max((dot(-way, l.way.xyz) - l.way.w) / (1.0 - l.way.w), 0.0); fall *= t * t; }
     if (fall <= 0.001) { continue; }
     let got = l.color.rgb * l.color.w * W.tune[3].y * fall * facing * lamp_seen(l, w);
-    c += got * (matt + sparkle(n, v, way, shine, f0) * by_lamp * W.tune[1].w * W.tune[3].w);
+    // What a metal shines goes by the same rule as in the sun.
+    let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, way)), metal, leafy);
+    c += got * (matt + sparkle(n, v, way, shine, mix(vec3f(0.04), base, own)) * by_lamp * W.tune[1].w * W.tune[3].w);
   }
   return c;
 }
