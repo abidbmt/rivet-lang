@@ -27,7 +27,11 @@ fn at(p: vec2f) -> vec3f {
   if (G.glow.x > 0.0) {
     // Read off the glow round white squares of three sizes, and round cards of 17 brightnesses.
     let uv = p.xy / G.size.xy;
-    c += G.glow.x * (1.327 * textureSampleLevel(glow, held_, uv, 0.0).rgb + 1.073 * textureSampleLevel(glow, held_, uv, 1.0).rgb
+    // What is too bright glows on itself as well: read off the crypt's gold lamp on tiles and chest, and right for cards 6, 13 and 15,
+    // which it wasn't read off.
+    let most = max(max(c.r, c.g), max(c.b, 1e-4));
+    c += G.glow.x * (2.0 * c / most * max(min(most, 4.0) - G.glow.z, 0.0)
+      + 1.327 * textureSampleLevel(glow, held_, uv, 0.0).rgb + 1.073 * textureSampleLevel(glow, held_, uv, 1.0).rgb
       + 0.160 * textureSampleLevel(glow, held_, uv, 2.0).rgb);
   }
   if (G.rays.z > 0.0) {

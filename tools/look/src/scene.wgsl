@@ -316,6 +316,12 @@ fn sky_at(way: vec3f, blur: f32) -> vec3f {
 // times halved each of its six sides is one dot. Read off eight balls that mirror nothing but the sky. What is rougher still
 // mirrors as wide a piece as a matt thing takes its light from: the depot's floors were too blue without it.
 fn washed(rough: f32) -> f32 { return max(10.0 + log2(1.6 * rough * rough), 0.0); }
+// What a thing mirrors of the sky. Under an `Atmosphere` that is the sky behind its haze, as one sees it: read off the racer's sides in
+// the shade, which mirror it just below the horizon and were too little red, and it holds in the depot. How wide is fitted to both.
+fn sky_mirrored(way: vec3f, rough: f32) -> vec3f {
+  if (W.air.w <= 0.0) { return sky_at(way, washed(rough)); }
+  return textureSampleLevel(aired, held_, vec3f(-way.x, way.y, way.z), clamp(4.62 + log2(max(rough, 0.001)), 0.0, 5.0)).rgb;
+}
 
 // The sky's matt light. Roblox keeps six colors of it, one for each way along the axes, and mixes them by the squares of `n`: a
 // white ball in it has hardly another color from side to side than six colors give, right to 1 in 100 (card 19).
@@ -446,7 +452,8 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // the evening's grass in the shade (0.82), and right for the farm's (0.5).
   let kept_ = select(1.0 - metal, 1.0 - 0.3 * metals, leafy);
   let pale = light * PALE.z;
-  light = light * mix(1.0, PLAINER.x, off * W.more.z)
+  let even = light * mix(1.0, PLAINER.x, off * W.more.z);
+  light = even
     + kept_ * sky_on(n) * W.tune[0].w * W.more.z * W.reach.z * mix(1.0, PLAINER.y, off);
   let near = touched(w);
   light *= near;
@@ -464,10 +471,12 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let rougher = 0.012 * smoothstep(0.84, 0.92, rough);
   let more = select(select(select(0.0, 0.01, banded_), rougher, of_ours && !banded_), 0.012, ground_);
   let mirrored = mix(vec3f(0.04), base, select(metals, metal * LEAF_SKY, leafy)) * share.x + share.y + more;
-  // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
-  // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
-  var c = base * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w * (1.0 - off));
-  let in_it = mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.reach.z;
+  // What a thing mirrors of its sky it can't give back as matt light of the sky as well: read off the depot's walls. The game's own
+  // even light it keeps: read off the racer, most of whose light in the shade is that. What is very rough loses of both, as the
+  // road and the evening show. What stands beside it takes only the matt light away.
+  let loses = light - even * near * (1.0 - metals) * (1.0 - smoothstep(0.6, 0.9, dull));
+  var c = base * (light - loses * min(mirrored, vec3f(1.0)) * W.more.w * (1.0 - off));
+  let in_it = mirrored * mix(sky_mirrored(turned, dull), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.reach.z;
   c += mix(in_it, PALE.x * sky_on(turned) + PALE.y * pow(1.0 - nv, 5.0) * pale, off) * W.more.w;
 
   let nl = max(dot(n, W.way.xyz), 0.0);
