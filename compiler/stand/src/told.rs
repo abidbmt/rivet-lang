@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::ffi::{CStr, c_int};
 use std::io::{BufRead, Write};
+use std::time::{Duration, Instant};
 
 use crate::frame::Frame;
 use crate::lua::*;
@@ -175,14 +176,72 @@ unsafe extern "C-unwind" fn tell_posed(l: State) -> c_int {
     0
 }
 
-/// `rivet_native.told.swap()`: sends all that was told, and gives the next line that comes in, or nothing once nobody is there any
-/// more. For a game that somebody plays in a window (`tools/window.py`): what is seen goes out after each frame, and what the
-/// hands did comes in. It speaks where errors do, since what the game prints waits in Luau's own output until that is full.
+/// For so long after each frame the game does what it otherwise would in the middle of one (`rivet_rests`), even if the window has
+/// answered already: a machine that has no time left would never get its machine code.
+const LEAST: Duration = Duration::from_micros(500);
+
+/// Whether the next line has begun to come in. Where that can't be known it has, so nobody waits for us.
+#[cfg(unix)]
+fn answered() -> bool {
+    #[repr(C)]
+    struct Asked {
+        file: c_int,
+        what: i16,
+        is: i16,
+    }
+    unsafe extern "C" {
+        fn poll(asked: *mut Asked, count: std::ffi::c_ulong, wait: c_int) -> c_int;
+    }
+    let mut stdin = Asked {
+        file: 0,
+        what: 1,
+        is: 0,
+    };
+    unsafe { poll(&raw mut stdin, 1, 0) != 0 }
+}
+#[cfg(windows)]
+fn answered() -> bool {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    unsafe extern "system" {
+        fn PeekNamedPipe(
+            pipe: *mut c_void,
+            into: *mut c_void,
+            size: u32,
+            read: *mut u32,
+            there: *mut u32,
+            left: *mut u32,
+        ) -> i32;
+    }
+    let (none, mut there) = (std::ptr::null_mut(), 0);
+    let peeked = unsafe {
+        PeekNamedPipe(
+            std::io::stdin().as_raw_handle(),
+            none,
+            0,
+            none.cast(),
+            &raw mut there,
+            none.cast(),
+        )
+    };
+    peeked == 0 || there > 0
+}
+
+/// `rivet_native.told.swap(plays)`: sends all that was told, and gives the next line that comes in, or nothing once nobody is
+/// there any more. For a game that somebody plays in a window (`tools/window.py`): what is seen goes out after each frame, and
+/// what the hands did comes in. With `plays`, what would hold up the next frame is done between the two (`rivet_rests`). It
+/// speaks where errors do, since what the game prints waits in Luau's own output until that is full.
 unsafe extern "C-unwind" fn swap(l: State) -> c_int {
     let mut line = String::new();
+    let plays = unsafe { lua_toboolean(l, 1) } != 0;
     let got = TOLD.with_borrow_mut(|told| {
         let said = std::io::stderr().write_all(told);
         told.clear();
+        let began = Instant::now();
+        while plays
+            && unsafe { rivet_rests(l, 0.0002) } != 0
+            && (began.elapsed() < LEAST || !answered())
+        {}
         said.and_then(|()| std::io::stdin().lock().read_line(&mut line))
     });
     unsafe {

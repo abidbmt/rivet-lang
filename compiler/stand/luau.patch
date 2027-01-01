@@ -92,6 +92,60 @@ index cc7dce3..c0b26f8 100644
              status = luau_load(ML, chunkname, bytecode.data(), bytecode.size(), 0);
          }
      }
+diff --git a/CodeGen/src/CodeGenContext.cpp b/CodeGen/src/CodeGenContext.cpp
+index 51bfcc4..f4d921a 100644
+--- a/CodeGen/src/CodeGenContext.cpp
++++ b/CodeGen/src/CodeGenContext.cpp
+@@ -1068,6 +1068,41 @@ static void commitFunctionsSafe(lua_State* L) noexcept
+     }
+ }
+ 
++// Rivet: somebody plays, and a picture waits for each frame. What a cleaning found to be made into machine code took 5 to 16 ms
++// at its end. So it is made one function after the other, for so many seconds each frame. Below 0 none waits any more.
++static int commitForSafe(lua_State* L, double seconds) noexcept
++{
++    DenseHashSet<Proto*>& pending = getCodeGenContext(L)->getVmData(L->global->mainthread).protosToRebuild;
++    if (pending.empty())
++        return 0;
++    try
++    {
++        std::vector<Proto*> waiting;
++        for (Proto* proto : pending)
++            waiting.push_back(proto);
++        pending.clear();
++        if (seconds < 0)
++            return 0;
++
++        const double until = lua_clock() + seconds;
++        do
++        {
++            pending.insert(waiting.back());
++            waiting.pop_back();
++            commitFunctionsSafe(L);
++        } while (!waiting.empty() && lua_clock() < until);
++
++        for (Proto* proto : waiting)
++            pending.insert(proto);
++        return !waiting.empty();
++    }
++    catch (const std::exception&)
++    {
++        pending.clear();
++        return 0;
++    }
++}
++
+ static void initializeExecutionCallbacks(lua_State* L, BaseCodeGenContext* codeGenContext) noexcept
+ {
+     CODEGEN_ASSERT(codeGenContext != nullptr);
+@@ -1086,6 +1121,7 @@ static void initializeExecutionCallbacks(lua_State* L, BaseCodeGenContext* codeG
+     {
+         ecb->examinefunction = examineFunctionSafe;
+         ecb->commitfunctions = commitFunctionsSafe;
++        ecb->rivet_commit = commitForSafe;
+     }
+ }
+ 
 diff --git a/Compiler/src/Compiler.cpp b/Compiler/src/Compiler.cpp
 index baddf30..8a56da7 100644
 --- a/Compiler/src/Compiler.cpp
@@ -370,7 +424,7 @@ index 6b50bde..b9cd041 100644
 +    luaD_call(L, L->top - 3, 0);
 +}
 diff --git a/VM/src/lgc.cpp b/VM/src/lgc.cpp
-index 6ef767f..c8dfb13 100644
+index 6ef767f..ae6554a 100644
 --- a/VM/src/lgc.cpp
 +++ b/VM/src/lgc.cpp
 @@ -336,6 +336,20 @@ static const char* gettablemode(global_State* g, LuaTable* h)
@@ -489,7 +543,17 @@ index 6ef767f..c8dfb13 100644
      // remove collected objects from weak tables
      work += cleartable(L, g->weak);
      g->weak = NULL;
-@@ -1229,7 +1303,13 @@ static size_t gcstep(lua_State* L, size_t limit)
+@@ -1211,6 +1285,9 @@ static size_t gcstep(lua_State* L, size_t limit)
+     {
+     case GCSpause:
+     {
++        // Rivet: what still waits to become machine code may be gone after this cleaning, which finds it again if it isn't.
++        if (g->rivet_in_pieces && g->ecb.rivet_commit)
++            g->ecb.rivet_commit(g->mainthread, -1);
+         markroot(L); // start a new collection
+         LUAU_ASSERT(g->gcstate == GCSpropagate);
+         break;
+@@ -1229,7 +1306,13 @@ static size_t gcstep(lua_State* L, size_t limit)
  #endif
  
              // perform one iteration over 'gray again' list
@@ -504,7 +568,16 @@ index 6ef767f..c8dfb13 100644
              g->grayagain = NULL;
  
              g->gcstate = GCSpropagateagain;
-@@ -1471,6 +1551,7 @@ void luaC_fullgc(lua_State* L)
+@@ -1298,7 +1381,7 @@ static size_t gcstep(lua_State* L, size_t limit)
+ 
+             g->gcstate = GCSpause; // end collection
+ 
+-            if (FFlag::LuauRuntimeFeedback && g->ecb.commitfunctions)
++            if (FFlag::LuauRuntimeFeedback && g->ecb.commitfunctions && !g->rivet_in_pieces)
+                 g->ecb.commitfunctions(g->mainthread);
+         }
+         break;
+@@ -1471,6 +1554,7 @@ void luaC_fullgc(lua_State* L)
          g->gray = NULL;
          g->grayagain = NULL;
          g->weak = NULL;
@@ -512,7 +585,7 @@ index 6ef767f..c8dfb13 100644
          g->gcstate = GCSsweep;
      }
      LUAU_ASSERT(g->gcstate == GCSpause || g->gcstate == GCSsweep);
-@@ -1649,3 +1730,18 @@ const char* luaC_statename(int state)
+@@ -1649,3 +1733,34 @@ const char* luaC_statename(int state)
          return NULL;
      }
  }
@@ -531,6 +604,22 @@ index 6ef767f..c8dfb13 100644
 +    if (isblack(obj2gco(h)))
 +        luaC_barrierback(L, obj2gco(h), &h->gclist);
 +}
++
++// Rivet: a frame is done, and whoever looks at it hasn't answered yet. For about so many seconds that time goes to what would
++// take the next frame's: cleaning, or, between two cleanings, making machine code of what runs often. Says whether more is left.
++extern "C" int rivet_rests(lua_State* L, double seconds)
++{
++    global_State* g = L->global;
++    g->rivet_in_pieces = true;
++    const double until = lua_clock() + seconds;
++    while (g->gcstate != GCSpause)
++    {
++        if (lua_clock() >= until)
++            return 1;
++        lua_gc(L, LUA_GCSTEP, 8);
++    }
++    return g->ecb.rivet_commit ? g->ecb.rivet_commit(g->mainthread, until - lua_clock()) : 0;
++}
 diff --git a/VM/src/lmem.cpp b/VM/src/lmem.cpp
 index 34c28fa..b4b2bbd 100644
 --- a/VM/src/lmem.cpp
@@ -546,10 +635,19 @@ index 34c28fa..b4b2bbd 100644
      else
          luaG_runerror(L, "memory allocation error: block too big");
 diff --git a/VM/src/lstate.h b/VM/src/lstate.h
-index 940449f..17451a8 100644
+index 940449f..bf30fd8 100644
 --- a/VM/src/lstate.h
 +++ b/VM/src/lstate.h
-@@ -220,6 +220,10 @@ typedef struct global_State
+@@ -183,6 +183,8 @@ struct lua_ExecutionCallbacks
+     // called when GC cycle has been completed and the collector is paused
+     // functions previoulsy recorded by 'examinefunction' can be processed safely
+     void (*commitfunctions)(lua_State* L);
++    // Rivet: the same for so many seconds, one function after the other; says whether some still wait. Below 0 none does any more.
++    int (*rivet_commit)(lua_State* L, double seconds);
+ };
+ 
+ struct lua_UdataDirectAccessData
+@@ -220,6 +222,11 @@ typedef struct global_State
      GCObject* gray;      // list of gray objects
      GCObject* grayagain; // list of objects to be traversed atomically
      GCObject* weak;      // list of weak tables (to be cleared)
@@ -557,6 +655,7 @@ index 940449f..17451a8 100644
 +    bool rivet_world_now;    // Rivet: whether those hold them like any other table
 +    int rivet_world_rest;    // Rivet: for how many cleanings they do so, before one goes through them last
 +    int rivet_world_in;      // Rivet: how many of these are left
++    bool rivet_in_pieces;    // Rivet: functions become machine code between two frames (`rivet_rests`), not all at the end of a cleaning
  
      size_t GCthreshold;                       // when totalbytes >= GCthreshold, run GC step
      size_t totalbytes;                        // number of bytes currently allocated

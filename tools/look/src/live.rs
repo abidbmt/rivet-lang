@@ -674,6 +674,11 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
     let _ = child.wait();
     let _ = listens.join();
     let now = shared.now();
+    if std::env::var_os("LOOK_CLOCK").is_some() {
+        for took in &now.steps {
+            eprintln!("game\t{took:.2}");
+        }
+    }
     let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len().max(1) as f32;
     // With the first one all that the place wears comes to the card.
     let took = took.get(1..).unwrap_or_default();

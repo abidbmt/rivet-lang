@@ -6,7 +6,8 @@ return function(S, sides, hands)
 	local I = S.inside
 	local rec = I.rec
 	local told = rivet_native.told
-	rivet_native.world_rest(29)
+	-- A script's weak table then keeps what the world holds. To tell the two apart takes 30 ms, which somebody who plays sees.
+	rivet_native.world_rest(math.huge)
 	S.live = true -- `seen.luau` tells it all there
 	-- So many frames the player's side leaves out from here on, since the last ones took too long: the next one it runs has their
 	-- time as well, and the server's go on. So the game keeps to the clock, as Roblox does.
@@ -196,7 +197,7 @@ return function(S, sides, hands)
 		return true
 	end
 
-	local holds = nil
+	local holds, looks = nil, 0
 	local events = {}
 
 	-- Before each frame of the player's: what their hands did.
@@ -251,7 +252,9 @@ return function(S, sides, hands)
 			end
 		end
 		told.tell("A", 0)
-		local line = told.swap()
+		-- At the start nearly all of the game waits to become machine code, and nobody plays yet: that goes best all at once.
+		looks += 1
+		local line = told.swap(looks > 600)
 		if line == nil then
 			error("nobody is at the window any more", 0)
 		end
