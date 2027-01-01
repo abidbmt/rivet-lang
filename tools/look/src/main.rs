@@ -35,6 +35,7 @@ mod scene;
 mod shapes;
 mod skies;
 mod stack;
+mod start;
 mod tune;
 mod words;
 
@@ -51,6 +52,7 @@ use words::Words;
 fn main() {
     let packed = match pack::unpacked() {
         Ok(None) => None,
+        Ok(Some(folder)) if start::first() => Some(start::watched(&folder)),
         Ok(Some(folder)) => Some(live::packed(&folder)),
         Err(why) => Some(Err(why)),
     };

@@ -7,17 +7,18 @@
     python3 tools/window.py examples/farm --pack farm.exe       one file that somebody else can start
     python3 tools/window.py --tries                             whether the window shows what the picture tool draws, and sounds like a film
 
-`--pack` wants the drawer and our Luau as the other machine runs them: `--with look.exe luau.exe`. For Windows `windows.sh` beside
-the drawer builds both. What goes into the file is ours or free in a game; some of its sounds may not be handed on as files, so give
-it to nobody but who plays the game. Roblox's own pictures stay out, also where this machine has them: its sky and its smoke then look
-plainer than in Roblox.
+`--pack` wants the drawer and our Luau as the other machine runs them: `--with look.exe luau.exe`. For Windows `$(sh
+tools/look/windows.sh)` prints both, as GitHub's own Windows built them and a game came up there. Send it as a zip: some programs
+let no `.exe` through. What goes into the file is ours or free in a game; some of its sounds may not be handed on as files, so give
+it to nobody but who plays the game. Roblox's own pictures stay out, also where this machine has them: its sky and its smoke then
+look plainer than in Roblox.
 
 It is no Roblox. What a game leaves to Roblox's physics stands still here: the farm leaves nothing to it, and its people, cases and
 bullets fall by its own code. What the test server doesn't know ends only what asked for it, and the window says so. Who plays is the
 place's maker, so the farm takes their wishes (Enter), and U keeps what was wrong. The sliders (I) aren't in it. In the window Escape
-gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Two files lie beside the program:
-`<name>.times.txt` has the numbers of F2 for each second, and `<name>.said.txt` what the game said and what U kept, which
-`tools/here.py <file>` plays again."""
+gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Three files lie beside the program:
+`<name>.start.txt` says how far it came, also when it crashed (`look/src/start.rs`), `<name>.times.txt` has the numbers of F2 for each
+second, and `<name>.said.txt` what the game said and what U kept, which `tools/here.py <file>` plays again."""
 import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -203,15 +204,20 @@ def main():
     ask.add_argument("--ping", type=int, default=PING)
     ask.add_argument("--hands", metavar="FILE", help="plays by its lines and draws what they ask for (`look/src/live.rs`)")
     ask.add_argument("--pack", metavar="OUT")
+    ask.add_argument("--folder", metavar="OUT", help="only makes the folder that `--pack` takes in place of a game, on another machine too")
     ask.add_argument("--with", dest="tools", nargs=2, metavar=("LOOK", "LUAU"))
     ask = ask.parse_args()
     if ask.pack or not os.environ.get("LOOK_THEIRS"):
         os.environ["LOOK_THEIRS"] = "nowhere"
     import look
 
+    if os.path.exists(os.path.join(ask.game, "files.txt")):
+        return pack(ask.game, "The game", *ask.tools, ask.pack)
     to = tempfile.mkdtemp(prefix="rivet-window-")
     try:
         luau = prepare(ask.game, to, ask.ping)
+        if ask.folder:
+            return shutil.copytree(to, ask.folder)
         program = ask.tools[0] if ask.tools else look.program()
         if ask.pack:
             name = os.path.basename(os.path.normpath(ask.game))
