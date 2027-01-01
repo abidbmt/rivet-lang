@@ -32,6 +32,10 @@ return function(S, sides)
 		if not wrong[why] then
 			wrong[why] = true
 			say("!", what, (string.gsub(why, "%s+", " ")))
+			if live then
+				-- Nobody reads that line there, and a whole kind of thing would be missing from the picture.
+				print(`{what} can't be written down: {string.gsub(why, "%s+", " ")}`)
+			end
 		end
 		return nil
 	end

@@ -809,6 +809,38 @@ mod tests {
         assert!(s.sheets.is_empty() && s.lit.is_empty());
     }
 
+    /// A window hears of a figure's bones once for all skins on them, a film with each skin.
+    #[test]
+    fn skins_share_the_bones_they_lie_on() {
+        let stands = "1 2 3 1 0 0 0 1 0";
+        let skin = |id, bones| {
+            format!("J\t{id}\tKit|Vest|1\t{stands}\t1 1 1\t1 1 1\town\t1\t0.00\t{bones}")
+        };
+        let arm = format!("Arm {stands}");
+        let mut s = Scene::default();
+        s.hear(
+            &[
+                format!("j\t7\t{arm}"),
+                skin("8", "=7"),
+                skin("9", "=7"),
+                skin("10", &arm),
+                skin("11", "=6"),
+            ]
+            .join("\n"),
+        );
+        let arms: Vec<_> = s
+            .skins
+            .iter()
+            .map(|one| one.bones.get("Arm").map(|m| m.w_axis.y))
+            .collect();
+        assert_eq!(arms, [Some(2.), Some(2.), Some(2.), None]);
+        s.hear(&format!("T\t1.00\t\n{}", skin("8", "=7")));
+        assert!(
+            s.skins[0].bones.is_empty(),
+            "the bones of the look before are gone"
+        );
+    }
+
     #[test]
     fn an_uneven_cylinder_is_as_thick_as_its_thinner_side() {
         let uneven = Vec3::new(0.11, 0.96, 1.12);

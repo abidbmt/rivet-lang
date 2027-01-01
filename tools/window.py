@@ -186,6 +186,7 @@ def tries():
             wrong.append(f"what one hears is as loud as {film.max():.2f} in a film and {ours.max():.2f} in the window, and {off} of {len(film)} tenths of a second differ")
         with open(os.path.join(at, "game/said.txt"), encoding="utf-8") as f:
             said = f.read()
+        wrong += [line for line in said.split("\n") if "can't be written down" in line]
         if "wrote hée, true" not in said:
             wrong.append("what was typed into the box came out as: " + "; ".join(line for line in said.split("\n") if "wrote" in line))
         if (times := said.count("pressed")) != 1:
