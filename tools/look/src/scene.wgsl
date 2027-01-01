@@ -168,7 +168,10 @@ var<private> ground_: bool = false;
 fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   let h = normalize(v + l);
   let r = abs(rough);
-  let a = max(r * r, 0.02);
+  var a = max(r * r, 0.02);
+  // Under a lamp too a material of our own shines wider than its picture says: read off the crypt's tiles and flags (rough 0.38) and
+  // its walls (0.59) in three views, where each of them wants this number, and it held on the other three and in the app.
+  if (!by_sun && of_ours) { a = sqrt(a * a + 0.02); }
   let nh = max(dot(n, h), 0.0);
   let d = nh * nh * (a * a - 1.0) + 1.0;
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
@@ -451,6 +454,10 @@ const PLAINER = 1.35;
 var<private> cut: bool = false; // whether this dot belongs to leaves, whose rims have five steps (`fs_leafy`)
 var<private> leafy: bool = false; // whether this dot wears a picture with holes, such as leaves, grass and stains
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
+// In the sun leaves give back more matt light than what is firm, and shine less, least where one looks along with the sun. Read off
+// five pictures of the farm and two of the road, and it held on the evening: their skies count for 0.5, 0.31 and 0.82.
+const LEAF_MATT = 1.15;
+const LEAF_SHINE = vec2f(0.77, 0.22);
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
 const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
@@ -467,7 +474,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // Leaves are metal by their picture (`shapes.rs`), and lose less of their matt light by it than what is firm: read off the farm
   // and the road, whose skies count for 0.5 and 0.31, and off card 54 at 1.
   let matt = base * (1.0 - metal * select(1.0, 0.3, leafy));
-  let in_sun = base * (1.0 - metal * select(1.0, LEAF, leafy));
+  let in_sun = base * select(1.0 - metal, LEAF_MATT * (1.0 - metal * LEAF), leafy);
   let free = open(w, up);
   // Beside a wall or under a tree it is as bright as in the open. Only where next to no sky is left does one stand inside.
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free);
@@ -525,8 +532,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     by_sun = true;
     let own = select(metals * mix(W.more.w, 1.0, beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
+    let leaf_shines = select(1.0, LEAF_SHINE.x + LEAF_SHINE.y * (1.0 - dot(v, normalize(v + W.way.xyz))), leafy);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
-      + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w);
+      + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w * leaf_shines);
   }
   by_sun = false;
   // A lamp shines up to three times as strong on a very rough material of our own as the sun does. Read off the earthen floor of the
