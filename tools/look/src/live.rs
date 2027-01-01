@@ -1,7 +1,7 @@
 //! A window in which somebody plays a game that runs beside it in our test server, without Roblox (`tools/window.py`).
 //!
 //! The game writes what its player sees after each of its frames (`tools/watch/live.luau`). It hears in one line what their
-//! hands did, and that line comes when the next frame is due: 60 a second, whatever the pictures take. Three threads take part:
+//! hands did, and that line comes when the next frame is due: 60 or 120 a second, whatever the pictures take. Three threads take part:
 //! one reads what the game writes, one tells it about the hands, one draws. The window itself has the fourth, so that no key
 //! waits for a picture.
 //!
@@ -34,8 +34,11 @@ use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
-/// Frames of the game in a second.
+/// Frames of the game's server in a second. The player's side has as many, or twice as many where the screen shows them.
 const FRAMES: f64 = 60.;
+/// So many seconds of the game are made up for, once something has taken long. What is later than that is lost, or the game
+/// would run on without a picture.
+const LATEST: f64 = 0.1;
 /// So many frames may wait for a picture. A slow card then shows fewer pictures, and a very slow one a slower game.
 const AHEAD: u64 = 6;
 /// So many milliseconds the card may take for a picture, if there are to be 60 in a second.
@@ -50,6 +53,8 @@ struct Play {
     folder: String,
     /// How large the player's screen is. In a window on the whole screen it is as large as that.
     size: [u32; 2],
+    /// How many frames the player's side has in one of the server's.
+    beats: u32,
     whole: bool,
     luau: Vec<String>,
     /// Where it says afterwards how fast it ran.
@@ -68,6 +73,7 @@ pub fn live(args: &[String]) -> Result<(), String> {
         files: files.clone(),
         folder: folder.clone(),
         size: [number(wide)?, number(high)?],
+        beats: beats_of(None),
         whole: std::env::var_os("LOOK_WHOLE").is_some(),
         luau: luau.to_vec(),
         times: format!("{folder}/times.txt"),
@@ -104,6 +110,7 @@ pub fn packed(folder: &Path) -> Result<(), String> {
             size.first().map_or(1280, |n| *n),
             size.get(1).map_or(720, |n| *n),
         ],
+        beats: beats_of(None),
         whole: size.len() < 2 && std::env::var_os("ANVIL_SMALL").is_none(),
         luau,
         times: beside("times.txt"),
@@ -140,6 +147,17 @@ pub fn tell(why: &str) {
     }
     #[cfg(not(windows))]
     let _ = why;
+}
+
+/// A screen that shows 100 pictures a second or more gets 120 of them. `LOOK_BEATS` says otherwise.
+fn beats_of(screen: Option<u32>) -> u32 {
+    let asked = std::env::var("LOOK_BEATS")
+        .ok()
+        .and_then(|n| n.parse().ok());
+    asked.unwrap_or(match screen {
+        Some(thousandths) if thousandths >= 100_000 => 2,
+        _ => 1,
+    })
 }
 
 fn open(play: Play) -> Result<(), String> {
@@ -262,7 +280,10 @@ fn start(play: &Play) -> Result<(Child, ChildStdin, ChildStderr), String> {
     let [wide, high] = play.size;
     let at = |name: &str| format!("{}/{name}", play.folder);
     let size = format!("return {{ {wide}, {high} }}\n");
-    std::fs::write(at("watch-size.luau"), size).map_err(|e| format!("{}: {e}", play.folder))?;
+    let beats = format!("return {}\n", play.beats);
+    std::fs::write(at("watch-size.luau"), size)
+        .and_then(|()| std::fs::write(at("watch-beats.luau"), beats))
+        .map_err(|e| format!("{}: {e}", play.folder))?;
     // What U kept in an earlier game stays.
     let log = std::fs::File::options()
         .create(true)
@@ -326,9 +347,10 @@ fn listen(from: ChildStderr, shared: &Shared, sounds: &Sounds, hold: impl Fn(boo
     shared.end();
 }
 
-/// Tells the game about the hands when its next frame is due.
-fn pace(mut to: ChildStdin, shared: &Shared) {
-    let step = Duration::from_secs_f64(1. / FRAMES);
+/// Tells the game about the hands when its next frame is due. When frames have come too late, the player's side leaves out as
+/// many: fewer pictures are seen then, and the game is as fast as the clock.
+fn pace(mut to: impl Write, shared: &Shared, beats: u32) {
+    let step = 1. / (FRAMES * f64::from(beats));
     let mut due = Instant::now();
     for frame in 1.. {
         let now = shared.until(|now| now.written >= frame && now.written < now.taken + AHEAD);
@@ -337,14 +359,17 @@ fn pace(mut to: ChildStdin, shared: &Shared) {
         }
         drop(now);
         std::thread::sleep(due.saturating_duration_since(Instant::now()));
-        let line = shared.hands.lock().unwrap().line();
+        let late = due.elapsed().as_secs_f64();
+        let out = (late.min(LATEST) / step) as u32;
+        let mut line = shared.hands.lock().unwrap().line();
+        if out > 0 {
+            line.insert_str(0, &format!("z {out}\t"));
+        }
         shared.now().since = Some(Instant::now());
         if to.write_all(line.as_bytes()).is_err() {
             return;
         }
-        // Three late frames are made up for. More would be a game that runs too fast after each pause.
-        let latest = Instant::now().checked_sub(3 * step);
-        due = latest.map_or(due + step, |latest| latest.max(due + step));
+        due += Duration::from_secs_f64(step * f64::from(out + 1) + (late - LATEST).max(0.));
     }
 }
 
@@ -587,7 +612,7 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
     let mut heard: Vec<u8> = vec![];
     let (mut frames, mut shots) = (hands.lines(), 0);
     let mut shot: Option<&str> = None;
-    let (mut paint, mut took) = (false, vec![]);
+    let (mut paint, mut took, mut looks) = (false, vec![], 0);
     loop {
         let Some(look) = shared.until(|now| !now.looks.is_empty()).looks.pop_front() else {
             break;
@@ -596,7 +621,9 @@ fn tried(play: Play, hands: &str) -> Result<(), String> {
         painter.scene.hear(&look);
         clock.at("hear");
         sounds.hear(&look);
-        let mut moment = [0.; 2 * 44100 / FRAMES as usize];
+        looks += 1;
+        let of_look = |n: u64| (n as f64 * 44100. / (FRAMES * f64::from(play.beats))) as usize;
+        let mut moment = vec![0.; 2 * (of_look(looks) - of_look(looks - 1))];
         sounds.fill(&mut moment, 44100.);
         heard.extend(moment.iter().flat_map(|one| one.to_le_bytes()));
         seen.write_all(look.as_bytes()).map_err(bad)?;
@@ -755,6 +782,7 @@ impl Canvas {
         let (mut child, hear, from) = start(play)?;
         step("the game runs");
         let screens = Arc::new(Screens::default());
+        let beats = play.beats;
         let threads = {
             let (one, two) = (self.shared.clone(), self.shared.clone());
             let (screens, words) = (screens.clone(), self.words.clone());
@@ -766,7 +794,7 @@ impl Canvas {
                         let _ = tell.send_event(Told::Hold(held));
                     })
                 }),
-                std::thread::spawn(move || pace(hear, &two)),
+                std::thread::spawn(move || pace(hear, &two, beats)),
                 std::thread::spawn(move || screens.paint(&words)),
             ]
         };
@@ -911,6 +939,8 @@ impl App {
         let screen = events
             .primary_monitor()
             .or_else(|| events.available_monitors().next());
+        let shows = screen.as_ref();
+        self.play.beats = beats_of(shows.and_then(|one| one.refresh_rate_millihertz()));
         if let Some(screen) = screen.filter(|_| whole) {
             self.play.size = screen.size().into();
         }
@@ -926,7 +956,11 @@ impl App {
         let window = Arc::new(window);
         self.window = Some(window.clone());
         self.sized(window.inner_size());
-        step(&format!("a window of {:?}", window.inner_size()));
+        step(&format!(
+            "a window of {:?}, {} frames in one of the server's",
+            window.inner_size(),
+            self.play.beats
+        ));
         let instance = instance();
         step("it asks for the card");
         let surface = instance.create_surface(window);
@@ -1206,4 +1240,76 @@ fn name_of(code: KeyCode) -> Option<&'static str> {
         F12 => "F12",
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A game that needs so long for each of its frames, and counts those that it runs and those that it leaves out.
+    struct Game<'a> {
+        shared: &'a Shared,
+        works: Duration,
+        until: Instant,
+        ran: u32,
+        out: u32,
+    }
+
+    impl Write for &mut Game<'_> {
+        fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+            let text = String::from_utf8_lossy(line);
+            let out = text
+                .strip_prefix("z ")
+                .and_then(|n| n.split('\t').next()?.parse().ok());
+            self.out += out.unwrap_or(0);
+            self.ran += 1;
+            std::thread::sleep(self.works);
+            let mut now = self.shared.now();
+            now.written += 1;
+            now.taken += 1;
+            now.over = Instant::now() > self.until;
+            Ok(line.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// However long its frames take, a game is as fast as the clock, and as many pictures are seen as there is time for.
+    #[test]
+    fn a_slow_game_shows_less_and_gets_no_slower() {
+        let played = |beats, works| {
+            let shared = Shared::default();
+            shared.now().written = 1;
+            let mut game = Game {
+                shared: &shared,
+                works: Duration::from_millis(works),
+                until: Instant::now() + Duration::from_secs(1),
+                ran: 0,
+                out: 0,
+            };
+            pace(&mut game, &shared, beats);
+            (game.ran, game.ran + game.out)
+        };
+        let near = |is: u32, should: u32| is.abs_diff(should) <= should / 8;
+        // A machine that does other things meanwhile shows fewer.
+        let shows = |is: u32, should: u32| is <= should + should / 8 && is >= should / 2;
+        for (beats, works, seen, all) in [
+            (1, 1, 60, 60),
+            (2, 1, 120, 120),
+            (2, 12, 82, 120),
+            (1, 25, 40, 60),
+        ] {
+            let (ran, whole) = played(beats, works);
+            assert!(
+                near(whole, all),
+                "{beats} {works}: {whole} frames passed, and it should be {all}"
+            );
+            assert!(
+                shows(ran, seen),
+                "{beats} {works}: {ran} were seen, and it should be {seen}"
+            );
+        }
+    }
 }

@@ -314,7 +314,7 @@ return function(S)
 				left[name] = goal
 			end
 		end
-		tween.t += I.FRAME
+		tween.t += (rec[i].side.since or 1) * I.FRAME
 		if tween.rests then
 			-- The frame in which a rest ends moves nothing, and the round begins with the next one, whatever was left of it.
 			-- So does each round after one that ended (`tests/standin/rounds.luau`).

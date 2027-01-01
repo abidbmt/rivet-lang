@@ -1460,6 +1460,12 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		return side.gap ~= nil or side.gone == true
 	end
 
+	local sides_api = {}
+	-- A frame that a player's machine is too slow for, or stands still in. The next one has its time as well.
+	function sides_api.leaves_out(side)
+		side.untold = (side.untold or 0) + FRAME
+	end
+
 	local function side_frame(side)
 		for _, item in arrived(side.shown) do
 			for _, op in item.ops do
@@ -1480,7 +1486,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 				if side.still == 0 then
 					side.stills = (side.stills or 0) + 1
 				end
-				side.untold = (side.untold or 0) + FRAME
+				sides_api.leaves_out(side)
 				if side.still <= -({ 30, 90, 300, 18 })[side.stills % 4 + 1] then
 					side.still = 1500
 				end
@@ -1489,7 +1495,7 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		end
 		-- A machine with 30 frames a second: every second one of the server's, with the time of both.
 		if MACHINE.every ~= nil and side.started and (I.frame() - side.began) % MACHINE.every ~= 0 then
-			side.untold = (side.untold or 0) + FRAME
+			sides_api.leaves_out(side)
 			return
 		end
 		S.early = true
@@ -1568,7 +1574,6 @@ AvatarContextMenuTarget AddAvatarContextMenuOption RemoveAvatarContextMenuOption
 		run_deferred()
 	end
 
-	local sides_api = {}
 	local reach = require("./reach")(S)
 	sides_api.reach = reach
 	-- What a press on a prompt tells of all prompts together, on both sides.

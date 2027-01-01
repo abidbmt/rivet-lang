@@ -29,7 +29,10 @@ local S = {}
 
 -- A frame is 16,667 µs, at least what Roblox's take at 60 a second, so a
 -- wait always covers its time, as on Roblox.
-local FRAME = 0.016667
+-- A player's screen may show more: then so many of its frames pass in one of the server's, which keeps to 60 (`tools/window.py`).
+-- In a test each has as many as the other.
+local OF_SERVER = 1
+local FRAME = 0.016667 / OF_SERVER
 local frame = 0
 local epoch = 1797283421 -- the first run's clock on Roblox, so dates look real
 
@@ -532,7 +535,9 @@ end
 
 local function later(seconds: number, frames: number, thread: thread, ...)
 	order += 1
-	table.insert(current.waiting, { frame + frames, order, thread, table.pack(...), frame * FRAME + S.worked() + seconds })
+	local w = { frame + frames, order, thread, table.pack(...), frame * FRAME + S.worked() + seconds }
+	table.insert(current.waiting, w)
+	return w
 end
 
 
@@ -757,7 +762,7 @@ function task.wait(seconds: number?): number
 	end
 	local frames = frames_for(s)
 	S.held[me] = "waiting"
-	later(s, frames, me, frames * FRAME - S.worked())
+	later(s, frames, me, frames * FRAME - S.worked()).says = true
 	return (coroutine.yield())
 end
 function task.cancel(...)
@@ -7843,8 +7848,14 @@ end
 function S.run_due(side)
 	S.early = false
 	S.resuming = true
+	-- So long it didn't run.
+	side.since, side.ran = if side == server then OF_SERVER else math.max(1, frame - (side.ran or frame - 1)), frame
 	for _, w in S.due_of(side.waiting, 5) do
 		S.held[w[3]] = nil
+		-- A side that had no frame then wakes it later, and `task.wait` says so.
+		if w.says and frame > w[1] then
+			w[4][1] += (frame - w[1]) * FRAME
+		end
 		resume_on(side, w[3], S.all_of(w[4]))
 	end
 	S.resuming = false
@@ -7922,7 +7933,8 @@ function S.run(main: () -> ())
 		if S.on_frame ~= nil then
 			S.on_frame()
 		end
-		if S.sides ~= nil then
+		local of_server = frame % OF_SERVER == 0
+		if S.sides ~= nil and of_server then
 			S.sides.arrive()
 			run_deferred()
 		end
@@ -7934,14 +7946,16 @@ function S.run(main: () -> ())
 			sounds.on()
 			run_deferred()
 		end
-		S.wake(server)
-		S.both_now(stepped, pre, FRAME, frame * FRAME)
-		S.together.step()
-		post["\0now"](FRAME)
-		S.with_camera(server)
-		S.run_due(server)
-		heartbeat["\0now"](FRAME)
-		run_deferred()
+		if of_server then
+			S.wake(server)
+			S.both_now(stepped, pre, OF_SERVER * FRAME, frame * FRAME)
+			S.together.step()
+			post["\0now"](OF_SERVER * FRAME)
+			S.with_camera(server)
+			S.run_due(server)
+			heartbeat["\0now"](OF_SERVER * FRAME)
+			run_deferred()
+		end
 		-- A story's screen is a player's, so its frames are drawn.
 		if S.device ~= nil then
 			local signals = rec[methods.GetService(game, "RunService")].signals

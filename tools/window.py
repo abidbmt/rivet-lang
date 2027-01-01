@@ -191,6 +191,19 @@ def tries():
             wrong.append("what was typed into the box came out as: " + "; ".join(line for line in said.split("\n") if "wrote" in line))
         if (times := said.count("pressed")) != 1:
             wrong.append(f"one click on a button was heard {times} times")
+        # Each side by itself: in a second, by a tween that takes one, 60 frames. With two of the player's in one of the server's it
+        # has 120, and as many fewer as are left out, and a wait and a frame say how long they took.
+        shutil.copy(os.path.join(at, "game/said.txt"), os.path.join(at, "first.txt"))
+        open(os.path.join(at, "fast.txt"), "w").write("\n" * 30 + "z 1\n\nz 3\n\n\n" * 10 + "\n" * 160)
+        open(os.path.join(at, "game/said.txt"), "w").close()
+        subprocess.run([program, "live", "files.txt", "game", *size, luau, *WAYS, "./task1.luau"], cwd=at, check=True,
+                       env={**os.environ, "LOOK_HANDS": "fast.txt", "LOOK_BEATS": "2"}, stdout=subprocess.DEVNULL)
+        for name, player in (("first.txt", 60), ("game/said.txt", 80)):
+            told = open(os.path.join(at, name), encoding="utf-8").read()
+            for side, many in (("server", 60), ("player", player)):
+                of = re.search(rf"{side}: (\d+) frames of (\d+) hundredths, waited (\d+)", told)
+                if of is None or abs(int(of[1]) - many) > 1 or any(abs(int(n) - 100) > 3 for n in of.groups()[1:]):
+                    wrong.append(f"{name}: the {side} should have {many} frames in a second, and says: {of and of[0]}")
         if wrong:
             sys.exit("tools/window.py --tries:\n" + "\n".join(wrong))
 
