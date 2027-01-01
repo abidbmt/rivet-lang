@@ -1,7 +1,7 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::bent::{Bent, Fold, OnCard};
-use crate::clock::Clock;
+use crate::clock::{Clock, Marks};
 use crate::flies;
 use crate::hidden;
 use crate::measured::Measured;
@@ -1832,6 +1832,7 @@ impl Drawer {
         over: &Over,
         pages: &[&Page],
         to: &wgpu::Texture,
+        marks: Option<&Marks>,
     ) {
         let mut clock = Clock::begin();
         let (world, grade) = self.lit(scene, ready);
@@ -1841,8 +1842,13 @@ impl Drawer {
         over.lay(&self.device, &mut todo, Some((&last, &near)), pages, to);
         clock.at("paint");
         let shadows = ready.shadows.lock().unwrap().take();
-        self.queue
-            .submit(shadows.into_iter().chain([todo.finish()]));
+        let before = marks.map(|marks| marks.before(&self.device));
+        let (after, read) = marks.map(|marks| marks.after(&self.device)).unzip();
+        let all = before.into_iter().chain(shadows).chain([todo.finish()]);
+        self.queue.submit(all.chain(after));
+        if let Some((marks, read)) = marks.zip(read) {
+            marks.read(read);
+        }
         clock.at("submit");
     }
 
@@ -3081,8 +3087,9 @@ pub fn device(instance: &wgpu::Instance, window: Option<&wgpu::Surface>) -> Resu
         Some(_) => wgpu::Features::PIPELINE_STATISTICS_QUERY,
         None => wgpu::Features::empty(),
     };
+    let marks = adapter.features() & Marks::NEED;
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        required_features: lists | counts,
+        required_features: lists | counts | marks,
         required_limits: wgpu::Limits {
             max_texture_array_layers: 256,
             // The ground of the evening takes 1.3 GB.

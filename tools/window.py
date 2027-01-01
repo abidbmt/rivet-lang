@@ -130,6 +130,7 @@ def pack(folder, name, program, luau, out):
         # A program with a window of its own and no black one beside it.
         header = struct.unpack_from("<I", exe, 0x3C)[0]
         struct.pack_into("<H", exe, header + 24 + 68, 2)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "wb") as f:
         f.write(exe + data + id + struct.pack("<Q", len(data)) + LAST)
     os.chmod(out, 0o755)
