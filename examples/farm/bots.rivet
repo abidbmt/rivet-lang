@@ -30,7 +30,8 @@ let ACTS = ACT_EVERY / RATE
 -- Through the barn, over the yard or by the house, as X in metres: each team takes another way each minute.
 let LANES = [-15, 2, 14]
 
--- An enemy as a bot has them in mind.
+-- An enemy as a bot has them in mind: whom his own eyes made out, by their number, or somebody he only heard, under a
+-- number below 0 of his own. Nobody tells by a sound who it was.
 pub struct Known {
     id: int
 
@@ -53,9 +54,29 @@ pub struct Known {
     -- They went behind boards before the bot's eyes, and it fires through those a moment longer.
     behind: bool = false
 
-    -- When a sound last told where.
+    -- When a sound last told where, and how many have: each makes the place surer.
     placed: int = -1000
+    sounds: int = 0
+
+    -- How long he has looked at the place and seen nobody there, in seconds.
+    empty: number = 0
 }
+
+-- A shot, for whoever hears it: it takes its time to get there.
+struct Shot {
+    at: Vector3
+    tick: int
+    of: Soldier
+}
+
+-- The shots that may still be on their way to somebody, the oldest first.
+let shots: [Shot] = []
+
+-- When each last fired: the flash catches the eye.
+let fired: [int: int] = [:]
+
+-- How many have been heard and not seen, for their numbers.
+var unseen = 0
 
 pub enum Plan {
     -- Nobody known: on to the next place, with the other of the pair behind.
@@ -82,6 +103,10 @@ struct Nerve {
     -- What of 100 they had in the last step, and how much their arms shook.
     health: int = 100
     shaken: number = 0
+
+    -- When they were last shot at, and whom they take for the one who did it, as soon as his shot is heard.
+    shot_at: int = -100000
+    by: int = 0
 }
 
 pub struct Bot {
@@ -414,6 +439,37 @@ fn reads(man: Soldier) -> bool {
     age < waits or (if came == 0 { age < LOADS } else { arena.at.tick - came < waits * RATE })
 }
 
+let KNEE = Vector3(0, 0.6 * METRE, 0)
+
+-- So near they feel somebody whom they neither see nor hear, in metres.
+let FEELS = 2.5
+
+-- Two places that lie closer together than this, as a cosine, are one way to an ear: 20 degrees.
+let SAME_WAY = 0.94
+
+-- How far across somebody's sight a man has to go for a full notice, in radians a second.
+let ACROSS = math.rad(0.8)
+
+-- How wide eyes wander to both sides of where the rifle points, as a tangent: while nothing is about, and while they wait for
+-- somebody there.
+let WANDERS = 1
+let WAITS = 0.3
+
+-- The chance that one glance falls near enough to somebody to catch him, 0 to 1. He catches an eye that rests up to so many
+-- metres beside him: a few while he keeps still, and ten times as many while he goes across the sight or fires.
+pub fn catches(off: Vector3, ahead: Vector3, body: Walker, fires: bool, expects: bool) -> number {
+    let fighting = numbers.fighting
+    let far = math.max(off.Magnitude, METRE)
+    let across = (body.velocity - off.Unit * body.velocity.Dot(off.Unit)).Magnitude / far
+    let moves = if fires { 1 } else { math.min(across / ACROSS, 1) }
+    let shows = math.lerp(math.lerp(1, 0.6, body.crouch), 0.35, body.prone)
+    let reach = math.lerp(fighting.catches_still, fighting.catches_moving, moves) * METRE * shows
+    let wide = far * if expects { WAITS } else { WANDERS }
+    let aside = math.abs(off.Cross(ahead).Y)
+
+    if off.Dot(ahead) > 0 and aside - wide > reach { 0 } else { math.min(reach / wide, 1) }
+}
+
 -- As many as a look takes in. Of more enemies, the rest wait for the looks after it.
 let AT_A_LOOK = 6
 
@@ -443,22 +499,21 @@ fn look_round(bot: Bot, tick: int) {
         let faces = Vector3(off.X, 0, off.Z).Unit.Dot(ahead)
 
         -- Eyes see far ahead, less to the sides, less in fog. For who is right beside them, or is heard near, they turn
-        -- the head.
-        let heard = far < fighting.turns_for and known != nil and known.last > 0 and tick - known.last < RATE
+        -- the head, to where they think he is.
+        let heard = far < fighting.turns_for and heard_there(bot, me, off, tick)
         let clear = contrast(from, from + off)
-        let mark = if clear > 0 and (faces > 0.35 or far < 4 or heard) { mark_on(from, other) } else { nil }
+        let mark = if clear > 0 and (faces > 0.35 or far < FEELS or heard) { mark_on(from, other) } else { nil }
 
         if let mark = mark {
             let made = known ?? Known(id: other.id, first: tick)
-            let moving = other.near.body.velocity.Magnitude / METRE > 1
-            let slow = math.lerp(fighting.notice_near, fighting.notice_far, math.clamp((far - 10) / 70, 0, 1) ^ 2)
-            let open = (if moving { 1.6 } else { 1 }) * math.lerp(1, 0.6, other.near.body.crouch) * if faces > 0.8 { 1 } else { 0.5 }
+            let body = other.near.body
+            let expects = heard or tick - bot.warned < 5 * RATE
 
             if made.sure == 0 {
                 write(tick, bot.man.id, other.id, .Moved(far))
             }
 
-            made.sure = math.min(made.sure + dt / slow * open * clear, 1)
+            made.sure = math.min(made.sure + dt * fighting.glances * catches(off, ahead, body, tick - (fired[other.id] ?? -1000) <= LOOK_EVERY * looks, expects) * clear, 1)
 
             if made.sure < 1 {
                 -- They stop for a moment at what moved, and not again for a while.
@@ -469,6 +524,7 @@ fn look_round(bot: Bot, tick: int) {
             } else {
                 if not made.seen {
                     made.first = tick
+                    knows_who(bot, me, mark)
                     write(tick, bot.man.id, other.id, .Saw(far))
                 }
 
@@ -481,6 +537,7 @@ fn look_round(bot: Bot, tick: int) {
                 made.eyes = tick
                 made.open = true
                 made.behind = false
+                made.empty = 0
             }
 
             bot.known[other.id] = made
@@ -499,56 +556,200 @@ fn look_round(bot: Bot, tick: int) {
             known.open = if known.behind { since < THROUGH } else { since < fighting.keeps_down_for and field.sees(from, known.mark) }
             known.sure = math.max(known.sure - dt / 3, 0)
 
-            if (known.last == 0 and known.sure == 0) or (tick - known.last > fighting.remember_for * RATE and known.last > 0) {
+            if known.last == 0 and known.sure == 0 {
                 bot.known.remove(other.id)
             }
         }
     }
 }
 
--- He heard somebody: about where that was, `off` metres wrong for each metre, and no more than once a second.
-fn hears(bot: Bot, of: Soldier, off: number, tick: int) {
-    let far = (of.near.body.at - bot.man.near.body.at).Magnitude
-    let known = bot.known[of.id] ?? Known(id: of.id, first: tick)
-
-    if tick - known.placed > RATE {
-        known.placed = tick
-        known.at = of.near.body.at + Vector3(luck.NextNumber(-1, 1), 0, luck.NextNumber(-1, 1)) * (far * off)
-        known.moves = Vector3.zero
+-- Whether they heard somebody that way a moment ago.
+fn heard_there(bot: Bot, me: Vector3, off: Vector3, tick: int) -> bool {
+    for (_, known) in bot.known {
+        if known.sounds > 0 and tick - known.last < RATE and off.Unit.Dot((known.at - me).Unit) > SAME_WAY {
+            return true
+        }
     }
 
-    known.last = tick
-    known.sure = math.max(known.sure, 0.5)
-    bot.known[of.id] = known
+    false
 }
 
--- A shot is heard over the whole farm, and says about where it came from. Mates are told of what one sees.
-pub fn hear_shot(of: Soldier, tick: int) {
-    for bot in bots {
-        if bot.man.near.side != of.near.side and bot.alive and bot.known[of.id]?.seen != true {
-            write(tick, bot.man.id, of.id, .HeardShot)
-            hears(bot, of, 0.12, tick)
+-- Now he sees him: whom he had heard there was this one.
+fn knows_who(bot: Bot, me: Vector3, mark: Vector3) {
+    for (id, known) in bot.known {
+        if id < 0 and (known.at - me).Unit.Dot((mark - me).Unit) > SAME_WAY {
+            bot.known.remove(id)
         }
     }
 }
 
--- Steps behind him: of one who runs from far off, of one who walks from near, and none of one who goes low. While he
--- fires he hears nobody.
+-- Steps from one time that they go through whom they don't see to the next.
+let AGAIN_EVERY = 3 * LOOK_EVERY
+
+-- How long they look at a place with nobody in it until they think of him no more, in seconds: where they saw him, and
+-- where they only heard him, since there he may be some metres beside it.
+let SEES_EMPTY = 1
+let HEARS_EMPTY = 3
+
+-- Whom they have in mind and don't see: forgotten after a while, and sooner where they see that nobody is there.
+fn think_again(bot: Bot, tick: int) {
+    let from = eye(bot.man)
+    let ahead = ahead_of(bot.man.near.body.yaw)
+
+    for (id, known) in bot.known {
+        -- Who fell before their eyes is over, and of who fell behind a wall they know nothing.
+        if id > 0 and fallen(arena.at.thing(id)?.near ?? GONE) {
+            if tick - known.eyes < RATE {
+                bot.known.remove(id)
+                continue
+            }
+
+            known.seen = false
+        }
+
+        if known.seen or known.last == 0 {
+            continue
+        }
+
+        let off = known.at + KNEE - from
+
+        if tick - known.last > RATE and off.Unit.Dot(ahead) > 0.8 and field.sees(from, known.at + KNEE) {
+            known.empty += AGAIN_EVERY / RATE
+        }
+
+        if tick - known.last > numbers.fighting.remember_for * RATE or known.empty > (if known.eyes > 0 { SEES_EMPTY } else { HEARS_EMPTY }) {
+            bot.known.remove(id)
+        }
+    }
+}
+
+-- How far beside it a sound seems, in radians: from ahead, and from behind, where ears are worse. And how far off: two of
+-- three times within a third of it, since people judge how far a sound was worst of all.
+let ASIDE = (0.09, 0.2)
+let ABOUT = 0.33
+
+-- As often as not near 0, and hardly ever past 2.
+fn dice() -> number {
+    math.clamp(math.sqrt(-2 * math.log(1 - luck.NextNumber())) * math.cos(TAU * luck.NextNumber()), -2.2, 2.2)
+}
+
+-- Where a sound seems to come from.
+fn by_ear(man: Soldier, at: Vector3) -> Vector3 {
+    let off = at - man.near.body.at
+    let (ahead, behind) = ASIDE
+    let turned = dice() * if off.Dot(ahead_of(man.near.body.yaw)) > 0 { ahead } else { behind }
+    man.near.body.at + CFrame.Angles(0, turned, 0) * off * math.exp(dice() * ABOUT)
+}
+
+-- Whom they have in mind and have only heard.
+pub fn heard_only(bot: Bot) -> [Known] {
+    let all: [Known] = []
+
+    for (id, known) in bot.known {
+        if id < 0 {
+            all.push(known)
+        }
+    }
+
+    all
+}
+
+-- They heard somebody. Whom they have in mind that way already it was, and else somebody new.
+fn hears(bot: Bot, from: Vector3, tick: int) -> Known? {
+    let me = bot.man.near.body.at
+    let at = by_ear(bot.man, from)
+    var same: Known? = nil
+    var nearest = SAME_WAY
+
+    for (_, known) in bot.known {
+        let way = (known.at - me).Unit.Dot((at - me).Unit)
+
+        if known.last > 0 and way > nearest {
+            same = known
+            nearest = way
+        }
+    }
+
+    -- He sees who makes it.
+    if same?.seen == true {
+        return same
+    }
+
+    if same == nil {
+        unseen += 1
+    }
+
+    let known = same ?? Known(id: -unseen, at: at, first: tick)
+    known.sounds += 1
+    known.at = known.at.Lerp(at, math.max(1 / known.sounds, 0.3))
+    known.moves = Vector3.zero
+    known.placed = tick
+    known.last = tick
+    known.empty = 0
+    known.sure = math.max(known.sure, 0.5)
+    bot.known[known.id] = known
+    known
+}
+
+-- Metres that a sound goes in a second, and the longest way over the farm, in steps.
+let SOUND = 340
+let DIES = math.ceil(200 / SOUND * RATE)
+
+pub fn hear_shot(of: Soldier, tick: int) {
+    shots.push(Shot(at: eye(of), tick: tick, of: of))
+    fired[of.id] = tick
+}
+
+-- The shots that have got to them since they last listened. One is heard over the whole farm.
+fn hear_shots(bot: Bot, tick: int) {
+    let ear = bot.man.near.body.at
+
+    for shot in shots {
+        let came = shot.tick + math.ceil((shot.at - ear).Magnitude / METRE / SOUND * RATE)
+
+        if came > tick or came <= tick - LOOK_EVERY or shot.of.near.side == bot.man.near.side {
+            continue
+        }
+
+        write(tick, bot.man.id, shot.of.id, .HeardShot)
+        let known = hears(bot, shot.at, tick) ?? continue
+
+        -- Who has nobody to fight looks over there.
+        if target_of(bot) == nil and tick - bot.glimpsed > 2 * RATE {
+            bot.glimpse = known.at + Vector3(0, 1.2 * METRE, 0)
+            bot.glimpsed = tick
+        }
+
+        -- A bullet that came past is there before its shot, and the two belong together.
+        if tick - bot.nerve.shot_at < DIES and bot.nerve.by == 0 {
+            bot.nerve.by = known.id
+        }
+    }
+}
+
+-- Steps behind him: of one who runs from far off, of one who walks from near, and none of one who goes low. Half as far with
+-- a wall between that is higher than they are. While he fires he hears nobody.
 fn hear_steps(bot: Bot, tick: int) {
     if bot.burst > 0 {
         return
     }
 
+    let me = bot.man.near.body.at
+
     for of in standing[bot.man.near.side.other()]! {
         let body = of.near.body
+        let off = (body.at - me).Magnitude
+
+        if off > numbers.fighting.hears_running * METRE or bot.known[of.id]?.seen == true {
+            continue
+        }
+
         let fast = body.velocity.Magnitude / METRE
         let far = if fast > 2.6 { numbers.fighting.hears_running } else if fast > 0.6 and body.crouch < 0.5 { numbers.fighting.hears_walking } else { 0 }
 
-        let off = (body.at - bot.man.near.body.at).Magnitude
-
-        if off < far * METRE and bot.known[of.id]?.seen != true {
+        if off < far * METRE and (off < far * METRE / 2 or field.struck(eye(bot.man), eye(of)) == nil) {
             write(tick, bot.man.id, of.id, .HeardSteps(off / METRE))
-            hears(bot, of, 0.15, tick)
+            hears(bot, body.at, tick)
         }
     }
 }
@@ -561,11 +762,6 @@ fn choose(bot: Bot, tick: int) {
     let minds = minded[bot.man.near.side]!
 
     for (id, known) in bot.known {
-        if fallen(arena.at.thing(id)?.near ?? GONE) {
-            bot.known.remove(id)
-            continue
-        }
-
         if known.last == 0 {
             continue
         }
@@ -574,7 +770,8 @@ fn choose(bot: Bot, tick: int) {
         let known_only = if known.seen { 0 } else { 60 + (tick - known.last) / RATE * 4 }
         let mates = (minds[id] ?? 0) - if id == bot.target { 1 } else { 0 }
         let others = if far < numbers.fighting.turns_for { 0 } else { mates * numbers.fighting.spreads }
-        let worth = far + known_only + others - if id == bot.target { 8 } else { 0 }
+        let shoots = if id == bot.nerve.by and tick - bot.nerve.shot_at < 4 * RATE { 50 } else { 0 }
+        let worth = far + known_only + others - shoots - if id == bot.target { 8 } else { 0 }
 
         if worth < least {
             best = id
@@ -660,8 +857,6 @@ fn crosses(body: Walker, from: Vector3, to: Vector3) -> bool {
 fn taken(bot: Bot, spot: int) -> bool {
     bots.any(|other| other.goal == spot and mates(bot, other)) or by_player(bot, spot)
 }
-
-let KNEE = Vector3(0, 0.6 * METRE, 0)
 
 -- Nobody runs to and fro between two places.
 fn just_left(bot: Bot, spot: int) -> number {
@@ -963,10 +1158,18 @@ fn go_on(bot: Bot, ways: Ways, there: bool) {
 -- Behind the nearest thing, from whoever they have in mind. With nothing near they stay down where they are.
 fn shelter(bot: Bot, ways: Ways) {
     let hurt = bot.nerve.hurt.runs()
-    let known = bot.known[bot.target]
 
+    -- From whoever shot at them. Until his shot is heard they only get low.
+    let shooter = bot.known[bot.nerve.by]
+
+    if shooter == nil and not hurt and arena.at.tick - bot.nerve.shot_at < DIES {
+        return
+    }
+
+    let known = shooter ?? bot.known[bot.target]
     let goal = ways.spots[bot.goal]
-    let near = goal.cover != nil and not goal.boards and (goal.at - bot.man.near.body.at).Magnitude < 14 * METRE
+    let faces = known == nil or (known.at - goal.at).Unit.Dot(goal.cover ?? Vector3.zero) > 0.4
+    let near = goal.cover != nil and faces and not goal.boards and (goal.at - bot.man.near.body.at).Magnitude < 14 * METRE
 
     if bot.plan == .Hide or ((bot.plan == .Flank or bot.plan == .Storm) and not hurt) or (near and not hurt) {
         return
@@ -1450,9 +1653,12 @@ fn look_at(bot: Bot, now: Now) -> Vector3 {
             let away = (known.mark - from).Magnitude / METRE
             return known.mark + if known.seen { known.moves * (away / 850 + 0.12) } else { Vector3.zero }
         }
+    }
 
-        -- Behind a wall nobody knows where he goes: they look about there, with the rifle down.
-        if now.way == Vector3.zero {
+    -- Behind a wall nobody knows where he goes: they look about there, with the rifle down. Who is too far to fight is
+    -- still looked for.
+    if now.way == Vector3.zero {
+        if let known = now.known ?? bot.known[bot.target] {
             let off = known.at - bot.man.near.body.at
             let turns = math.sin(now.tick / RATE * 0.8 + bot.sway) * 0.35
             return from + CFrame.Angles(0, turns, 0) * Vector3(off.X, 0, off.Z).Unit * far
@@ -1745,6 +1951,11 @@ fn feel(bot: Bot, fell: [Soldier]) {
     let shaken = man.near.arms.shaken
     let beside = fell.any(|other| other.near.side == man.near.side and (other.near.body.at - man.near.body.at).Magnitude < 9 * METRE)
 
+    if health < nerve.health or shaken > nerve.shaken + DUCKS_AT {
+        nerve.shot_at = arena.at.tick
+        nerve.by = 0
+    }
+
     if health < nerve.health {
         nerve.hurt.lasts(numbers.fighting.wounded_for)
         bot.thinks.lasts(0)
@@ -1825,6 +2036,8 @@ pub fn think(tick: int) {
         man.kept().stood = not fallen(man.near)
     }
 
+    shots.retain(|shot| tick - shot.tick < DIES + LOOK_EVERY)
+
     if tick % RATE == 0 {
         for side in Side.cases {
             call_storm(side, tick)
@@ -1896,7 +2109,13 @@ pub fn think(tick: int) {
 
         if turn % LOOK_EVERY == 0 {
             look_round(bot, tick)
+            hear_shots(bot, tick)
             hear_steps(bot, tick)
+
+            if turn % AGAIN_EVERY == 0 {
+                think_again(bot, tick)
+            }
+
             choose(bot, tick)
         }
 

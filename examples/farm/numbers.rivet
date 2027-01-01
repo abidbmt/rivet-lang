@@ -45,9 +45,11 @@ pub struct Fighting {
     holds_for: int = 180
     begins_again_in: int = 8
 
-    -- Seconds until a bot notices who stands in the open 10 metres away, and at 80 metres.
-    notice_near: number = 0.25
-    notice_far: number = 4
+    -- How many metres beside the point where a bot looks somebody still catches his eye: who keeps still, and who goes across
+    -- his sight. Measured with soldiers before a wood, 40 to 230 metres off (TNO, 2011). And glances in a second.
+    catches_still: number = 4.5
+    catches_moving: number = 42
+    glances: number = 3
 
     -- They go on toward whoever is farther than this, in metres, and fire at nobody there.
     fights_within: number = 42

@@ -5,7 +5,7 @@ use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field, outside}
 use ways.{ways_of}
-use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, remove_bot}
+use bots.{Bot, bothers, bots, farm_goes_to, hear_shot, heard_only, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
@@ -107,8 +107,11 @@ test("four fight four") {
 
     arena.overheard.push(|_, sound| {
         if let Shot(of, _, muzzle, way) = sound {
-            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 { 1 } else { 0 }
             let bot = bots.find(|bot| bot.man.id == of)
+
+            -- Through boards that somebody went behind they fire on purpose.
+            let means_it = bot?.known[bot?.target ?? 0]?.behind == true
+            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 and not means_it { 1 } else { 0 }
 
             if let known = bot?.known[bot?.target ?? 0] {
                 let off = known.mark - muzzle
@@ -652,7 +655,7 @@ test("nobody aims or fires at somebody behind a wall, a hedge or a corner, howev
         expect(not field.sees((from + eye) * METRE, (to + eye) * METRE))
         let (shots, aims, _) = await faces(bot, other, from, to, 8)
         print("behind something: {shots} shots, {aims} steps with the gun up")
-        expect(bot.known[other.id] != nil and shots == 0 and aims == 0)
+        expect(bot.known[other.id] == nil and heard_only(bot).len() > 0 and shots == 0 and aims == 0)
     }
 
     -- Beside the barn he is seen, and then he goes round its corner.
@@ -764,6 +767,7 @@ test fn turns(bot: Bot, other: Soldier, fast: number, crouch: number) -> (bool, 
     bot.known = [:]
     bot.target = 0
     bot.man.hands.legs.yaw = away
+    bot.man.near.body.yaw = away
     bot.look = Spring(at: Vector3(away, 0, 0))
 
     for step in 0..steps {
@@ -779,9 +783,7 @@ test fn turns(bot: Bot, other: Soldier, fast: number, crouch: number) -> (bool, 
         other.near.body.crouch = crouch
         await task.wait(1 / RATE)
 
-        if let known = bot.known[other.id] {
-            heard = heard or (known.last > 0 and known.eyes < 0)
-        }
+        heard = heard or heard_only(bot).len() > 0
     }
 
     (heard, math.abs(math.deg((bot.man.near.body.yaw - away + math.pi) % (2 * math.pi) - math.pi)))
