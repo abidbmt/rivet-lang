@@ -5,6 +5,7 @@ use crate::clock::Clock;
 use crate::flies;
 use crate::hidden;
 use crate::measured::Measured;
+use crate::over::{Over, Page};
 use crate::scene::{
     BOTH, Bar, Camera, Files, Laid, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
 };
@@ -23,9 +24,9 @@ use wgpu::util::{DeviceExt, DrawIndexedIndirectArgs};
 use wgpu::{BufferUsages as Use, TextureFormat as Format, TextureUsages as For};
 
 /// What is nearer or farther isn't seen, in studs.
-const NEAR: f32 = 0.1;
+pub const NEAR: f32 = 0.1;
 /// Roblox draws nothing farther ahead than this: from three heights the F-16's sea ended at 99,200 to 101,700 studs.
-const FAR: f32 = 100_000.;
+pub const FAR: f32 = 100_000.;
 const SUN: u32 = 2048;
 /// The sun's pictures keep e to the height: 0.093 a stud in the near ones, measured on bars before a wall. It is the
 /// same number over how deep each sees, and more would grow too large to count with.
@@ -271,6 +272,27 @@ impl Count {
 /// How many triangles were in sight and how many dots were colored, by what they were for.
 pub type Counted = BTreeMap<&'static str, [u64; 3]>;
 
+/// What one picture leaves for the next (`Drawer::keep`).
+#[derive(Default)]
+struct Kept {
+    textures: Vec<wgpu::Texture>,
+    /// How many of them this picture has asked for.
+    asked: usize,
+    corners: Room,
+    threes: Room,
+}
+
+/// A buffer with room to grow, and how many bytes of what stays lie in it.
+#[derive(Default)]
+struct Room(Option<wgpu::Buffer>, usize);
+
+/// A picture as the card has it: its light, how near each dot is, and its colors.
+struct Painted {
+    light: wgpu::Texture,
+    near: wgpu::TextureView,
+    last: wgpu::Texture,
+}
+
 /// A picture, and how far each point of it is from the eye where something needs to know.
 pub struct Drawn {
     pub count: Option<Counted>,
@@ -384,6 +406,7 @@ pub struct Drawer {
     screens: Vec<(String, u32)>,
     /// They as things.
     sheets: Vec<Part>,
+    kept: Option<Mutex<Kept>>,
 }
 
 /// One way to draw, for any kind of thing (`One::kind`, and `shown` in `scene.wgsl`), and the same for one kind alone, where
@@ -695,6 +718,15 @@ fn by_day(scene: &Scene) -> f32 {
 
 impl Drawer {
     pub fn new(files: &Files, words: Arc<Words>) -> Result<Drawer, String> {
+        Drawer::on(|| device(&instance(), None), files, words)
+    }
+
+    /// The same on the card that `found` gives: a window has asked for one that can draw into it.
+    pub fn on(
+        found: impl FnOnce() -> Result<Card, String> + Send,
+        files: &Files,
+        words: Arc<Words>,
+    ) -> Result<Drawer, String> {
         // Everything of the game's files, read at the same time.
         let mut shapes = shapes::simple();
         let at = |id: &String| files.pictures.get(id).cloned().unwrap_or_default();
@@ -710,7 +742,7 @@ impl Drawer {
                 .map(|(name, path)| s.spawn(move || shapes::read(name, path)))
                 .collect();
             let grains = s.spawn(|| open_grains(&paths));
-            let device = s.spawn(device);
+            let device = s.spawn(found);
             (
                 models
                     .into_iter()
@@ -720,7 +752,12 @@ impl Drawer {
                 device.join().expect("a driver answers"),
             )
         });
-        let (device, queue, driver) = device?;
+        let Card {
+            device,
+            queue,
+            adapter,
+        } = device?;
+        let driver = adapter.get_info().name;
         let counts = device
             .features()
             .contains(wgpu::Features::PIPELINE_STATISTICS_QUERY);
@@ -888,7 +925,14 @@ impl Drawer {
             words,
             screens: vec![],
             sheets: vec![],
+            kept: None,
         })
+    }
+
+    /// From now on each picture uses the textures and buffers of the one before it, as a window wants it: made anew they take
+    /// longer than the picture. So each `ready` has to be drawn before the next one begins.
+    pub fn keep(&mut self) {
+        self.kept = Some(Default::default());
     }
 
     /// Whatever the scene shows for the first time: shapes that the game made itself, the sky, and the pictures of what
@@ -1343,8 +1387,33 @@ impl Drawer {
     }
 
     /// What stays and what this picture alone has, one behind the other.
-    fn both(&self, stays: &[u8], own: &[u8], usage: Use) -> wgpu::Buffer {
+    fn both(
+        &self,
+        stays: &[u8],
+        own: &[u8],
+        usage: Use,
+        room: fn(&mut Kept) -> &mut Room,
+    ) -> wgpu::Buffer {
         let size = (stays.len() + own.len()) as u64;
+        if let Some(kept) = &self.kept {
+            let mut kept = kept.lock().unwrap();
+            let Room(there, filled) = room(&mut kept);
+            if there.as_ref().is_none_or(|b| b.size() < size) {
+                *there = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: None,
+                    size: size + size / 4 + (1 << 22),
+                    usage: usage | Use::COPY_DST,
+                    mapped_at_creation: false,
+                }));
+                *filled = 0;
+            }
+            let buffer = there.as_ref().expect("it was made");
+            self.queue
+                .write_buffer(buffer, *filled as u64, &stays[*filled..]);
+            self.queue.write_buffer(buffer, stays.len() as u64, own);
+            *filled = stays.len();
+            return buffer.clone();
+        }
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size,
@@ -1373,20 +1442,42 @@ impl Drawer {
         format: Format,
         usage: For,
     ) -> wgpu::Texture {
-        self.device.create_texture(&wgpu::TextureDescriptor {
+        let size = wgpu::Extent3d {
+            width: size[0],
+            height: size[1],
+            depth_or_array_layers: size[2],
+        };
+        let mut kept = self.kept.as_ref().map(|kept| kept.lock().unwrap());
+        if let Some(kept) = &mut kept {
+            kept.asked += 1;
+            if let Some(one) = kept.textures.get(kept.asked - 1)
+                && one.size() == size
+                && one.mip_level_count() == steps
+                && one.sample_count() == samples
+                && one.format() == format
+                && one.usage() == usage
+            {
+                return one.clone();
+            }
+        }
+        let made = self.device.create_texture(&wgpu::TextureDescriptor {
             label: None,
-            size: wgpu::Extent3d {
-                width: size[0],
-                height: size[1],
-                depth_or_array_layers: size[2],
-            },
+            size,
             mip_level_count: steps,
             sample_count: samples,
             dimension: wgpu::TextureDimension::D2,
             format,
             usage,
             view_formats: &[],
-        })
+        });
+        if let Some(kept) = &mut kept {
+            let k = kept.asked - 1;
+            match kept.textures.get_mut(k) {
+                Some(one) => *one = made.clone(),
+                None => kept.textures.push(made.clone()),
+            }
+        }
+        made
     }
 
     fn bind(
@@ -1413,6 +1504,9 @@ impl Drawer {
     pub fn ready(&mut self, scene: &mut Scene, camera: &Camera, wide: u32, high: u32) -> Ready {
         self.missing.clear();
         self.torn.clear();
+        if let Some(kept) = &mut self.kept {
+            kept.get_mut().unwrap().asked = 0;
+        }
         let mut clock = Clock::begin();
         self.turn_shapes(scene);
         self.fetch(scene);
@@ -1652,6 +1746,41 @@ impl Drawer {
 
     /// The same picture, for whoever doesn't wait for it yet.
     pub fn begin(&self, scene: &Scene, ready: &Ready) -> Drawing {
+        let (world, grade) = self.lit(scene, ready);
+        let far = scene.signs.iter().any(|s| !s.on_top);
+        self.shade(ready, &world, &grade, far)
+    }
+
+    /// Draws it into the picture `to`, with the `pages` laid on top: for a window, which nobody reads back.
+    pub fn show(
+        &self,
+        scene: &Scene,
+        ready: &Ready,
+        over: &Over,
+        pages: &[&Page],
+        to: &wgpu::Texture,
+    ) {
+        let (world, grade) = self.lit(scene, ready);
+        let mut todo = self.device.create_command_encoder(&Default::default());
+        let Painted { near, last, .. } = self.paint(&mut todo, ready, &world, &grade);
+        let last = last.create_view(&Default::default());
+        over.lay(&self.device, &mut todo, Some((&last, &near)), pages, to);
+        let shadows = ready.shadows.lock().unwrap().take();
+        self.queue
+            .submit(shadows.into_iter().chain([todo.finish()]));
+    }
+
+    /// What a texture shows, once all is drawn.
+    pub fn read(&self, from: &wgpu::Texture) -> RgbaImage {
+        let mut todo = self.device.create_command_encoder(&Default::default());
+        let there = self.give(&mut todo, from);
+        let until = self.queue.submit([todo.finish()]);
+        let bytes = taken(&self.device, &until, &there, from.width() * 4);
+        RgbaImage::from_raw(from.width(), from.height(), bytes).expect("as many as its size says")
+    }
+
+    /// The light of a picture, in numbers.
+    fn lit(&self, scene: &Scene, ready: &Ready) -> (World, Grade) {
         let tune = self.tune;
         let light = |name: &str| linear(scene.three(name, Vec3::ZERO));
         let has_air = scene.light.contains_key("Atmosphere.Density");
@@ -1732,8 +1861,7 @@ impl Drawer {
             grade.adds += Vec4::new(c[0], c[1], c[2], 0.);
             grade.tint *= Vec4::new(c[3], c[4], c[5], 1.);
         }
-        let far = scene.signs.iter().any(|s| !s.on_top);
-        self.shade(ready, &world, &grade, far)
+        (world, grade)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2107,6 +2235,7 @@ impl Drawer {
             bytemuck::cast_slice(&self.corners),
             bytemuck::cast_slice(&bent.corners),
             Use::VERTEX,
+            |kept| &mut kept.corners,
         );
         let first = self.corners.len() as u32;
         let threes: Vec<u32> = bent.threes.iter().map(|n| first + n).collect();
@@ -2114,6 +2243,7 @@ impl Drawer {
             bytemuck::cast_slice(&self.threes),
             bytemuck::cast_slice(&threes),
             Use::INDEX,
+            |kept| &mut kept.threes,
         );
         let world_b = self.buffer(bytemuck::bytes_of(&world), Use::UNIFORM | Use::COPY_DST);
         let lamps_b = self.buffer(bytemuck::cast_slice(lamps), Use::STORAGE);
@@ -2350,7 +2480,13 @@ impl Drawer {
         pass(made, to, softer, Vec4::new(0., 1., soft, dots as f32));
     }
 
-    fn shade(&self, ready: &Ready, world: &World, grade_of: &Grade, far: bool) -> Drawing {
+    fn paint(
+        &self,
+        todo: &mut wgpu::CommandEncoder,
+        ready: &Ready,
+        world: &World,
+        grade_of: &Grade,
+    ) -> Painted {
         let Ready {
             corners,
             threes,
@@ -2364,7 +2500,6 @@ impl Drawer {
         let (wide, high) = (*wide, *high);
         self.queue
             .write_buffer(&ready.world_b, 0, bytemuck::bytes_of(world));
-        let mut todo = self.device.create_command_encoder(&Default::default());
         let many = For::RENDER_ATTACHMENT;
         let both = many | For::TEXTURE_BINDING;
         let deep = Format::Depth32Float;
@@ -2374,8 +2509,7 @@ impl Drawer {
         let near = of(self.texture([wide, high, 1], 4, deep, both));
         let light = self.texture([wide, high, 1], 1, rough, both | For::COPY_SRC);
         let made = light.create_view(&Default::default());
-        let last = self.texture([wide, high, 1], 1, Format::Rgba8Unorm, many | For::COPY_SRC);
-        let raw = self.tune.part > 0.;
+        let last = self.texture([wide, high, 1], 1, Format::Rgba8Unorm, both | For::COPY_SRC);
         let mut orders = Orders::default();
         let hides = orders.of(calls.seen.iter().filter(|c| !c.leaves));
         let same = calls.seen.chunk_by(|a, b| a.kind == b.kind);
@@ -2467,7 +2601,7 @@ impl Drawer {
         }
         use wgpu::BindingResource::TextureView as View;
         let grade = self.buffer(bytemuck::bytes_of(grade_of), Use::UNIFORM);
-        let glow = self.glow(&mut todo, &made, grade_of, wide, high);
+        let glow = self.glow(todo, &made, grade_of, wide, high);
         let grade = self.bind(
             &self.pipes.last,
             &[
@@ -2492,7 +2626,16 @@ impl Drawer {
             pass.set_bind_group(0, &grade, &[]);
             pass.draw(0..3, 0..1);
         }
+        Painted { light, near, last }
+    }
 
+    fn shade(&self, ready: &Ready, world: &World, grade: &Grade, far: bool) -> Drawing {
+        let (wide, high, calls) = (ready.wide, ready.high, &ready.calls);
+        let mut todo = self.device.create_command_encoder(&Default::default());
+        let Painted { light, near, last } = self.paint(&mut todo, ready, world, grade);
+        let many = For::RENDER_ATTACHMENT;
+        let raw = self.tune.part > 0.;
+        use wgpu::BindingResource::TextureView as View;
         let depths = far.then(|| {
             let depths = self.texture([wide, high, 1], 1, Format::R32Float, many | For::COPY_SRC);
             let bound = self.bind(&self.pipes.deep, &[View(&near)]);
@@ -2801,8 +2944,15 @@ fn lamps(
     (shines, views)
 }
 
-fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+/// What draws: a graphics card, or a driver that does without one.
+pub struct Card {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+    pub adapter: wgpu::Adapter,
+}
+
+pub fn instance() -> wgpu::Instance {
+    wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: if std::env::var_os("LOOK_NOOP").is_some() {
             wgpu::Backends::NOOP
         } else {
@@ -2816,13 +2966,22 @@ fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
         flags: wgpu::InstanceFlags::from_build_config()
             - wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL,
         ..Default::default()
-    });
-    let adapter =
-        pollster::block_on(instance.request_adapter(&Default::default())).map_err(|e| {
-            format!(
-                "no driver to draw with (mesa-vulkan-drivers is one without a graphics card): {e}"
-            )
-        })?;
+    })
+}
+
+/// A card, and with a window the fastest of those that can draw into it.
+pub fn device(instance: &wgpu::Instance, window: Option<&wgpu::Surface>) -> Result<Card, String> {
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: match window {
+            Some(_) => wgpu::PowerPreference::HighPerformance,
+            None => wgpu::PowerPreference::None,
+        },
+        compatible_surface: window,
+        ..Default::default()
+    }))
+    .map_err(|e| {
+        format!("no driver to draw with (mesa-vulkan-drivers is one without a graphics card): {e}")
+    })?;
     let lists = wgpu::Features::INDIRECT_FIRST_INSTANCE | wgpu::Features::MULTI_DRAW_INDIRECT;
     let counts = match std::env::var_os("LOOK_COUNT") {
         Some(_) => wgpu::Features::PIPELINE_STATISTICS_QUERY,
@@ -2839,7 +2998,11 @@ fn device() -> Result<(wgpu::Device, wgpu::Queue, String), String> {
         ..Default::default()
     }))
     .map_err(|e| e.to_string())?;
-    Ok((device, queue, adapter.get_info().name))
+    Ok(Card {
+        device,
+        queue,
+        adapter,
+    })
 }
 
 fn pipes(device: &wgpu::Device) -> Pipes {

@@ -15,6 +15,7 @@ return function(S, sides)
 		return rec[rec[side.services.Workspace].props.CurrentCamera].props
 	end
 
+	local print = S.says or print
 	local function say(kind: string, ...)
 		print(`\1{kind}\t{table.concat({ ... }, "\t")}`)
 	end

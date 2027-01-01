@@ -105,6 +105,15 @@ TELLS = [
 ]
 
 
+# For a window (`live.luau`): before each frame of the player's what the hands did, and after it what there is to see.
+LIVE = ["""			if S.feel == nil then
+				require("./watch-hands")(S, S.sides)
+				S.feel, S.shows = require("./watch-live")(S, S.sides, S.hands_do)
+			end
+			S.feel()
+""", "\t\t\tS.shows()\n"]
+
+
 # For `timed.py`: which function each thread began with.
 TIMED = """S.began = setmetatable({}, { __mode = "k" })
 function S.born(f)
@@ -311,6 +320,14 @@ return S
         shutil.copy(os.path.join(HERE, "hands.luau"), "watch-hands.luau")
         put("server.luau", "\t\t\tS.sides.frame()\n",
             '\t\t\tS.watch_hands = S.watch_hands or require("./watch-hands")(S, S.sides)\n\t\t\tS.watch_hands()\n\t\t\tS.sides.frame()\n')
+    if live := os.environ.get("WATCH_LIVE"):
+        # Somebody plays it in a window (`window.py`), as wide and high as it says.
+        put("seen.luau", "local EVERY = 6 --", "local EVERY = 1 --")
+        for name in ("hands", "live"):
+            shutil.copy(os.path.join(HERE, name + ".luau"), f"watch-{name}.luau")
+        put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.machine = { screen = require("./watch-size") }\n')
+        put("server.luau", "\t\t\tS.sides.frame()\n", LIVE[0] + "\t\t\tS.sides.frame()\n")
+        put("server.luau", "\t\t\tS.watch()\n", "\t\t\tS.watch()\n" + LIVE[1])
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\tS.shapes_of_files = require("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -431,7 +448,7 @@ def hands(job, skip):
     return "".join(f"    {line}\n" for line in lines)
 
 
-def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
+def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None, mouse=False):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
     copy_game(game, folder, private=private)
@@ -439,8 +456,8 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=(), private=None):
         if name.endswith(".rivet"):
             path = os.path.join(folder, name)
             code = without_tests(open(path).read())
-            # The stand-in has no mouse.
-            open(path, "w").write(code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
+            # Nobody moves the mouse of a game that is only watched.
+            open(path, "w").write(code if mouse else code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
     if play:
         code = without_tests(open(play).read())
         open(os.path.join(folder, "watched_play.rivet"), "w").write(code)

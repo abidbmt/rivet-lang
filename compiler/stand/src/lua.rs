@@ -53,6 +53,8 @@ unsafe extern "C-unwind" {
     pub fn lua_toboolean(l: State, idx: c_int) -> c_int;
     pub fn lua_pushnumber(l: State, n: c_double);
     pub fn lua_pushstring(l: State, s: *const c_char);
+    pub fn lua_pushlstring(l: State, s: *const c_char, len: usize);
+    pub fn lua_pushnil(l: State);
     pub fn lua_pushboolean(l: State, b: c_int);
     pub fn lua_pushvector(l: State, x: c_float, y: c_float, z: c_float);
     pub fn lua_pushcclosurek(
