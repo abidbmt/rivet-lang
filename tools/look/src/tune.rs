@@ -32,7 +32,6 @@ tune! {
     sun_green: 1., 0.7, 1.2;
     sun_blue: 1., 0.5, 1.2;
     /// What `Ambient`, `OutdoorAmbient` and the sky itself add.
-    inside: 1., 0., 3.;
     outside: 1., 0., 3.;
     sky_light: 1., 0., 3.;
     /// How bright the sky's picture is shown.
@@ -45,9 +44,6 @@ tune! {
     /// How much of the sky the haze covers, and how bright it is.
     haze: 0.0205, 0.001, 0.1;
     haze_light: 1.015, 0.1, 2.;
-    /// How much of the sky has to be left over a place for its whole light. Roblox reckons this in blocks of about four
-    /// studs, where light also comes in through doors and thin walls. Ours knows only what stands above.
-    covered: 0.08, 0., 1.;
     /// How much brighter the ground's own materials are than their pictures and colors say.
     ground: 1., 0.5, 2.;
     /// How high the bumps of a picture stand.

@@ -60,7 +60,6 @@ const SPOT_SOFT: f32 = 0.0115;
 const SPOT: f32 = 0.7072;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
-const ROOF: u32 = 1024;
 /// The strongest light that the air before a thing takes from the haze toward the sun: read off card 34, with a `Glare` of 5.
 const BLINDS: f32 = 3.;
 
@@ -102,7 +101,6 @@ struct World {
     suns: [Mat4; 3],
     /// How deep in each the level of the eye lies (`level_of`).
     levels: [Vec4; 3],
-    above: Mat4,
     eye: Vec4,
     way: Vec4,
     sun: Vec4,
@@ -350,7 +348,6 @@ struct Calls {
     /// Whether something that throws a shadow moved in what each of the sun's pictures sees: Roblox draws a picture of
     /// shadows again only then. In the app, views in which all stands still had no triangle in any shadow.
     stirred: [bool; 3],
-    above: Vec<Call>,
     lamps: Vec<Vec<Call>>,
     /// The corners that all lamps with a shadow see, for `LOOK_COUNT`: Roblox draws a shadow for each of them, and here only
     /// the nearest have one.
@@ -556,6 +553,10 @@ fn material_of(name: &str) -> f32 {
         _ => 0.92,
     }
 }
+
+/// How rough a `MaterialVariant` without a picture for it is. Such a one leaves the part its own color, too: read off the evening's
+/// sandbags in two views, 12 and 14 of 255 too dark before and 3 too light now. At 0.45, 0.75 and 0.92 they are farther off.
+const BARE: f32 = 0.6;
 
 /// A number of light in the 16 bits that a picture of light has for it.
 fn short(x: f32) -> u16 {
@@ -1287,6 +1288,7 @@ impl Drawer {
             )
         } else {
             let metal = matches!(&*part.material, "Metal" | "DiamondPlate" | "Foil");
+            let rough = if part.variant.is_empty() { rough } else { BARE };
             Vec4::new(0., f32::from(metal), 1., rough)
         }
     }
@@ -1606,12 +1608,6 @@ impl Drawer {
 
         let way = way_of_sun(scene);
         let suns = SUNS.map(|wide| sun_view(eye + ahead * wide * 0.7, way, wide));
-        let above = Mat4::orthographic_rh(-120., 120., -120., 120., 0., 600.)
-            * Mat4::look_to_rh(
-                (eye * 0.25).round() * 4. + Vec3::Y * 300.,
-                -Vec3::Y,
-                Vec3::Z,
-            );
 
         let every: Vec<_> = match self.count {
             Some(_) => lamps(&scene.lamps, eye, usize::MAX, None).1,
@@ -1633,7 +1629,6 @@ impl Drawer {
             flying,
             &shut,
             &suns,
-            &above,
             &lamp_views,
             &every,
             eye,
@@ -1651,7 +1646,6 @@ impl Drawer {
             suns,
             levels: suns.map(|sun| level_of(&sun, eye, way)),
             size: Vec4::new(wide as f32, high as f32, row_of(wide) as f32, 0.),
-            above,
             eye: eye.extend(lamps.len() as f32),
             way: way.extend(0.),
             ..Zeroable::zeroed()
@@ -1905,7 +1899,7 @@ impl Drawer {
                 SHADE,
             ),
             tune: [
-                Vec4::new(tune.sun, tune.inside, tune.outside, tune.sky_light),
+                Vec4::new(tune.sun, 0., tune.outside, tune.sky_light),
                 Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
                 Vec4::new(
                     tune.air,
@@ -1913,7 +1907,7 @@ impl Drawer {
                     tune.haze,
                     tune.haze_light,
                 ),
-                Vec4::new(tune.covered, tune.lamps, tune.neon, tune.lamp_spark),
+                Vec4::new(0., tune.lamps, tune.neon, tune.lamp_spark),
                 Vec4::new(by_day(scene), 0., 0., tune.part),
                 Vec4::new(tune.bumps, ready.wide as f32, ready.high as f32, 0.),
             ],
@@ -1953,7 +1947,6 @@ impl Drawer {
         flying: Vec<(f32, Range<u32>, u32)>,
         view: &Mat4,
         suns: &[Mat4; 3],
-        above: &Mat4,
         lamp_views: &[Mat4],
         every: &[[Vec4; 6]],
         eye: Vec3,
@@ -1983,7 +1976,6 @@ impl Drawer {
         }
         let seen = planes(view);
         let suns = suns.map(|s| planes(&s));
-        let above = planes(above);
         let lamp_views: Vec<_> = lamp_views.iter().map(planes).collect();
         let first = flying.len() as u32;
         let mut clear = flying;
@@ -2009,7 +2001,10 @@ impl Drawer {
                 let bare = kind.x == 2. && part.wears.is_empty();
                 let color = match () {
                     _ if bare => Vec3::ONE,
-                    _ if kind.x == 0. => on_material(&part.material, part.color),
+                    // A `MaterialVariant` without pictures leaves the part its own color.
+                    _ if kind.x == 0. && part.variant.is_empty() => {
+                        on_material(&part.material, part.color)
+                    }
                     _ => part.color,
                 };
                 ones.push(One {
@@ -2051,7 +2046,7 @@ impl Drawer {
                         asked.push((part, name, shape));
                     }
                     if part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves {
-                        clear.push(((at - eye).length(), lies.clone(), n));
+                        clear.push(((*view * at.extend(1.)).w, lies.clone(), n));
                         let glass = kind.x == 0. && part.material == "Glass";
                         panes.extend(glass.then_some(n));
                         // Glass hides nothing, whatever it wears: a truck's window swallowed the trees behind it.
@@ -2077,9 +2072,6 @@ impl Drawer {
                         call(&mut calls.suns[k], lies, n, leaves, 0);
                         calls.stirred[k] |= moved;
                     }
-                }
-                if sees(&above, at, far) && far > 1. {
-                    call(&mut calls.above, lies, n, leaves, 0);
                 }
                 for (k, lamp) in lamp_views.iter().enumerate() {
                     if sees(lamp, at, far) {
@@ -2381,13 +2373,11 @@ impl Drawer {
         let sides = faces.len().max(2) as u32;
         let lamp_t = self.texture([LAMP, LAMP, sides], 1, deep, both);
         let lamp_soft_t = self.texture([LAMP / 2, LAMP / 2, sides], 1, Format::Rgba32Float, both);
-        let roof_t = self.texture([ROOF, ROOF, 1], 1, deep, read);
         // How far off what one sees is, before anything of it is lit.
         let first_t = self.texture([wide, high, 1], 1, deep, read);
-        // Both are looked up many times for each dot, and a driver without a graphics card reads a row of numbers far faster than
-        // a picture.
-        let [roof_b, first_b] =
-            [&roof_t, &first_t].map(|t| self.numbers((row_of(t.width()) * t.height() * 4) as u64));
+        // It is looked up many times for each dot, and a driver without a graphics card reads a row of numbers far faster than a
+        // picture.
+        let first_b = self.numbers((row_of(wide) * high * 4) as u64);
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -2412,7 +2402,6 @@ impl Drawer {
             &[
                 View(&sun_v),
                 View(&lamp_v),
-                roof_b.as_entire_binding(),
                 View(&aired_v),
                 Sampler(&self.held),
                 first_b.as_entire_binding(),
@@ -2442,7 +2431,6 @@ impl Drawer {
         for (k, list) in calls.lamps.iter().enumerate() {
             shadows.push((layer(&lamp_t, k), &faces[k], list, false, "lamp"));
         }
-        shadows.push((layer(&roof_t, 0), &world.above, &calls.above, true, "roof"));
         // Leaves darken each other and what they stand on, like all else: read off the farm's hedges and card 52.
         let first: Vec<Call> = calls.seen.iter().chain(&calls.dims).cloned().collect();
         shadows.push((layer(&first_t, 0), shut, &first, true, "first"));
@@ -2489,18 +2477,17 @@ impl Drawer {
             }
             Count::end(&self.count, &mut pass);
         }
-        for (from, to) in [(&roof_t, &roof_b), (&first_t, &first_b)] {
-            let layout = wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row_of(from.width()) * 4),
-                rows_per_image: None,
-            };
-            todo.copy_texture_to_buffer(
-                from.as_image_copy(),
-                wgpu::TexelCopyBufferInfo { buffer: to, layout },
-                from.size(),
-            );
-        }
+        let layout = wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(row_of(wide) * 4),
+            rows_per_image: None,
+        };
+        let buffer = &first_b;
+        todo.copy_texture_to_buffer(
+            first_t.as_image_copy(),
+            wgpu::TexelCopyBufferInfo { buffer, layout },
+            first_t.size(),
+        );
 
         if world.way.y > 0. {
             let made = self.texture([SOFT, SOFT, 1], 1, Format::Rgba32Float, both);
@@ -3173,7 +3160,6 @@ fn pipes(device: &wgpu::Device) -> Pipes {
     let dark = group(&[
         (each, picture(raw, D::D2Array)),
         (each, picture(raw, D::D2Array)),
-        (each, row),
         (each, picture(float, D::Cube)),
         (each, smooth),
         (each, row),
