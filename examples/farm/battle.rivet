@@ -107,8 +107,11 @@ test("four fight four") {
 
     arena.overheard.push(|_, sound| {
         if let Shot(of, _, muzzle, way) = sound {
-            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 { 1 } else { 0 }
             let bot = bots.find(|bot| bot.man.id == of)
+
+            -- Through boards that somebody went behind they fire on purpose.
+            let means_it = bot?.known[bot?.target ?? 0]?.behind == true
+            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 and not means_it { 1 } else { 0 }
 
             if let known = bot?.known[bot?.target ?? 0] {
                 let off = known.mark - muzzle

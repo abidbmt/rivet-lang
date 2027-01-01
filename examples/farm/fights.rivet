@@ -59,8 +59,12 @@ test fn fight(luck: int, seconds: number, turned: fn() = || {}) {
     var walled = 0
 
     arena.overheard.push(|_, sound| {
-        if let Shot(_, _, muzzle, way) = sound {
-            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 { 1 } else { 0 }
+        if let Shot(of, _, muzzle, way) = sound {
+            let bot = bots.find(|bot| bot.man.id == of)
+
+            -- Through boards that somebody went behind they fire on purpose.
+            let means_it = bot?.known[bot?.target ?? 0]?.behind == true
+            walled += if field.free(muzzle, muzzle + way * 3 * METRE) < 1 and not means_it { 1 } else { 0 }
         }
     })
 
@@ -133,9 +137,10 @@ test fn hidden(luck: int, seconds: number, at: Vector3, who: int, shoots: int = 
     begin_with(luck)
     writes = true
 
+    -- Twice as many as come for the farm, so that it stays theirs when one of them falls: who has it is told to everybody.
     let south: [Soldier] = []
 
-    for _ in 1..4 {
+    for _ in 1..8 {
         let man = arena.add()
         man.near.side = .South
         start(man)
@@ -189,7 +194,7 @@ test("a fight of bots, counted") {
 }
 
 test("whoever falls, one can ask why") {
-    await why(2, 36)
+    await why(2, 60)
     expect(fallen_ones.len() > 2)
     expect(fallen_ones.all(|fell| answers(fell).all(|asked| asked.answer != "")))
 }
@@ -199,7 +204,7 @@ test("a fight goes on another way from a step on, and who is told to keeps his m
     expect(keeps_on.len() == 1)
 }
 
-test("four are hidden, and one of them fires and falls") {
+test("eight are hidden, and one of them fires and falls") {
     await hidden(1, 4, Vector3(20.5, 0, -21.9), 1, shoots: 2, falls: 3)
     expect(lines.any(|line| line.what is .HeardShot))
 }
