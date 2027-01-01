@@ -178,11 +178,11 @@ fn sparkle(n: vec3f, v: vec3f, l: vec3f, rough: f32, f0: vec3f) -> vec3f {
   // Where a lamp hangs at the eye the two are one, and a hair more than 1 when they are rounded.
   let away = clamp(1.0 - dot(h, v), 0.0, 1.0);
   let f = f0 + (1.0 - f0) * pow(away, 5.0);
-  // The sun on a material of our own, on a thing or on the ground: one rule for all of them, read off half a million dots of card
+  // The sun on a material of our own, on a thing or on the ground, and on leaves: one rule for all of them, read off half a million dots of card
   // 51, where grass, mud, track, stone and wood lie as in Roblox. Its shine is wider than the picture says (the 0.108). Read off
   // the card alone it was right for the road's yard to a tenth. Then it was fitted to both and to the farm's walls, and it held on
   // the evening and on four views of the road that no number comes from. How it grows toward the sun (0.3) is off the farm's ground.
-  if (of_ours && by_sun && !banded_) {
+  if ((of_ours || leafy) && by_sun && !banded_) {
     let wide = min(r * r * r * r + 0.108, 1.0);
     let e = nh * nh * (wide - 1.0) + 1.0;
     let leans = 0.5 * (max(dot(n, l), 0.0) + max(dot(n, v), 0.0)) + 0.01;
@@ -468,17 +468,17 @@ const PALE = vec3f(0.027, 0.175, 1.4); // how much of the sky it mirrors, of the
 var<private> cut: bool = false; // whether this dot belongs to leaves, whose rims have five steps (`fs_leafy`)
 var<private> leafy: bool = false; // whether this dot wears a picture with holes, such as leaves, grass and stains
 var<private> of_ours: bool = false; // whether this dot is of a material of our own, not of Roblox's or of a picture that a thing wears
-// In the sun leaves give back more matt light than what is firm, and shine less, least where one looks along with the sun. Read off
-// five pictures of the farm and two of the road, and it held on the evening: their skies count for 0.5, 0.31 and 0.82.
-const LEAF_MATT = 1.15;
-const LEAF_SHINE = vec2f(0.77, 0.22);
+// In the sun leaves are like a material of our own that is part metal: they shine by the same rule, which 168,000 pieces of four
+// pictures of the road and the farm came to by themselves. What is their own is how fast their matt light goes as the game lets
+// things mirror more of the sky (`EnvironmentSpecularScale` s): metal takes 0.6 s + 1.15 s * s of it, 0.3 on the road (0.31), 0.59 on
+// the farm (0.5) and all of it in the evening (0.82), where firm metal takes s. It held in nine views that it wasn't read off.
+const LEAF = vec2f(0.6, 1.15);
+const LEAF_SHINE = 1.03;
 // What air lies before leaves takes less of their sunlight than of everything else: read off 7,500 pieces of the farm's far trees
 // between 350 and 2,500 studs, whichever way they face, and seen in its hedges and its near trees too. A game's own fog seems to do
 // the same: with it the road's far trees are nearer to Roblox's (0.964 to 0.960 %). Nobody knows why it is so.
 const LEAF_FAR = 0.55;
-const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
-const LEAF_SKY = 0.7; // and how much in what it mirrors of the sky: read off the evening's oak, and a little better in the farm and on the road
-const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
+const LEAF_SKY = 0.7; // how much of a metal a leaf is in what it mirrors of the sky: read off the evening's oak, and a little better in the farm and on the road
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32) -> vec3f {
   let rough = abs(shine);
@@ -490,7 +490,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // and the road, whose skies count for 0.5 and 0.31, and off card 54 at 1.
   let matt = base * (1.0 - metal * select(1.0, 0.3, leafy));
   // A material of the game's own gives a little less of the sun back than a plain part does (platform/roblox.md).
-  let in_sun = base * select(1.0 - metal, LEAF_MATT * (1.0 - metal * LEAF), leafy) * select(1.0, 0.968, of_ours && !banded_ && !leafy);
+  let in_sun = base * select(1.0 - metal, max(1.0 - metal * (LEAF.x + LEAF.y * W.more.w), 0.0), leafy) * select(1.0, 0.968, leafy || (of_ours && !banded_));
   let free = open(w, up);
   // Beside a wall or under a tree it is as bright as in the open. Only where next to no sky is left does one stand inside.
   let held = smoothstep(0.0, max(W.tune[3].x, 0.001), free);
@@ -555,9 +555,9 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
     let hazed = select(0.0, select(fogged(away_), 1.0 - left_of(away_), W.air.w > 0.0), leafy);
     let got = W.tune[0].x * nl * sun_seen(w) * (1.0 + LEAF_FAR * hazed) * mix(1.0, PLAINER.z, off);
     by_sun = true;
-    let own = select(metals * mix(W.more.w, 1.0, 0.8 * beside_glint(up, v, W.way.xyz)), metal * GLINT, leafy);
+    let own = select(metals * mix(W.more.w, 1.0, 0.8 * beside_glint(up, v, W.way.xyz)), metal, leafy);
     let mirrors = mix(vec3f(0.04), base, own);
-    let leaf_shines = select(1.0, LEAF_SHINE.x + LEAF_SHINE.y * (1.0 - dot(v, normalize(v + W.way.xyz))), leafy);
+    let leaf_shines = select(1.0, LEAF_SHINE, leafy);
     c += got * (shines * mix(vec3f(1.0), WITH_SKY, W.more.w) * in_sun
       + shines * select(sparkle(n, v, W.way.xyz, shine, mirrors), vec3f(cornered), cornered >= 0.0) * W.tune[1].w * leaf_shines);
   }

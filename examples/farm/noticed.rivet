@@ -1,0 +1,283 @@
+use rivet.act.{RATE}
+use rivet.spring.{Spring}
+use arena.{arena}
+use bots.{Bot, bots, hear_shot, heard_only}
+use field.{field, outside}
+use numbers.{METRE, numbers}
+use soldier.{Soldier, go, start}
+use ways.{ways_of}
+use war_kit.uniforms.{Side}
+
+-- What a bot notices, one thing at a time: each test has one bot of the north, and somebody of the south whom it puts where
+-- it wants him.
+
+test fn one_and_other(at: Vector3, yaw: number) -> (Bot, Soldier) {
+    numbers.fighting.a_side = 1
+    let other = arena.add()
+    other.near.side = .South
+    start(other)
+    await task.wait(1.5)
+    let bot = bots.find(|bot| bot.man.near.side == .North)!
+    start(bot.man)
+    bot.alive = false
+    bot.man.near.body.at = at * METRE
+    bot.man.near.body.yaw = yaw
+    await task.wait(0.1)
+    bot.look = Spring(at: Vector3(yaw, 0, 0))
+    (bot, other)
+}
+
+-- Each step, until `seconds` are over or `done` says so: the steps that it took.
+test fn holds_him(other: Soldier, at: Vector3, seconds: number, done: fn() -> bool) -> int {
+    var steps = 0
+
+    while steps < seconds * RATE and not done() {
+        other.near.body.at = at * METRE
+        other.near.body.velocity = Vector3.zero
+        other.kept().health = 100
+        await task.wait(1 / RATE)
+        steps += 1
+    }
+
+    steps
+}
+
+-- Behind the barn, and the field north of it, where nobody sees the other.
+let BEHIND = Vector3(20.5, 0, -21.9)
+let FAR = Vector3(-30, 0, 45)
+
+test("a shot takes its time to a bot, and then he knows about where somebody fired and not who") {
+    let (bot, other) = await one_and_other(FAR, 0)
+    let _ = await holds_him(other, BEHIND, 1, || false)
+    expect(heard_only(bot).len() == 0)
+    hear_shot(other, arena.at.tick)
+    let far = (BEHIND - bot.man.near.body.at / METRE).Magnitude
+    let took = await holds_him(other, BEHIND, 2, || heard_only(bot).len() > 0)
+    let known = heard_only(bot).first()!
+    let off = (known.at / METRE - BEHIND).Magnitude
+    print("{far} metres off, heard after {took / RATE} s, and {off} metres beside it")
+    expect(took / RATE >= far / 340 and took / RATE < far / 340 + 0.25)
+    expect(bot.known[other.id] == nil and off > 0.5)
+}
+
+test("the more shots he hears from one place the surer he is of it, and it stays one man") {
+    let (bot, other) = await one_and_other(FAR, 0)
+    var (first, last) = (0.0, 0.0)
+
+    for _ in 1..12 {
+        start(bot.man)
+        bot.alive = false
+        bot.man.near.body.at = FAR * METRE
+        bot.known = [:]
+
+        for shot in 1..8 {
+            hear_shot(other, arena.at.tick)
+            let _ = await holds_him(other, BEHIND, 0.5, || false)
+            let known = heard_only(bot).first()!
+            let off = (known.at / METRE - BEHIND).Magnitude
+
+            if shot == 1 {
+                first += off / 12
+            } else if shot == 8 {
+                last += off / 12
+            }
+        }
+
+        expect(heard_only(bot).len() <= 2)
+    }
+
+    print("{first} metres off after one shot, {last} after eight")
+    expect(last < first)
+}
+
+test("of somebody who falls behind a wall a bot knows nothing, and of one who falls before his eyes he does") {
+    let (bot, other) = await one_and_other(Vector3(-6, 0, 4), 0)
+    let there = Vector3(-8, 0, -12)
+    let _ = await holds_him(other, there, 6, || bot.known[other.id]?.seen == true)
+    expect(bot.known[other.id]?.seen == true)
+
+    -- He goes behind the barn's corner, and falls there.
+    let _ = await holds_him(other, Vector3(-12, 0, -12), 1.2, || false)
+    expect(bot.known[other.id]?.seen == false)
+    go(other, .Fallen(Vector3.zero))
+    await task.wait(0.5)
+    expect(bot.known[other.id] != nil)
+
+    start(other)
+    let _ = await holds_him(other, there, 6, || bot.known[other.id]?.seen == true)
+    go(other, .Fallen(Vector3.zero))
+    await task.wait(0.7)
+    expect(bot.known[other.id] == nil)
+}
+
+test("who sees that nobody is there any more doesn't look for him there") {
+    let (bot, other) = await one_and_other(Vector3(-6, 0, 4), 0)
+    let there = Vector3(-8, 0, -12)
+    let _ = await holds_him(other, there, 6, || bot.known[other.id]?.seen == true)
+    let took = await holds_him(other, BEHIND, 10, || bot.known[other.id] == nil)
+    print("forgotten after {took / RATE} s, and where he couldn't see it after {numbers.fighting.remember_for}")
+    expect(bot.known[other.id] == nil and took < 7 * RATE)
+}
+
+-- How many of forty are out of the shooter's sight, or flat on the ground, three seconds after a bullet came past them. They
+-- stand in cover in the farm, have heard somebody fire from ahead, and are shot at from another side.
+test fn gets_away() -> int {
+    let ways = ways_of(field)
+    let (bot, other) = await one_and_other(FAR, 0)
+    let places = ways.spots.filter(|spot| spot.cover != nil and not spot.boards and spot.at.Y < 1 and outside(spot.at) == 0)
+    var safe = 0
+
+    for n in 1..40 {
+        let spot = places[n * 7 % places.len() + 1]
+        let way = spot.cover!
+        let yaw = math.atan2(-way.X, -way.Z)
+        let side = CFrame.Angles(0, if n % 2 == 0 { 1.6 } else { -1.6 }, 0) * way
+        let (ahead, from) = (ways.spots[ways.nearest(spot.at + way * 25 * METRE)].at / METRE, ways.spots[ways.nearest(spot.at + side * 25 * METRE)].at / METRE)
+        start(bot.man)
+        bot.alive = false
+        bot.man.near.body.at = spot.at
+        bot.man.near.body.yaw = yaw
+        await task.wait(0.05)
+        bot.look = Spring(at: Vector3(yaw, 0, 0))
+        other.near.body.at = ahead * METRE
+        hear_shot(other, arena.at.tick)
+        let _ = await holds_him(other, ahead, 1, || false)
+        other.near.body.at = from * METRE
+        hear_shot(other, arena.at.tick)
+        bot.man.near.arms.shaken = 0.6
+        let _ = await holds_him(other, from, 3, || false)
+        let eye = bot.man.near.body.at + Vector3(0, 1.1, 0) * METRE
+        safe += if bot.man.near.body.prone > 0.5 or not field.sees((from + Vector3(0, 1.5, 0)) * METRE, eye) { 1 } else { 0 }
+    }
+
+    safe
+}
+
+test("who is shot at from another side than he looks gets out of the way of that one first") {
+    let safe = await gets_away()
+    print("{safe} of 40 are safe three seconds later")
+    expect(safe >= 20)
+}
+
+-- In the open, with nothing before him for 35 metres.
+let FROM = Vector3(-20, 0, 56)
+
+-- Seconds until a bot has made somebody out who stands so many metres before him in the open south field, and goes so fast
+-- across or toward him.
+test fn made_out(bot: Bot, other: Soldier, far: number, across: number, toward: number, crouch: number) -> number {
+    start(bot.man)
+    bot.alive = false
+    bot.man.near.body.at = FROM * METRE
+    await task.wait(0.1)
+    bot.known = [:]
+    bot.warned = -100000
+    bot.glimpsed = -100000
+    var steps = 0
+
+    while steps < 40 * RATE and bot.known[other.id]?.seen != true {
+        bot.man.near.body.at = FROM * METRE
+        bot.man.near.body.yaw = 0
+        bot.look = Spring(at: Vector3.zero)
+        bot.warned = -100000
+        bot.glimpsed = arena.at.tick
+        other.near.body.at = (FROM - Vector3(0, 0, far)) * METRE
+        other.near.body.velocity = Vector3(across, 0, toward) * METRE
+        other.near.body.crouch = crouch
+        other.kept().health = 100
+        await task.wait(1 / RATE)
+        steps += 1
+    }
+
+    steps / RATE
+}
+
+test("who keeps still is found late, and who goes across his sight at once") {
+    let (bot, other) = await one_and_other(FROM, 0)
+    numbers.fighting.calm = true
+    let still = await made_out(bot, other, 35, 0, 0, 0)
+    let low = await made_out(bot, other, 35, 0, 0, 1)
+    let comes = await made_out(bot, other, 35, 0, 1.5, 0)
+    let crosses = await made_out(bot, other, 35, 1.5, 0, 0)
+    let near = await made_out(bot, other, 10, 0, 0, 0)
+    print("35 metres off: still {still} s, still and on the knee {low}, straight at him {comes}, across {crosses}; 10 metres off and still {near}")
+    expect(crosses < 0.8 and still > 3 * crosses and low > still and low < 20 and comes > 2 * crosses and near < still)
+}
+
+test("a shot too far off to fight turns his head there, from wherever it comes") {
+    let (bot, other) = await one_and_other(FAR, 0)
+    let at = Vector3(33.5, 0, -4)
+    var turned = 0
+
+    for n in 1..8 {
+        start(bot.man)
+        bot.alive = false
+        bot.known = [:]
+        bot.glimpsed = -100000
+        bot.man.near.body.at = FAR * METRE
+        let way = (at - FAR).Unit
+        let yaw = math.atan2(-way.X, -way.Z) + 0.5 + n * 0.6
+        bot.man.near.body.yaw = yaw
+        await task.wait(0.05)
+        bot.look = Spring(at: Vector3(yaw, 0, 0))
+        hear_shot(other, arena.at.tick)
+
+        let took = await holds_him(other, at, 2, || {
+            let yaw = bot.man.near.body.yaw
+            Vector3(-math.sin(yaw), 0, -math.cos(yaw)).Dot(way) > 0.85
+        })
+
+        turned += if took < 2 * RATE { 1 } else { 0 }
+    }
+
+    print("{turned} of 8 turned there within two seconds")
+    expect(turned >= 7)
+}
+
+test("who walks beside one who is shot at gets down or behind something too, who is far from him goes on, and none lies in the other") {
+    numbers.fighting.a_side = 3
+    let other = arena.add()
+    other.near.side = .South
+    start(other)
+    await task.wait(1.5)
+    let north = bots.filter(|bot| bot.man.near.side == .North)
+    let from = Vector3(33.5, 0, 12.5)
+    var (himself, near, away) = (0, 0, 0)
+    var closest = math.huge
+
+    for _ in 1..8 {
+        for bot in bots.filter(|bot| bot.man.near.side == .South) {
+            go(bot.man, .Fallen(Vector3.zero))
+        }
+
+        for (i, bot) in north.enumerate() {
+            start(bot.man)
+            bot.alive = false
+            bot.man.near.body.at = (Vector3(-6, 0, 56) + [Vector3.zero, Vector3(3, 0, 0), Vector3(0, 0, -20)][i]) * METRE
+            bot.man.near.body.yaw = 0
+        }
+
+        let _ = await holds_him(other, from, 0.5, || false)
+        hear_shot(other, arena.at.tick)
+        north[1].man.near.arms.shaken = 0.6
+        var (he_ducks, ducks, other_ducks) = (false, false, false)
+
+        let _ = await holds_him(other, from, 4, || {
+            he_ducks = he_ducks or north[1].plan == .Hide
+            ducks = ducks or north[2].plan == .Hide
+            other_ducks = other_ducks or north[3].plan == .Hide
+
+            if north[1].man.near.body.prone == 1 and north[2].man.near.body.prone == 1 {
+                closest = math.min(closest, (north[1].man.near.body.at - north[2].man.near.body.at).Magnitude / METRE)
+            }
+
+            false
+        })
+
+        himself += if he_ducks { 1 } else { 0 }
+        near += if ducks { 1 } else { 0 }
+        away += if other_ducks { 1 } else { 0 }
+    }
+
+    print("{himself} of 8 himself, {near} of 8 beside him, {away} of 8 twenty metres off, and the nearest two lie {closest} metres from each other")
+    expect(himself >= 7 and near >= 7 and away <= 1 and closest > 1.5 and closest < 20)
+}

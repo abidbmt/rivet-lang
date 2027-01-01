@@ -4,6 +4,7 @@
     python3 tools/fights.py examples/farm fighting.fights_within=20,60        # today's number against these two
     python3 tools/fights.py examples/farm --why --luck 7                      # who falls in a minute of fight 7
     python3 tools/fights.py examples/farm --why "South 5" --luck 7            # and for each of his deaths, why
+    python3 tools/fights.py examples/farm --cheats                            # does a bot know what it can't know yet?
     python3 tools/fights.py examples/farm --if "South 5" --luck 7 --from 19   # and if he hadn't changed his mind then?
 
 The same luck gives the same fight, down to the last bullet, so everything said here can be looked at again. Each fight is a
@@ -24,6 +25,7 @@ SAYS = {
     "life": "seconds a life lasts, in the middle",
     "metres": "metres a deadly shot goes, in the middle",
     "shots": "shots in a fight",
+    "walled": "shots with a wall right before the barrel",
     "south": "of those who fall, by the south",
 }
 
@@ -143,6 +145,50 @@ def what_if(game, luck, seconds, whom, since, tries):
     print("That is more than luck." if chance < 0.01 else f"That can be luck: it alone does so in {chance:.0%} of such tries.")
 
 
+# Two places that hardly anybody sees into, in metres, and what happens there in which second. In each pair only
+# something differs that nobody in the north can know of yet.
+SHED, HOUSE = "Vector3(20.5, 0, -21.9)", "Vector3(9.55, 0, -4.2)"
+PAIRS = {
+    "somebody who keeps still, in two places": (f"{SHED}, 1", f"{HOUSE}, 1"),
+    "who of four it was that fired": (f"{SHED}, 1, shoots: 14", f"{SHED}, 2, shoots: 14"),
+    "a shot, before it can be heard": (f"{SHED}, 1", f"{SHED}, 1, shoots: 14"),
+    "somebody who falls, and nobody sees it": (f"{SHED}, 1", f"{SHED}, 1, falls: 14"),
+    "somebody who was heard and then falls": (f"{SHED}, 1, shoots: 14", f"{SHED}, 1, shoots: 14, falls: 15"),
+}
+SOUND = 340
+RATE = 60
+FROM = 14 * RATE
+
+
+def cheats(game, lucks, seconds):
+    """Each pair twice, and the first step in which a bot acts otherwise before it can know of anything."""
+    asked = [(f"{what}, {side}, luck {n}", f"hidden({n}, {seconds}, {pair[side]})")
+             for what, pair in PAIRS.items() for side in (0, 1) for n in range(1, lucks + 1)]
+    said = play(game, asked)
+    bad = 0
+    for what, pair in PAIRS.items():
+        caught, looked = [], []
+        for n in range(1, lucks + 1):
+            runs = [said[f"{what}, {side}, luck {n}"] for side in (0, 1)]
+            minds = [{int(l.split()[1]): l.split()[2:] for l in run if l.startswith("MIND")} for run in runs]
+            first = lambda word: min(int(line.split()[1].split(".")[0]) for run in runs for line in run if line.startswith(word))
+            ends = first("SEES")
+            if "before it can be heard" in what:
+                there = FROM + math.floor(float(minds[1][FROM][1]) / SOUND * RATE)
+                ends = min(ends, there)
+                if FROM <= first("HEARS") < there:
+                    caught.append(f"luck {n}: heard {(there - first('HEARS')) / RATE:.2f} s too soon")
+            elif "in two places" in what:
+                ends = min(ends, first("HEARS"))
+            looked.append(ends / RATE)
+            other = next((t for t in sorted(minds[0]) if t < ends and t in minds[1] and minds[0][t][0] != minds[1][t][0]), None)
+            if other is not None:
+                caught.append(f"luck {n} at {other / RATE:.2f} s")
+        bad += len(caught) > 0
+        print(f"{'KNOWS IT' if caught else 'ok      '}  {what}{': ' + ', '.join(caught[:3]) if caught else f', looked at until {min(min(looked), seconds):.1f} s'}")
+    return bad
+
+
 def main():
     asks = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     asks.add_argument("game")
@@ -154,16 +200,19 @@ def main():
     asks.add_argument("--if", dest="whom", help="what would have been, had he not changed his mind")
     asks.add_argument("--from", dest="since", type=float, help="from which second on: 3 before he fell")
     asks.add_argument("--tries", type=int, default=20)
+    asks.add_argument("--cheats", action="store_true", help="whether a bot acts on what it can't know yet")
     told = asks.parse_args()
     game = os.path.abspath(told.game)
-    if told.whom:
+    if told.cheats:
+        sys.exit(cheats(game, min(told.fights, 8), told.seconds or 24) > 0)
+    elif told.whom:
         what_if(game, told.luck, told.seconds or 60, told.whom, told.since, told.tries)
     elif told.why is not None:
         why(game, told.luck, told.seconds or 60, told.why)
     elif told.number:
         compare(game, told.number, told.fights, told.seconds or 180)
     else:
-        asks.error("a number to try, --why or --if")
+        asks.error("a number to try, --why, --if or --cheats")
 
 
 if __name__ == "__main__":

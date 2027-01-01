@@ -32,6 +32,7 @@ What the bots do, each with its test in battle.rivet:
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [known.rivet](known.rivet) | Whom a player's machine is told of: enemies they see, hear, or may see in a moment |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
+| [noticed.rivet](noticed.rivet) | Tests of what a bot notices: a shot that takes its time, a man who keeps still, who falls behind a wall |
 | [why.rivet](why.rivet), [asked.rivet](asked.rivet), [fights.rivet](fights.rivet) | Why a bot fell, in words, from what each saw, heard, meant and hit, written down where somebody asks; and fights of bots alone, for [tools/fights.py](../../tools/fights.py) |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
@@ -75,6 +76,7 @@ Each line names what asks it. The first four are asked in every frame of every t
 | A bullet goes through boards, marks both sides and hurts less behind them | played.rivet, and [the library's own](../../tests/boxes/main.rivet) |
 | What stops a bullet is where it is drawn, and what is drawn solid stops one | [stood.rivet](stood.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |
 | Nobody gets over the fence around the farm | [played.rivet](played.rivet) |
+| A bot knows nothing that he hasn't seen or heard: the same fight twice, with something changed that he can't know of | `python3 tools/fights.py examples/farm --cheats`, and [noticed.rivet](noticed.rivet), one thing at a time |
 | Nobody aims or fires at somebody behind a wall, and through a window they do | [battle.rivet](battle.rivet) |
 | A hedge hides nobody from you whom a bullet reaches | battle.rivet |
 | A new life, and a round that begins again, keep nothing of a wound | [hurt.rivet](hurt.rivet) |
