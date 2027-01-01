@@ -203,15 +203,20 @@ def main():
     ask.add_argument("--ping", type=int, default=PING)
     ask.add_argument("--hands", metavar="FILE", help="plays by its lines and draws what they ask for (`look/src/live.rs`)")
     ask.add_argument("--pack", metavar="OUT")
+    ask.add_argument("--folder", metavar="OUT", help="only makes the folder that `--pack` takes in place of a game, on another machine too")
     ask.add_argument("--with", dest="tools", nargs=2, metavar=("LOOK", "LUAU"))
     ask = ask.parse_args()
     if ask.pack or not os.environ.get("LOOK_THEIRS"):
         os.environ["LOOK_THEIRS"] = "nowhere"
     import look
 
+    if os.path.exists(os.path.join(ask.game, "files.txt")):
+        return pack(ask.game, "The game", *ask.tools, ask.pack)
     to = tempfile.mkdtemp(prefix="rivet-window-")
     try:
         luau = prepare(ask.game, to, ask.ping)
+        if ask.folder:
+            return shutil.copytree(to, ask.folder)
         program = ask.tools[0] if ask.tools else look.program()
         if ask.pack:
             name = os.path.basename(os.path.normpath(ask.game))

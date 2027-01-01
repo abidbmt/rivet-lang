@@ -1,0 +1,81 @@
+name: try
+on:
+  push:
+    branches: ["claude/window-try-*"]
+permissions:
+  contents: read
+env:
+  _CL_: -MP
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global core.autocrlf false
+          git clone --quiet --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      - name: The tiny programs that were made on Linux
+        run: |
+          for one in static plain; do echo "== $one"; ./try/$one.exe; echo "ended $?"; done || true
+          powershell -Command '$p = Start-Process .\try\static.exe -PassThru -Wait -NoNewWindow; "code {0:X8}" -f $p.ExitCode' || true
+          powershell -Command 'Get-WinEvent -FilterHashtable @{LogName="Application"; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -match "static|plain" | Select-Object -First 2 Message | Format-List' || true
+          ls "/c/Program Files/Google/Chrome/Application/"*/ | grep -i -E "swift|vulkan" || true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-${{ hashFiles('tools/build-luau.sh', 'compiler/stand/**') }}
+          restore-keys: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version') }}-
+      - run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/look/target
+          key: look-windows-${{ hashFiles('tools/look/Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Luau and the drawer
+        run: |
+          (cd tools/look && RUSTFLAGS="-C target-feature=+crt-static" cargo build --release) &
+          eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+          wait $!
+      - name: Play
+        run: |
+          mkdir -p out play
+          cp tools/look/target/release/look.exe "$RIVET_LUAU" out/
+          python tools/window.py try/small --pack play/small.exe --with out/look.exe "out/$(basename "$RIVET_LUAU")"
+          cat > play/go.ps1 <<'P'
+          param($name, $seconds)
+          $chrome = (Get-ChildItem "C:\Program Files\Google\Chrome\Application\*\vk_swiftshader_icd.json" | Select-Object -First 1)
+          "driver: $chrome"
+          $env:VK_DRIVER_FILES = $chrome.FullName; $env:VK_ICD_FILENAMES = $chrome.FullName
+          $env:PATH = $chrome.DirectoryName + ";" + $env:PATH
+          $p = Start-Process .\small.exe -PassThru
+          Start-Sleep $seconds
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$PWD\$name.png")
+          "ended: $($p.HasExited) $($p.ExitCode)"
+          Get-Process small, luau -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, CPU, MainWindowTitle
+          Get-Process small, luau -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 1
+          foreach ($f in Get-ChildItem small.*.txt) { "== $($f.Name)"; Get-Content $f | Select-Object -Last 30 }
+          Copy-Item small.start.txt "$name.start.txt" -ErrorAction SilentlyContinue
+          P
+          cd play
+          echo "---- as it is"; powershell -ExecutionPolicy Bypass -File go.ps1 plain 30
+          echo "---- crashing"; TRY_CRASH="Vulkan is there" powershell -ExecutionPolicy Bypass -File go.ps1 crash 25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window
+          path: |
+            out/
+            play/*.png
+            play/*.txt
