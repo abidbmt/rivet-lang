@@ -278,8 +278,8 @@ fn sun_seen(w: vec3f) -> f32 {
     let i = vec2i(floor(at));
     let f = fract(at);
     let high = mix(
-      mix(textureLoad(sun_dark, i, k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 0), k, 0).rgb, f.x),
-      mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0).rgb, textureLoad(sun_dark, i + vec2i(1, 1), k, 0).rgb, f.x), f.y);
+      mix(textureLoad(sun_dark, i, k, 0), textureLoad(sun_dark, i + vec2i(1, 0), k, 0), f.x),
+      mix(textureLoad(sun_dark, i + vec2i(0, 1), k, 0), textureLoad(sun_dark, i + vec2i(1, 1), k, 0), f.x), f.y);
     // From about 90 studs on Roblox's shadow is coarser, and what stands close over a place hides only part of the sun.
     let coarse_ = select(0.0, smoothstep(75.0, 105.0, length(W.eye.xyz - w)), k == 1 && !leafy);
     let own = exp(W.reach.w * (dot(W.levels[k].xy, c.xy) + W.levels[k].z - c.z));
@@ -290,7 +290,13 @@ fn sun_seen(w: vec3f) -> f32 {
     let spread = max(high.y / own / own - mean * mean, mix(LOW[k] * W.tune[2].y, 0.04, coarse_));
     // How much of the guess counts was read off the same four cards (45 to 48) and holds in the farm and the evening.
     let guess = 1.0 - min(over * over / (spread + over * over) / 0.72, 1.0);
-    return mix(guess * (1.0 - smoothstep(1.0 + 0.2 * coarse_, 1.04 + 0.31 * coarse_, high.z / own)), 1.0, ends);
+    // The same once more with what is low weighing most, and the darker of the two holds (`shade.wgsl`). The least spread, 0.03,
+    // keeps slopes from shading themselves: with a third of it the farm's stone walls were too dark.
+    let back = exp(clamp(log(own), -40.0, 40.0));
+    let under = high.z * back + 1.0;
+    let wide = max(high.w * back * back - (under - 1.0) * (under - 1.0), 0.03);
+    let again = select(1.0 - min(under * under / (wide + under * under) / 0.72, 1.0), 1.0, under <= 0.0);
+    return mix(min(guess, again), 1.0, ends);
   }
   return 1.0;
 }
@@ -461,7 +467,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let nv = max(dot(n, v), 0.0);
   let turned = reflect(-v, n);
   // The ground mirrors its sky as if it were half as far from the roughest: read off the evening's mud and tracks.
-  let dull = select(rough, 0.5 + 0.5 * rough, ground_);
+  let dull = select(rough, rough + 0.5 * (1.0 - rough) * smoothstep(0.4, 0.75, rough), ground_);
   // What one looks along mirrors more of the sky, and stops to at about 6 degrees: read off the evening's ground and grass, which
   // turned too blue toward the distance. It held on the farm and the road, and changes nothing where the sky counts for little.
   let share = thrown_back(dull, max(nv, FLAT));
@@ -469,7 +475,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   // and it holds in a third and in the farm's. So does a material of the game's own, if it is very rough: read off the evening's
   // rubble (0.92) and bark (0.98), while the farm's stone (0.86) doesn't.
   let rougher = 0.012 * smoothstep(0.84, 0.92, rough);
-  let more = select(select(select(0.0, 0.01, banded_), rougher, of_ours && !banded_), 0.012, ground_);
+  // What wears a picture mirrors more the rougher it is, until it gives back as much as at 0.65: truck, wheels and soldiers of the evening
+  // lie on one line, and so are the farm's man and the road's people nearer. The farm's far hills don't, so it ends from 150 studs on.
+  let worn = clamp(0.045 * (rough - 0.65), 0.0, 0.0125) * (1.0 - smoothstep(150.0, 400.0, length(W.eye.xyz - w)));
+  let of_things = select(select(0.0, worn, shine > 0.0 && !leafy), rougher, of_ours);
+  let more = select(select(of_things, 0.01, banded_), 0.012, ground_);
   let mirrored = mix(vec3f(0.04), base, select(metals, metal * LEAF_SKY, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light of the sky as well: read off the depot's walls. The game's own
   // even light it keeps: read off the racer, most of whose light in the shade is that. What is very rough loses of both, as the
@@ -734,22 +744,19 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
     let over = cross(up, t);
     n = leaned(up, t, over * sign(dot(over, b)), g.bump.xy);
   } else if (kind == 2 || kind == 6 || kind == 7) {
-    // Leaves are read from one picture for both ways, however flat one looks along them: read off cards 168 and 169.
-    // How much smaller that picture is was read off the farm's grass, and holds in the evening, the road and card 168.
     let layer = i32(q.mat.y);
     let uv = shaped(f.uv, layer);
     let x = dpdx(uv); let y = dpdy(uv);
+    // Its color along the way it is squeezed and as fine as across it. Read off the road's gravel: what the card does by itself is
+    // coarser. It holds for leaves, grass and the evening's wheel tracks.
     var t: vec4f;
-    if (cut) {
-      t = coarse_at(uv, layer, max(length(x), length(y)) * exp2(0.14));
-    } else {
-      // What isn't leaves, along the way it is squeezed and as fine as across it. Read off the road's gravel: what the card
-      // does by itself is coarser.
-      let s = slant(x, y, ALONG);
-      for (var i = 0; i < s.many; i++) {
-        t += coarse_at(uv + s.way * (f32(i) + 0.5 - 0.5 * f32(s.many)), layer, exp2(s.level - 10.0 + 0.15)) / f32(s.many);
-      }
+    let s = slant(x, y, ALONG);
+    for (var i = 0; i < s.many; i++) {
+      t += coarse_at(uv + s.way * (f32(i) + 0.5 - 0.5 * f32(s.many)), layer, exp2(s.level - 10.0 + 0.15)) / f32(s.many);
     }
+    // Where it is solid is read from one picture for both ways, however flat one looks along it: read off cards 168 and 169. How
+    // much smaller that picture is was read off the farm's grass, and holds in the evening, the road and card 168.
+    if (cut || kind == 6) { t.a = coarse_at(uv, layer, longer(x, y) * exp2(0.14)).a; }
     if (kind == 7) { // over the part's own color, which shows where the picture is clear
       base = mix(ones[f.i + 1u].color.rgb, base * WORN * t.rgb, t.a);
     } else {
