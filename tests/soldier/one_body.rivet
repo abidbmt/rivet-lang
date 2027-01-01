@@ -290,3 +290,38 @@ test("from the hip a round leaves as high as ever, and along the look") {
         expect(now.Y - was.Y > -0.01 * METRE and off < 0.15)
     }
 }
+
+-- What somebody fires who turns, walks and aims for three seconds with the trigger down: how many rounds, and which way.
+fn fires(every: int) -> [Vector3] {
+    let near = Person()
+    near.arms.grip = .Ready
+    let rifle = Rifle.full(how.shooting)
+    rifle.single = false
+    let holds = RifleHands(trigger: true)
+    let ways: [Vector3] = []
+
+    for tick in 1..RATE * 3 {
+        let asks = WalkHands(there: true, walk: Vector2(0, 1), aim: tick > RATE, yaw: math.sin(tick / RATE * 2) * 0.5)
+        walk(near.body, ground, asks, how.walking, Limits())
+
+        if let Fired(_, way) = handle(rifle, ground, near.body, near.arms, asks, holds, how, Limits(), 1, tick, every: every) {
+            ways.push(way)
+        }
+    }
+
+    ways
+}
+
+test("arms that move on in each second step fire as many rounds, and nearly the same way") {
+    let whole = fires(1)
+    let half = fires(2)
+    var most = 0.0
+    expect(whole.len() == half.len())
+
+    for (i, way) in whole.enumerate() {
+        most = math.max(most, math.deg(math.acos(math.min(way.Dot(half[i]), 1))))
+    }
+
+    print("{whole.len()} rounds, at most {most} degrees apart")
+    expect(whole.len() == 31 and most < 1.5)
+}

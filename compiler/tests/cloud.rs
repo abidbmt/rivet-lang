@@ -314,7 +314,28 @@ fn stand_in(world: Arc<Mutex<World>>) -> String {
     base
 }
 
+/// Runs `rivet`. Before an upload, somebody looks at the pictures that would go up.
 fn rivet(base: &str, args: &[&str]) -> (bool, String) {
+    if let ["assets" | "publish", dir, "77"] = args {
+        look(base, dir);
+    }
+    unseen(base, args)
+}
+
+/// Says the word under the pictures that would go up, when there are any.
+fn look(base: &str, dir: &str) {
+    let (_, out) = unseen(base, &["assets", dir, "--look"]);
+    let page = out.lines().find(|l| l.ends_with("look.html"));
+    let Some(page) = page.map(|l| std::fs::read_to_string(l.trim()).unwrap()) else {
+        return;
+    };
+    let word = page.split("<code>").nth(1).unwrap();
+    let word = word.split("</code>").next().unwrap();
+    let (ok, out) = unseen(base, &["assets", dir, "--seen", word]);
+    assert!(ok, "{out}");
+}
+
+fn unseen(base: &str, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .args(args)
         .env("RIVET_PATIENCE", "0")
@@ -696,6 +717,24 @@ fn assets_upload_once_and_their_ids_go_in() {
 
     let world = Arc::new(Mutex::new(World::default()));
     let base = stand_in(world.clone());
+
+    // Nobody has looked at the coin yet, and no word but the one under it says so.
+    let (ok, out) = unseen(&base, &["assets", d, "77"]);
+    assert!(
+        !ok && out.contains("nothing is uploaded before somebody has looked"),
+        "{out}"
+    );
+    assert!(out.contains("  images/coin.png\n"), "{out}");
+    let (ok, out) = unseen(&base, &["assets", d, "--seen", "a word"]);
+    assert!(!ok && out.contains("isn't the word"), "{out}");
+    let coin = std::fs::read(dir.join("images/coin.png")).unwrap();
+    let noted = [&coin[..], b"made at https://example.org/coins"].concat();
+    std::fs::write(dir.join("images/coin.png"), noted).unwrap();
+    let (ok, out) = unseen(&base, &["assets", d, "--look"]);
+    assert!(!ok && out.contains("“https://example.org/coins”"), "{out}");
+    std::fs::write(dir.join("images/coin.png"), coin).unwrap();
+    assert_eq!(world.lock().unwrap().heard, [""; 0]);
+
     let (ok, out) = rivet(&base, &["assets", d, "77"]);
     assert!(ok, "{out}");
     assert_eq!(

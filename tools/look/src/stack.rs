@@ -39,6 +39,8 @@ pub enum Of {
     /// Something seen that nobody squeezes: a screen, which Roblox draws itself.
     Screens,
     Colors,
+    /// The colors of a material.
+    Laid,
     /// The bumps of what is worn.
     Bumps,
     /// The bumps of a material, which are the picture itself.
@@ -168,10 +170,38 @@ fn halved(from: &RgbaImage, seen: bool, lights: &[u32; 256]) -> RgbaImage {
     RgbaImage::from_raw(w, h, out).expect("as many as its size says")
 }
 
+/// Half as long and high, each dot out of four by four, the inner ones counting three times as much, and light added up. So Roblox
+/// makes the half size of a material's color, and only that one. Read off the finest grain of the ground in two games (of what
+/// was off there, a sixth went on the evening's track and a fourteenth on the farm's grass), and then no material of the farm, the road or the crypt got worse by it. What else was tried:
+/// `platform/tried.md`.
+fn softly(from: &RgbaImage, lights: &[u32; 256]) -> RgbaImage {
+    let (w, h) = from.dimensions();
+    let raw = from.as_raw();
+    let mut out = Vec::with_capacity((w * h) as usize);
+    for y in 0..h / 2 {
+        for x in 0..w / 2 {
+            let mut sum = [0u64; 4];
+            for (dy, much) in [(h - 1, 1), (0, 3), (1, 3), (2, 1)] {
+                for (dx, more) in [(w - 1, 1), (0, 3), (1, 3), (2, 1)] {
+                    let i = (((y * 2 + dy) % h * w + (x * 2 + dx) % w) * 4) as usize;
+                    for k in 0..3 {
+                        sum[k] += much * more * lights[raw[i + k] as usize] as u64;
+                    }
+                    sum[3] += much * more * raw[i + 3] as u64;
+                }
+            }
+            let [r, g, b, there] = sum.map(|s| (s + 32) / 64);
+            out.extend([r, g, b].map(|s| written(s as u32, lights)));
+            out.push(there as u8);
+        }
+    }
+    RgbaImage::from_raw(w / 2, h / 2, out).expect("as many as its size says")
+}
+
 /// Each picture and its smaller ones, all at the same time.
 pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
     let lights = &lights();
-    let seen = matches!(of, Of::Screens | Of::Colors);
+    let seen = matches!(of, Of::Screens | Of::Colors | Of::Laid);
     std::thread::scope(|s| {
         let each: Vec<_> = list
             .into_iter()
@@ -180,10 +210,18 @@ pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
                     let own = [p.width(), p.height()];
                     let mut out = vec![sized(p, long)];
                     while out.len() <= long.ilog2() as usize {
-                        out.push(halved(&out[out.len() - 1], seen, lights));
+                        let last = &out[out.len() - 1];
+                        // A picture that was smaller has been made larger here, and has nothing finer to lose.
+                        let soft = of == Of::Laid && out.len() == 1 && own[0].min(own[1]) >= long;
+                        out.push(if soft {
+                            softly(last, lights)
+                        } else {
+                            halved(last, seen, lights)
+                        });
                     }
                     match of {
-                        Of::Colors => {
+                        Of::Colors | Of::Laid => {
+                            dense(&mut out);
                             for p in &mut out {
                                 one_color(p, own.map(|own| (BLOCK * p.width()).div_ceil(own)));
                             }
@@ -204,6 +242,44 @@ pub fn steps(list: Vec<Bumped>, of: Of, long: u32) -> Vec<Vec<RgbaImage>> {
             .map(|r| r.join().expect("a picture is made smaller"))
             .collect()
     })
+}
+
+/// How solid a dot has to be to count as there, when a picture is made smaller: just less than the 7/8 from which on all four parts
+/// of a dot of the screen are there (`fs_leafy`).
+const SOLID: f32 = 0.87;
+
+/// What is cut out of a picture stays as dense when it gets smaller: Roblox makes each smaller one more solid, until as many of its
+/// dots count as there as in the large one. Read off card 168, leaves from 16 to 512 studs before white: without it half of a hedge
+/// was gone at 256 studs, and with it as much is there to within 4 in a hundred, of grass to within 11, and at 512 studs 25. At 0.8
+/// and at 0.9 it fits worse. A picture that is nearly nowhere solid is left alone, or the flight's sea was wrong; where between 2 and
+/// 16 in a hundred the border lies is a guess.
+fn dense(steps: &mut [RgbaImage]) {
+    // How many dots are so solid, from the most solid ones down.
+    let solid = |p: &RgbaImage| {
+        let mut many = [0usize; 256];
+        p.pixels().for_each(|d| many[d[3] as usize] += 1);
+        many
+    };
+    let all = |p: &RgbaImage| (p.width() * p.height()) as f32;
+    let least = SOLID * 255.;
+    let first =
+        solid(&steps[0])[least as usize + 1..].iter().sum::<usize>() as f32 / all(&steps[0]);
+    if !(0.05..1.).contains(&first) {
+        return;
+    }
+    for p in &mut steps[1..] {
+        let (mut left, mut at) = ((first * all(p)).round() as usize, 255);
+        for (a, many) in solid(p).iter().enumerate().rev() {
+            at = a.max(1);
+            if *many >= left {
+                break;
+            }
+            left -= many;
+        }
+        let by = (least / at as f32).min(8.);
+        p.pixels_mut()
+            .for_each(|d| d[3] = (d[3] as f32 * by).round().min(255.) as u8);
+    }
 }
 
 /// Roblox squeezes each picture in blocks of so many dots, each of its smaller ones by itself.

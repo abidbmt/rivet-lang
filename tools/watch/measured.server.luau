@@ -10,6 +10,31 @@ local new_sender = not pcall(function()
 	said:SetAttribute("Probe", string.rep("x", 51))
 end)
 said:SetAttribute("Probe", nil)
+-- Whether the server runs what is marked `@native` as machine code: Roblox switches that off for weeks, and says so only in
+-- its forum. The same loop with the mark and without it.
+local function took(run: (number) -> number): number
+	local best = math.huge
+	for _ = 1, 5 do
+		local began = os.clock()
+		run(20000)
+		best = math.min(best, os.clock() - began)
+	end
+	return best * 1000
+end
+local marked = took(@native function(n: number): number
+	local x = 0
+	for i = 1, n do
+		x = (x * 1.0000001 + i % 7) * 0.5
+	end
+	return x
+end)
+local plain = took(function(n: number): number
+	local x = 0
+	for i = 1, n do
+		x = (x * 1.0000001 + i % 7) * 0.5
+	end
+	return x
+end)
 local rows, loads, now = {}, {}, nil
 game:GetService("RunService").Heartbeat:Connect(function(passed)
 	if now then
@@ -58,7 +83,7 @@ said.OnServerInvoke = function(_player, what, all)
 			end
 		end
 	end
-	local server = { rows = rows, loads = loads, memory = Stats:GetTotalMemoryUsageMb(), instances = Stats.InstanceCount, new_sender = new_sender }
+	local server = { rows = rows, loads = loads, memory = Stats:GetTotalMemoryUsageMb(), instances = Stats.InstanceCount, new_sender = new_sender, marked = marked, plain = plain }
 	pcall(function()
 		(server :: any).streaming = workspace.StreamingEnabled
 	end)

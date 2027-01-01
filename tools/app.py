@@ -253,6 +253,9 @@ def say(paths):
                   f"{all_['wide']:.0f} x {all_['high']:.0f}, {all_['quality']}, loaded in {all_['loaded']:.0f} s")
             for one in wrong_in(all_):
                 print(f"  NOT COUNTED: {one}")
+            if "marked" in server:
+                print(f"  machine code on the server: {'on' if server['marked'] < server['plain'] * 0.7 else 'OFF'}, "
+                      f"a loop takes {server['marked']:.2f} ms with the mark and {server['plain']:.2f} without")
             print("view  frames/s  mean ms  95%   worst   cpu    gpu   draws  triangles  memory MB  server ms")
             for r in all_["rows"]:
                 there = by_name(server.get("rows"), int(r["view"]))

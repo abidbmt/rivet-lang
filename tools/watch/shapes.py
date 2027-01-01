@@ -81,6 +81,8 @@ def meshes(rbxm):
 
 
 def fetched(id):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    __import__("roblox-run").stopped()
     ask = lambda *more: subprocess.run(["curl", "-sS", "--fail", "--compressed", *more], capture_output=True, check=True).stdout
     return ask(json.loads(ask(f"https://apis.roblox.com/asset-delivery-api/v1/assetId/{id}"))["location"])
 

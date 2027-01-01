@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-31
+checked: 2027-01-01
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-31
+announcements_through: 2027-01-01
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2026-12-31
+docs_through: 2027-01-01
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-31
+community: 2027-01-01
 ---
 # Platform log
 
@@ -18,6 +18,51 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2027-01-01: daily run, a quiet day, read from public pages alone
+
+One day since the run of 2026-12-31. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens, shows or speeds up anything.** No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751 and the compiler on Rust 1.101.0. No line of the reference is wrong, and no date moved. Roblox still says nothing of the hole that players report in its Windows app, so the advice of 2026-12-30 stands. **Nothing was asked of Roblox with our key,** as the owner's page says since 31 December: today's server, the games' checks there, the stand-in's questions and the state of our uploads were **not run**, which is not the same as quiet. [watch.md](watch.md) says now which steps rest then. Roblox's own answers under bug reports, a source since 31 December, were read back to 8 December once.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 302 pull requests have a head ref and 107 a merge ref, one more each than on 2026-12-31: PR 302 is new. PRs 293, 297 and 302 have new commits, rows below; PR 301's newest is the one read on 2026-12-31. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752, 753 or 754: the pages answer 404 and the category has no topic for them. Live counts unchanged: 747 20 of 31, 748 21 of 41, 749 11 of 28, 750 11 of 58, 751 2 of 28. Pending updates is still the page of 2026-12-18, and the weeks of 2026-12-21 and 2026-12-28 have none (404). | The release notes category; each page's `__NEXT_DATA__` JSON; `updates/pending.md`. |
+| Announcements | No new topic since 2026-12-18. Nine earlier ones have a reply since the last run began to read, none from Roblox staff but the one of 2026-12-30 that is in that run's entry; no first post of theirs was edited after 2026-12-25 and no title changed. | The category's first four pages, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic. The export beta (t/4988432) has one new reply, not from staff: somebody finds that modules that only `export type` can't require each other in a ring. Not tried here. | The Luau category, `t/<id>.json`, `t/<id>/posts.json`. |
+| What Roblox's engineers answer | `WheretIB` has answered nothing since 2026-12-16, so native code is still promised for the release of 5 January. Of the 119 bug reports on the first four pages, 23 have an answer from staff since 8 December. Beside native code, two things in them matter here, rows below; the rest ask for a log or a film, or are about a Mac, Studio, an advertisement or one game. Two newer reports without an answer from staff are of a kind that could touch a game with strangers in it: "Exploiters can lag live servers by flooding core RemoteEvents" ([5057726](https://devforum.roblox.com/t/5057726)), and a hole in the picture where `FragmentAsync` or a union cut a mesh ([5057547](https://devforum.roblox.com/t/5057547)). Both are one person's word. | `user_actions.json`; the first four pages of the engine bugs, and the last 20 posts of each topic whose writer is in the group `Roblox_Staff`. |
+| Roblox API changes | The newest is still `0.751.0.7511608`. Nothing on 0.752 or 0.753. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511608`, the tracker still at `8e75c3d`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. `DFFlagEnableAuthService` is still False for PC and Mac and has no value for Studio. | `git ls-remote`; `client-version` and the settings at `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-30, next on 2027-01-06. That one needs a server. | The dates on the page. |
+| Today's server | **Not run.** The last answer is that of 2026-12-31: `0.753.0.7530003`. `api.txt` stays at `0.751.0.7511605`; the one public build since changed nothing in the API. | |
+| Our uploads | **Not asked.** All were approved on 2026-12-31. | |
+| Open Cloud and Creator Hub | creator-docs moved from `8eb1ea0` to `589c6d4` (2026-12-31): forum and video listings, and the Studio version it names, now `0.751.0.7511608`. No page yet for the weeks of 2026-12-21 and 2026-12-28 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with 17 features. | `best-practices.json`. |
+| Community tools | No release: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4` (`HEAD` still `146c0fb`), luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm), `@flamework/core` `1.3.2` (npm). luau-lsp's `HEAD` moved to `2b12226`; nothing of it is released. Roblox's samples (`Roblox/resources`) are still at `c6a19bc`, with no tag. | `git ls-remote --tags --refs`; the npm registry. |
+| Rust | **1.101.0** is still the newest, in `channel-rust-stable.toml` dated 2026-12-24; the compiler is on it. | The channel file. |
+| What strangers write to us | Nothing: every comment, issue and pull request since 2026-12-30 is the owner's account's. | `gh api` for comments and for issues, which hold pull requests too. |
+| The finds | 61 finds, 41 questions, none woke. One is new, one was asked again. | `tools/finds.py`. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-31 | ["RCE Vulnerability?"](https://devforum.roblox.com/t/5054273), no new reply; [a reply elsewhere](https://devforum.roblox.com/t/5038555) | No word from Roblox, in the forum or in the press ([one report](https://www.techpowerup.com/356230/roblox-games-exposed-players-to-alleged-rce-vulnerability) of several). One player writes that Roblox locked their account for seven days, for their own protection, after they had joined such a game. Nobody confirms it. | Harms, as on 2026-12-30, and nothing new to do: the row in the finds stays, and is asked again on 2027-01-02. |
+| 2026-12-30 | ["One UGC avatar item let one person crash full servers for over an hour"](https://devforum.roblox.com/t/5055179), an answer from staff | Whoever wears one certain piece of clothing closes Roblox for everybody who sees them: 2,900 times in an hour and a half in one game. It stopped when that game no longer let layered clothing in. Roblox: "we believe we've identified the underlying issue", and a fix is being made. By the report it has come back with other pieces since 2023. | Harms, but no game of ours: none is open to strangers, and the seven put no player's own avatar into the world (`CharacterAutoLoads` is off in each, and no Rivet file asks for a `HumanoidDescription`). A new row in the finds, for the first game that lets avatars in. |
+| 2026-12-24, 2026-12-25 | ["PBR textures fail to load in-game"](https://devforum.roblox.com/t/5045469) and ["Textures not loading in game"](https://devforum.roblox.com/t/5045802), answers from staff | A place saved or published during a fault around 23 and 24 December can lack its texture packs: right in Studio, bare in the game. It is mended by opening it in Studio, waiting a minute and publishing it again. Studio warns of it at publishing since. | Nothing: no game is out, and `rivet publish` makes the packs itself since 2026-12-29 ([roblox.md](roblox.md)). Whether a test place of ours was put up in those hours and never since wasn't looked up. |
+| 2026-12-31 | [RFC PR 302](https://github.com/luau-lang/rfcs/pull/302), new | LucasInDisguise words the classes proposal anew: `__init` belongs to the class and not to its instances, so a subclass may take other arguments; private properties are described more exactly; methods marked `static`, `final` or `open` are named as later ideas. | Nothing for Rivet, and for no game: it writes no Luau classes, which are still behind debug flags. |
+| 2026-12-30 | [RFC PR 293](https://github.com/luau-lang/rfcs/pull/293), updated | A missing `then` in an example. | Nothing: as above. |
+| 2026-12-31 | [RFC PR 297](https://github.com/luau-lang/rfcs/pull/297), updated | `properties()` would also give each property's metadata, and an intersection's metadata stands in a table of its own. | Nothing for Rivet: it writes no Luau type functions. |
+
+### 2026-12-31, later: native code is off on Roblox since 8 December
+
+Found by measuring, not by the watch: the farm's server ran no faster with its busiest functions marked `@native`.
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-08, 2026-12-12 | ["Native code gen disabled?"](https://devforum.roblox.com/t/5023237), two answers by an engineer of Roblox | "Native code generation has been disabled because important issues with it have been found and require a fix." The new date is the release of 5 January. | **Slower**: every server runs our games as bytecode until then. A row in the [finds](finds.md) wakes on 6 January. |
+
+Measured on a live server with a player, Roblox 0.753.0.7530003: six scripts of 90 to 1,800 functions, all marked, 0.25 to 4.7 MB of native code by Luau's own count. In each a marked loop took 2.3 to 2.5 ms, and the same loop without the mark 2.3 to 2.6. So how much room Roblox gives a script can't be measured before it is back. The watch reads engineers' answers from now on ([watch.md](watch.md)).
 
 ### 2026-12-31: daily run, nothing new from Roblox, and two tests of the farm that only fail there
 

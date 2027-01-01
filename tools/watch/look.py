@@ -111,27 +111,35 @@ def program():
 
 
 def counted(path):
-    """What a view asks of a graphics card, from what the drawer counted: triangles by what they are for, and dots of what one
-    sees through, such as glass, smoke and the rims of leaves."""
+    """What a view asks of a graphics card, from what the drawer counted: triangles by what they are for, without those that
+    Roblox leaves out (`look/src/hidden.rs`), and dots of what has holes or lets one see through it: glass, smoke and leaves."""
     of = {word[0]: [int(n) for n in word[1:]] for word in (line.split("\t") for line in open(path))}
     corners = lambda *kinds: sum(of.get(kind, [0])[0] for kind in kinds) / 3
     of["glass"] = [a + b // 2 for a, b in zip(of.get("glass", [0] * 3), of.get("panes", [0] * 3))]  # panes are drawn twice here
-    return {"solid": corners("seen", "leaves", "glass", "smoke"), "ground": corners("ground"), "shadows": corners("sun"),
-            "lamps": corners("all lamps"), "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "rims"))}
+    return {"solid": corners("seen", "leaves", "glass", "smoke") - corners("hidden"), "ground": corners("ground"),
+            "shadows": corners("sun"), "lamps": corners("all lamps"),
+            "soft": sum(of.get(kind, [0, 0, 0])[2] for kind in ("glass", "smoke", "leaves"))}
 
 
 def asked_of_the_card(row):
-    """1, for what each picture costs, however little is on it; its triangles, also in shadows; its dots that one sees through.
-    The last two in millions. Roblox draws far ground with fewer triangles than we do, and what a lamp sees too."""
-    of = {kind: float(row[kind]) for kind in ("solid", "ground", "shadows", "lamps", "soft")}
-    triangles = of["solid"] + min(of["ground"], 150e3) + of["shadows"] + 0.78 * of["lamps"]
-    return [1, triangles / 1e6, of["soft"] / 1e6]
+    """1, for what each picture costs, however little is on it; its triangles; those in shadows that are drawn again; its dots
+    that one sees through. All but the first in millions. Roblox draws far ground with fewer triangles than we do, and what a
+    lamp sees too."""
+    of = {kind: float(row[kind] or 0) for kind in ("solid", "ground", "shadows", "lamps", "soft")}
+    return [1, (of["solid"] + min(of["ground"], 150e3)) / 1e6, (of["shadows"] + 0.78 * of["lamps"]) / 1e6, of["soft"] / 1e6]
 
 
 def measured():
-    """The six views of seven games: how long the card of the owner's PC took for each in the app (29 December 2026), and what
-    our own drawer counted there."""
+    """How long the card of the owner's PC took for a view in the app, how many triangles Roblox itself counted there, and what our
+    own drawer counts: the six views of our seven games (29 December 2026), and of a forest of 30,000 trees and a dense city
+    (31 December, `trials/forest` of the private repository). The dots of leaves in our games were
+    counted again on 31 December, when the drawer began to draw leaves once and not twice; the forest's and the city's weren't. Our count of the city isn't kept, since its cars were made anew."""
     return list(csv.DictReader(open(os.path.join(HERE, "prices.tsv")), delimiter="\t"))
+
+
+def really_asked(row):
+    """The same with the triangles that Roblox counted: from these the prices are learned."""
+    return [1, float(row["roblox"]) / 1e6, *asked_of_the_card(row)[2:]]
 
 
 def prices(rows):
@@ -139,8 +147,18 @@ def prices(rows):
     import numpy as np
 
     took = np.array([float(row["ms"]) for row in rows])
-    asked = np.array([asked_of_the_card(row) for row in rows])
+    asked = np.array([really_asked(row) for row in rows])
     return np.linalg.lstsq(asked / took[:, None], np.ones(len(rows)), rcond=None)[0]
+
+
+def how_far_off(rows):
+    """Each place guessed with prices that are learned from all others: by how much each of its views is off, as a share."""
+    off = {}
+    for game in dict.fromkeys(row["game"] for row in rows):
+        others = prices([row for row in rows if row["game"] != game])
+        off[game] = [float(others @ (asked_of_the_card(row) if row["solid"] else really_asked(row))) / float(row["ms"]) - 1
+                     for row in rows if row["game"] == game]
+    return off
 
 
 def card_takes(paths):
@@ -195,13 +213,11 @@ class Drawing:
 def main():
     rows = measured()
     each = prices(rows)
-    print(f"A picture costs {each[0]:.2f} ms, a million triangles {each[1]:.2f} ms, a million dots that one sees through {each[2]:.2f} ms.")
-    off = {}
-    for game in dict.fromkeys(row["game"] for row in rows):
-        others = prices([row for row in rows if row["game"] != game])
-        off[game] = [float(others @ asked_of_the_card(row)) / float(row["ms"]) - 1 for row in rows if row["game"] == game]
-        print(f"  {game}, guessed from the others: {100 * sum(off[game]) / len(off[game]):+.0f} %, "
-              f"a view {100 * sum(map(abs, off[game])) / len(off[game]):.0f} % off")
+    print(f"A picture costs {each[0]:.2f} ms, a million triangles {each[1]:.2f} ms, a million of them in shadows {each[2]:.2f} ms, "
+          f"a million dots that one sees through {each[3]:.2f} ms.")
+    off = how_far_off(rows)
+    for game, views in off.items():
+        print(f"  {game}, guessed from the others: {100 * sum(views) / len(views):+.0f} %, a view {100 * sum(map(abs, views)) / len(views):.0f} % off")
     all_of = [abs(one) for views in off.values() for one in views]
     print(f"In the mean a view is {100 * sum(all_of) / len(all_of):.0f} % off.")
 

@@ -1,6 +1,7 @@
 //! Draws scenes. What the game's files hold is read and put on the device once, and then serves every picture.
 
 use crate::flies;
+use crate::hidden;
 use crate::measured::Measured;
 use crate::scene::{
     BOTH, Bar, Camera, Files, Laid, Lamp, Lit, Made, Part, Placed, Scene, Skin, linear, wide,
@@ -29,17 +30,31 @@ const SUN: u32 = 2048;
 const SHADE: f32 = 0.093 * 800.;
 /// How far each of the sun's three pictures reaches to a side, in studs.
 const SUNS: [f32; 3] = [24., 90., 700.];
+/// How much of `LOW` in `scene.wgsl` counts at a game's `ShadowSoftness`. Six games have 0.2, and there it is all of it. The farm
+/// has 0.12: read off the joints of its walls, which then have Roblox's light to within three hundredths, and it held for its hedges,
+/// its house and what climbs there. Bars at a softness of 0 (card 45) want next to nothing too. Between those the cube is a guess,
+/// and nobody has looked at a low thing's shadow at more than 0.2.
+fn faint(softness: f32) -> f32 {
+    (softness / 0.2).clamp(0., 1.).powi(3)
+}
 /// How wide what the sun sees is once it is softened.
 const SOFT: u32 = 1024;
+/// How strongly the color counts that a `SurfaceAppearance` lays over leaves. Read off card 169, three plants, each with its own color,
+/// right to 2 in a hundred. All other colors count in the square, also that of the flight's clouds, which one sees through.
+const TINT: f32 = 1.8;
 const LAMP: u32 = 512;
 /// What a lamp sees to one of its six sides: how wide, beside 1 before it, a little over the edge so that it can be softened
 /// there, and how near, in studs.
 const LAMP_SEES: f32 = 1.11;
 const LAMP_NEAR: f32 = 0.3;
 /// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp: by how far the light goes, not by how far away
-/// it is what throws the shadow. Read off a spotlight on two floors and wall lamps under a vault of the crypt in Studio, the
-/// same for both kinds. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
+/// it is what throws the shadow. Read off wall lamps under a vault of the crypt in Studio, and off a spotlight on two floors, whose
+/// edge is a little narrower. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
 const LAMP_SOFT: f32 = 0.013;
+const SPOT_SOFT: f32 = 0.0115;
+/// The cosine of half the angle below which a spotlight has one picture, straight along its way, and not six along the world's:
+/// read off the same two floors. `lamp_seen` in `scene.wgsl` has it, too.
+const SPOT: f32 = 0.7072;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
@@ -239,6 +254,8 @@ pub struct Drawing {
     light: Option<wgpu::Buffer>,
     count: Option<(Vec<&'static str>, wgpu::Buffer)>,
     of_lamps: u64,
+    /// The corners that Roblox leaves out, since something plain stands before them (`hidden.rs`).
+    hidden: u64,
 }
 
 /// A picture before its light: what is seen is sorted, and its shadows are drawn with it when it is first drawn.
@@ -260,8 +277,8 @@ pub struct Ready {
 #[derive(Default)]
 struct Calls {
     seen: Vec<Call>,
-    /// The leaves that throw a shadow: they darken what is beside them, too, up to 100 studs away (`touched`
-    /// in `scene.wgsl`), and grass that throws none doesn't.
+    /// Leaves and grass darken what is beside them, too, up to 100 studs away (`touched` in `scene.wgsl`),
+    /// whether they throw a shadow or not.
     dims: Vec<Call>,
     clear: Vec<Call>,
     suns: [Vec<Call>; 3],
@@ -273,6 +290,8 @@ struct Calls {
     /// The corners that all lamps with a shadow see, for `LOOK_COUNT`: Roblox draws a shadow for each of them, and here only
     /// the nearest have one.
     of_lamps: u64,
+    /// The corners that Roblox leaves out, since something plain stands before them (`hidden.rs`).
+    hidden: u64,
     /// What each of the `ones` is, for whoever asks whose dot it is.
     names: Vec<String>,
     /// Which of the `ones` each part is that a `Highlight` lights up.
@@ -361,7 +380,6 @@ struct Pipes {
     near: wgpu::RenderPipeline,
     hides: wgpu::RenderPipeline,
     leafy: Kinds,
-    rims: Kinds,
     flying: wgpu::RenderPipeline,
     ground: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
@@ -585,13 +603,12 @@ fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
 }
 
-/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, to the right and up as the eye sees it,
-/// how strong the light is there, and by how many degrees from the sun it falls to a third; and then how high the picture is one
-/// ahead of the eye. Read off the sky in three pictures, from 10 to 66 degrees from the sun: the farm (`Intensity` 0.03, `Spread` 0.6,
-/// the sun 47 degrees off the picture's middle) and the F-16 (0.06 and 0.5, 65 degrees in Studio and 81 in the app), right to a
-/// tenth. It counts by angle, and fades until the sun stands beside the eye. At 0.01 and 0.1, as a new effect is made, hardly
-/// anything of it is to be seen in the road. How `Spread` counts is a guess from these three values, and what stands before the
-/// sun still has to be measured.
+/// The light that a `SunRaysEffect` lays over the picture: where the sun is, to the right and up as the eye sees it, how strong the
+/// light is, and over how much of the way to the sun each dot gathers it (`last.wgsl`); and then how high the picture is one ahead of
+/// the eye. Fitted to the farm's sixth picture (`Intensity` 0.03, `Spread` 0.6) and the F-16's (0.06 and 0.5) at once: one strength and
+/// one share of `Spread` go for both, in the sky and over dark things below it. It fades until the sun stands beside the eye.
+/// What stands before the sun still has to be measured: in neither picture does anything, and what stands between a dot and
+/// the sun changed nothing there.
 fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
     let up = ready.world.view.row(1).truncate();
     let high = 1. / up.length();
@@ -607,8 +624,8 @@ fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
         Vec4::new(
             sun.dot(right),
             sun.dot(up) * high,
-            13. * strong * ahead,
-            14.5 * (spread / 0.5).powf(0.37).max(0.01),
+            17.8 * strong * ahead,
+            (1.17 * spread).min(1.),
         ),
         high,
     )
@@ -621,6 +638,13 @@ fn way_of_sun(scene: &Scene) -> Vec3 {
 /// How much brighter a `Glare` of 0.3 makes the haze before things. In the sky it is 0.37 (scene.wgsl): with that number here
 /// the racer's sea gets too bright, and why the two differ nobody knows.
 const GLARE: f32 = 0.2;
+
+/// How much of its light a low sun keeps, by how high it stands (1 is straight above), beside one at 0.62, where the known cards
+/// stand. Read off plain things in full sun: 0.92 at 0.133 (the evening), 0.977 at 0.227 (card 103), 0.98 at 0.25 (the racer),
+/// and 1.00 at 0.44 (card 170). One curve goes through all four. Lower than 0.129 nobody has measured it.
+fn of_low_sun(high: f32) -> f32 {
+    (high.max(0.) / high.hypot(0.0555) * 1.004).min(1.)
+}
 
 /// How much light the sky's pictures give. With the sun far below the horizon they are black, and so are the air and all that
 /// mirrors them: seen in the crypt, whose sun stands 66 degrees below. In the evening, 8 degrees above, they are whole.
@@ -713,14 +737,20 @@ impl Drawer {
             }
         }
         let stack = |list: Vec<RgbaImage>, of, cube| {
-            let mut to = Stack::new(&device, of == Of::Colors, cube, list.len() as u32, LONG);
+            let mut to = Stack::new(
+                &device,
+                matches!(of, Of::Colors | Of::Laid),
+                cube,
+                list.len() as u32,
+                LONG,
+            );
             let list = list.into_iter().map(|p| (p, None)).collect();
             to.add(&device, &queue, steps(list, of, LONG));
             to
         };
         let [colors, bumps, roughs_] = three;
         let grains = [
-            stack(colors, Of::Colors, false),
+            stack(colors, Of::Laid, false),
             stack(bumps, Of::Ground, false),
             stack(roughs_, Of::Numbers, false),
         ];
@@ -931,6 +961,24 @@ impl Drawer {
                     .insert(format!("the picture {id}, which a mesh wears"), 1);
             }
             self.colored.insert(id, layer);
+        }
+        // Its bumps, how rough and how much of a metal it is: the road's rifle was drawn without them, and nobody was told.
+        for (name, color, _) in &new {
+            let worn = &scene.worn[name];
+            let gone = [&worn.bumps, &worn.rough, &worn.metal]
+                .into_iter()
+                .find(|id| !id.is_empty() && !self.pictures.contains_key(*id));
+            let skins = scene.skins.iter().map(|s| &s.part);
+            let bare = |p: &Part| {
+                let own = self.shapes.get(&p.shape).is_some_and(|s| s.rough.is_some());
+                p.wears == *name && (self.colored[color].is_some() || !own)
+            };
+            if let Some(id) = gone
+                && scene.parts.values().chain(skins).any(bare)
+            {
+                self.missing
+                    .insert(format!("the picture {id}, which a mesh wears"), 1);
+            }
         }
         let (mut names, mut list) = (vec![], vec![]);
         for (all, _) in bumps {
@@ -1148,7 +1196,7 @@ impl Drawer {
                     let mut share = [0.; 3];
                     share[k] = 1.;
                     soil.push(Soil {
-                        at: ground.corners[*i as usize].0.into(),
+                        at: (ground.corners[*i as usize].0 + Vec3::Y * self.measured.higher).into(),
                         up: ups[*i as usize].normalize_or(Vec3::Y).into(),
                         share,
                         layer: looks.map(|l| l.0),
@@ -1189,8 +1237,8 @@ impl Drawer {
         self.aired_for = Some(now);
         let tune = self.tune;
         // The same as `hazy`, `air_to`, `glare` and `sky_seen` in scene.wgsl, but where no haze is, the air's color darkens it: by its fourth
-        // root, if one card with a grey of 0.78 is enough to tell.
-        let darker = color.powf(0.25) * tune.sky_shown;
+        // root, read off one card with a grey of 0.78, and all three colors alike: read off the farm's hills, which were too blue.
+        let darker = color.dot(Vec3::new(0.2126, 0.7152, 0.0722)).powf(0.25) * tune.sky_shown;
         let strong = tune.haze * (haze / 0.9).min(1.) * (1.8 * (haze - 2.).max(0.)).exp();
         let steps = aired(&self.sides, |way, bare, whole| {
             let high = way.y;
@@ -1544,7 +1592,7 @@ impl Drawer {
         let sun = Vec3::new(1., tune.sun_green, tune.sun_blue) * (Vec3::ONE + shift);
         let sun = sun * 3. / (Vec3::ONE + shift).element_sum();
         let bright = if ready.world.way.y > 0. {
-            scene.number("Brightness", 1.)
+            scene.number("Brightness", 1.) * of_low_sun(ready.world.way.y)
         } else {
             0.
         };
@@ -1580,7 +1628,12 @@ impl Drawer {
             tune: [
                 Vec4::new(tune.sun, tune.inside, tune.outside, tune.sky_light),
                 Vec4::new(tune.sky_shown, tune.ground, tune.mirror, tune.spark),
-                Vec4::new(tune.air, 0., tune.haze, tune.haze_light),
+                Vec4::new(
+                    tune.air,
+                    faint(scene.number("ShadowSoftness", 0.2)),
+                    tune.haze,
+                    tune.haze_light,
+                ),
                 Vec4::new(tune.covered, tune.lamps, tune.neon, tune.lamp_spark),
                 Vec4::new(by_day(scene), 0., 0., tune.part),
                 Vec4::new(tune.bumps, ready.wide as f32, ready.high as f32, 0.),
@@ -1659,6 +1712,7 @@ impl Drawer {
         let mut holed: HashSet<u32> = HashSet::new();
         let mut panes: HashSet<u32> = HashSet::new();
         let mut firm = vec![];
+        let mut asked = vec![];
         for (name, parts) in by {
             let shape = &self.shapes[name];
             let lies = &self.lies[name];
@@ -1685,7 +1739,14 @@ impl Drawer {
                     y: part.placed.up.extend(part.size.y),
                     z: part.placed.back().extend(part.size.z),
                     at: part.placed.at.extend(part.mirrors),
-                    color: wide(linear(color), 1. - part.clear),
+                    color: wide(
+                        if kind.x == 2. && !bare && shape.holed && part.clear <= 0.02 {
+                            color.powf(TINT)
+                        } else {
+                            linear(color)
+                        },
+                        1. - part.clear,
+                    ),
                     kind: match part.paint {
                         Some(_) if kind.x == 2. => kind.with_x(7.),
                         None if kind.x == 2. && shape.holed => kind.with_x(6.),
@@ -1708,6 +1769,9 @@ impl Drawer {
                 // A stain lies flat on what it stains, and its edge is soft.
                 let stain = shape.holed && leaves && part.size.min_element() < 0.02 * far;
                 if sees(&seen, at, far) {
+                    if self.count.is_some() {
+                        asked.push((part, name, shape));
+                    }
                     if part.clear > 0.02 || stain || kind.x == 8. || shape.holed && leaves {
                         clear.push(((at - eye).length(), lies.clone(), n));
                         let glass = kind.x == 0. && part.material == "Glass";
@@ -1719,12 +1783,15 @@ impl Drawer {
                         firm.push((part.off(eye), lies, n, leaves));
                     }
                 }
-                if !part.casts || part.clear > 0.5 || stain {
+                if stain || part.clear > 0.5 {
                     continue;
                 }
                 if shape.holed && leaves && (at - eye).length() < 100. + far && sees(&seen, at, far)
                 {
                     call(&mut calls.dims, lies, n, true, 0);
+                }
+                if !part.casts {
+                    continue;
                 }
                 for (k, sun) in suns.iter().enumerate() {
                     // From far away only what is large still throws a shadow that one sees.
@@ -1744,6 +1811,9 @@ impl Drawer {
                 let all = every.iter().filter(|lamp| sees(lamp, at, far));
                 calls.of_lamps += (all.count() * lies.len()) as u64;
             }
+        }
+        if self.count.is_some() {
+            calls.hidden = hidden::corners(view, &seen[..4], &asked);
         }
         // The near ones first: a dot that something hides is then never colored.
         firm.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -2068,11 +2138,13 @@ impl Drawer {
             pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
             Count::begin(&self.count, &mut pass, what);
             for leaves in [false, true] {
+                // What the eye sees has no insides either: one's own vest stood before the evening's ground.
                 let lamp = usize::from(*what == "lamp");
+                let outside = usize::from(*what == "lamp" || *what == "first");
                 pass.set_pipeline(if leaves {
                     &self.pipes.leaf[lamp]
                 } else {
-                    &self.pipes.shadow[lamp]
+                    &self.pipes.shadow[outside]
                 });
                 for c in list.iter().filter(|c| c.leaves == leaves) {
                     pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
@@ -2108,8 +2180,14 @@ impl Drawer {
             let made = made.create_view(&Default::default());
             for (k, wide) in SUNS.into_iter().enumerate() {
                 let dot = wide * 2. / SOFT as f32;
-                // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1.
-                let soft = (0.0144 + 0.29 * softness).sqrt() / dot;
+                // Measured on bars before a wall, at a softness of 0, 0.2, 0.5 and 1. Between 0 and 0.2 the farm alone says what
+                // comes: at its 0.12 the edges near the eye are nearly as sharp as at 0, those from 24 studs on aren't.
+                let less = if k == 0 {
+                    (softness / 0.2).clamp(0., 1.)
+                } else {
+                    1.
+                };
+                let soft = (0.0136 + 0.272 * softness * less).sqrt() / dot;
                 let (from, to) = (layer(&sun_t, k), layer(&soft_t, k));
                 let first = (&self.pipes.two, world.levels[k].truncate().extend(SHADE));
                 self.soften(&mut todo, [&from, &made, &to], first, soft, SOFT);
@@ -2121,10 +2199,10 @@ impl Drawer {
         let ranges = lamps
             .iter()
             .filter(|l| l.more.x >= 0. && l.at.w > 0.)
-            .map(|l| l.at.w);
-        for (k, range) in ranges.flat_map(|range| [range; 6]).enumerate() {
+            .map(|l| (l.at.w, if l.way.w > SPOT { SPOT_SOFT } else { LAMP_SOFT }));
+        for (k, (range, soft)) in ranges.flat_map(|one| [one; 6]).enumerate() {
             let dots = LAMP / 2;
-            let soft = LAMP_SOFT * dots as f32 / 2. / LAMP_SEES;
+            let soft = soft * dots as f32 / 2. / LAMP_SEES;
             let (from, to) = (layer(&lamp_t, k), layer(&lamp_soft_t, k));
             let sees = Vec4::new(LAMP_SEES, dots as f32, LAMP_NEAR, range.max(1.));
             let first = (&self.pipes.lamp, sees);
@@ -2256,22 +2334,28 @@ impl Drawer {
             pass.set_pipeline(&self.pipes.sky);
             pass.draw(0..3, 0..1);
             Count::end(&self.count, &mut pass);
-            // What of the leaves is there for certain, and then their soft rims, among all else that one sees through.
+            // Leaves hide what is behind them, so they come before what one sees through, the nearest first.
             pass.set_vertex_buffer(0, corners.slice(..));
             Count::begin(&self.count, &mut pass, "leaves");
-            for c in calls.clear.iter().filter(|c| c.leaves) {
+            for c in calls.clear.iter().rev().filter(|c| c.leaves) {
                 pass.set_pipeline(self.pipes.leafy.of(c.kind));
                 pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
             }
             Count::end(&self.count, &mut pass);
             pass.set_vertex_buffer(0, corners.slice(..));
-            let kind = |c: &Call| match (c.flies, c.leaves, c.glass) {
-                (true, ..) => ("smoke", &self.pipes.flying),
-                (_, true, _) => ("rims", self.pipes.rims.of(c.kind)),
-                (.., true) => ("panes", &self.pipes.glass[1]),
+            let kind = |c: &Call| match (c.flies, c.glass) {
+                (true, _) => ("smoke", &self.pipes.flying),
+                (_, true) => ("panes", &self.pipes.glass[1]),
                 _ => ("glass", &self.pipes.clear),
             };
-            for run in calls.clear.chunk_by(|a, b| kind(a).0 == kind(b).0) {
+            for run in calls
+                .clear
+                .iter()
+                .filter(|c| !c.leaves)
+                .cloned()
+                .collect::<Vec<_>>()
+                .chunk_by(|a, b| kind(a).0 == kind(b).0)
+            {
                 Count::begin(&self.count, &mut pass, kind(&run[0]).0);
                 for c in run {
                     if c.glass {
@@ -2364,6 +2448,7 @@ impl Drawer {
             light,
             count: counted,
             of_lamps: calls.of_lamps,
+            hidden: calls.hidden,
         }
     }
 
@@ -2473,6 +2558,7 @@ impl Drawing {
                 }
             }
             all.insert("all lamps", [self.of_lamps, 0, 0]);
+            all.insert("hidden", [self.hidden, 0, 0]);
             all
         });
         let (wide, high) = (self.wide, self.high);
@@ -2583,6 +2669,11 @@ fn lamps(
         .iter()
         .map(|l| {
             let mut first = -1.;
+            let edge = if l.spot {
+                (l.angle.to_radians() / 2.).cos()
+            } else {
+                -1.
+            };
             if l.casts
                 && views.len() / 6 < shaded
                 && seen.is_none_or(|seen| sees(seen, l.at, l.range))
@@ -2590,13 +2681,17 @@ fn lamps(
                 first = views.len() as f32;
                 let flat =
                     Mat4::perspective_rh(2. * LAMP_SEES.atan(), 1., LAMP_NEAR, l.range.max(1.));
+                let mut ways = ways;
+                if edge > SPOT {
+                    let up = if l.way.y.abs() > 0.9 {
+                        Vec3::Z
+                    } else {
+                        Vec3::Y
+                    };
+                    ways[0] = (l.way, up);
+                }
                 views.extend(ways.map(|(way, up)| flat * Mat4::look_to_rh(l.at, way, up)));
             }
-            let edge = if l.spot {
-                (l.angle.to_radians() / 2.).cos()
-            } else {
-                -1.
-            };
             Shine {
                 at: wide(l.at, l.range),
                 way: wide(l.way, edge),
@@ -2868,7 +2963,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
                 alpha_to_coverage_enabled: w.outside
                     && w.blend.is_none()
                     && w.samples > 1
-                    && w.fs != Some("fs_near"),
+                    && !matches!(w.fs, Some("fs_near" | "fs_leafy")),
                 ..Default::default()
             },
             fragment: w.fs.map(|fs| wgpu::FragmentState {
@@ -2989,8 +3084,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         clear: seen("vs", "fs", &corner, (false, Greater), over),
         glass: [("fs_through", Zero, Src), ("fs_glass", Whole, Whole)]
             .map(|(fs, new, old)| seen("vs", fs, &corner, (false, Greater), on_top(new, old))),
-        leafy: each("fs_leafy", &[2, 6], (true, Greater), over),
-        rims: each("fs_rims", &[2, 6], (false, Greater), over),
+        leafy: each("fs_leafy", &[2, 6], (true, Greater), None),
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),

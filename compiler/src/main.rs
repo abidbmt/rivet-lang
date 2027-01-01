@@ -61,6 +61,10 @@ usage:
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
                                     publish` does it first
+  rivet assets <project> --look     lay out each picture that would go up, also those inside
+                                    a model, as Roblox judges them; nothing goes up before
+                                    somebody has looked and said the word under them:
+                                    rivet assets <project> --seen <word>
   rivet assets <project> --check    ask Roblox about every file in assets.lock again, since
                                     it can refuse one later
   rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]
@@ -320,6 +324,12 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         }),
         ["assets", dir, "--check"] | ["assets", "--check", dir] => {
             rivet::assets::check(Path::new(dir)).map(|r| print!("{r}"))
+        }
+        ["assets", dir, "--look"] | ["assets", "--look", dir] => {
+            rivet::assets::seen::look(Path::new(dir)).map(|r| print!("{r}"))
+        }
+        ["assets", dir, "--seen", word] => {
+            rivet::assets::seen::say(Path::new(dir), word).map(|r| print!("{r}"))
         }
         ["assets", dir, place] => match place.parse() {
             Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),

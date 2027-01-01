@@ -4,7 +4,7 @@ A task on Roblox's server has no player, no screen, no keys and no falling parts
 
 | File | What it is |
 |---|---|
-| `client.luau` | The questions, in 24 groups: what is there at the start and what streams in, the order within a frame, handlers, a change beside an event, how long calls take, what a value becomes on its way, errors across a call, things that the server takes away, the screen, half turns, each class on both sides, falling, walking, `UIPageLayout`, prompts, sounds, letters in weights that nobody has asked, keys and mouse, 300 lists, the log, a death |
+| `client.luau` | The questions, in 26 groups: what is there at the start and what streams in, what is welded and comes or moves, the order within a frame, handlers, a change beside an event, how long calls take, what a value becomes on its way, errors across a call, things that the server takes away, the screen, half turns, each class on both sides, falling, walking, `UIPageLayout`, prompts, sounds, letters in weights that nobody has asked, keys and mouse, 300 lists, the log, a death |
 | `server.luau` | The half of them that needs a server |
 | `kit.luau` | What both use: how a value is written down |
 | `falling.luau` | 60 parts that fall, 120 frames, every bit of their speed and place |
@@ -29,4 +29,5 @@ A task on Roblox's server has no player, no screen, no keys and no falling parts
 | Handlers, half turns, what was called before a handler was there | the same |
 | 300 lists, thrown together at random | the same since 31 December. Before, 30 weren't: between two lines the gap is a share of the room across them, a line is never thinner than what isn't stretched in it, and things that fill their list without the gaps begin at its start |
 | What a value becomes in a call, where in a frame a call is heard, the order of a click, what goes away and comes back, a player's own services | the same since 31 December, but for kinds of values that no game of ours uses |
+| What hangs together on a player's side, and what streams | asked on 31 December, not built: `platform/roblox.md` says how it goes |
 | The rest | `otherwise.txt` names each with its reason |

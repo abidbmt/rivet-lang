@@ -99,6 +99,25 @@ built my-game in 41 ms: main changed
 
 A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. A map or a model built in Studio can stay in [`place/`](../reference/project.md#place) instead, where Studio changes it.
 
+### Look before it goes up
+
+Roblox judges a picture as it lies in the file, not as the game shows it. A body's skin is laid flat there, and it is a bare body, though the clothes over it cover everything in the game. A web address or a maker's sign in a corner that no player ever sees is a link all the same. Most such pictures lie inside a `.glb`, where nobody meets them by chance. Makers tell of accounts closed for a flat picture of [a body](https://devforum.roblox.com/t/3946538) and even of [a cat](https://devforum.roblox.com/t/4101908).
+
+So `rivet assets` and `rivet publish` send no picture that nobody has looked at, also none inside a model:
+
+```text
+nothing is uploaded before somebody has looked at each picture as Roblox does, laid flat:
+  images/coin.png
+  art/guard.glb: picture 1
+`rivet assets my-game --look` lays them out
+```
+
+`rivet assets my-game --look` writes each of them into a folder, with a page that shows them all, and sends nothing. Open a large one by itself, dot for dot: an address of 12 dots at its edge is lost in small. At the page's end stands a word, and `rivet assets my-game --seen <word>` writes into `assets.seen` that they were looked at. Keep that file beside `assets.lock`: a picture that didn't change is never asked about again, by whatever name.
+
+What none may show: a bare body or its private parts, a web address or the name of a site, a real firm's sign, hate, drugs, real blood. What clothes hide in the game is painted over in the picture, before the file is made.
+
+Two things are refused without a look: a file that has a web address in its notes, and a song that carries a cover. Save them again without.
+
 ### What Roblox says of them
 
 Roblox looks at a file after it took it, for a minute or a few, and no player gets it before it says yes. `rivet assets` waits up to 40 seconds for that. What isn't settled by then is asked again the next time, and until then `assets.lock` calls it `review = "waiting"`:

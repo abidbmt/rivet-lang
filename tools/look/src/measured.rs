@@ -1,24 +1,50 @@
-//! What Roblox throws anew or decides by a rule that nobody knows, read off its own pictures: `LOOK_MEASURED=<file>` puts it in.
-//! A picture drawn so has a count of its own, never the one that says how near our drawing is (`tools/CLAUDE.md`): it shows what
-//! is off besides these. The ground's corners are in `ground.txt`, the same for each game and each run. The file holds a row for
-//! each block of Roblox's own concrete or slate, `x y z<tab>across down`: its middle in studs, and where in the bands it begins.
+//! What was read off Roblox's own pictures, since nobody knows its rule.
+//!
+//! The ground's corners are in `ground.txt`, the same for each game and each run, so every drawing has them and they count.
+//! A corner that isn't there gets a number by dice of our own, right only by luck. `LOOK_GUESSED=1` gives it to all of them:
+//! so near is the ground of a game that nobody measured.
+//!
+//! Where a block of concrete or slate begins Roblox throws anew at each start. `LOOK_MEASURED=<file>` puts that in, a row for
+//! each block, `x y z<tab>across down`: its middle in studs, and where in the bands it begins. A picture drawn so has a count of
+//! its own, never the one that says how near our drawing is (`tools/CLAUDE.md`): it shows what is off besides these.
+//!
+//! In the app the ground lies 1/64 stud higher than in Studio. `LOOK_APP=1` draws it so, for a picture beside one from there.
 
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
 
-#[derive(Default)]
+/// One step of the 256 in which Roblox keeps how full a block of 4 studs is: the app counts each block one step fuller than
+/// Studio does. Read off the farm and the evening, flat and sloped ground, right to a twentieth of a dot.
+const STEP: f32 = 4. / 256.;
+
 pub struct Measured {
+    /// How much higher the ground lies than in Studio.
+    pub higher: f32,
     ground: HashMap<[i32; 3], u32>,
     begins: HashMap<[i32; 3], Vec2>,
 }
 
 impl Measured {
-    /// Nothing at all, unless it is asked for.
     pub fn read() -> Result<Measured, String> {
-        let Ok(path) = std::env::var("LOOK_MEASURED") else {
-            return Ok(Measured::default());
+        let ground = if std::env::var("LOOK_GUESSED").is_ok() {
+            HashMap::new()
+        } else {
+            corners(include_str!("../ground.txt"))
         };
-        println!("measured\tthe ground's corners, and {path}");
+        let higher = if std::env::var("LOOK_APP").is_ok() {
+            STEP
+        } else {
+            0.
+        };
+        let Ok(path) = std::env::var("LOOK_MEASURED") else {
+            let begins = HashMap::new();
+            return Ok(Measured {
+                higher,
+                ground,
+                begins,
+            });
+        };
+        println!("measured\t{path}");
         let rows = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
         let mut begins = HashMap::new();
         for row in rows.lines().filter(|row| !row.starts_with('#')) {
@@ -32,7 +58,8 @@ impl Measured {
             begins.insert(middle(Vec3::new(x, y, z)), Vec2::new(across, down));
         }
         Ok(Measured {
-            ground: corners(include_str!("../ground.txt")),
+            higher,
+            ground,
             begins,
         })
     }

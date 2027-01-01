@@ -14,7 +14,9 @@ evening 2	truck\|Hull|^Kit/man	*	A wide piece of ground, truck and men, each off
 evening 6	^$	*	The ground on slanted land. Its grain is sharper in Roblox, in ours it is drawn out sideways.
 road 3	^$	*	Bare earth and turf. The grass is lighter in the shade in Roblox, and the grain of the earth a little finer.
 evening	Sacks	*	Wet sacks shine toward the sky in Roblox, in ours they are matt.
+evening	SandbagsSack	*	The sandbags. Their upper sides are a little darker in ours. Nobody knows why yet.
 evening 1	MeshGun	light	The rim of the sight stands in a little more light in ours.
+evening 1	MeshGun	shape	The rim of the sight. It is smooth in Roblox and a little lumpy in ours, since we have the picture of its bumps only small and squeezed.
 evening 6	truck\|Hull	*	The edge of a shadow on the truck's cab lies a little elsewhere.
 evening	truck\|Wheel	*	The hollow of a wheel is darker in Roblox, and its dust greyer.
 evening	ValleyCloth	*	The weave of the huts' walls is too plain to see in ours, and their windows let more light in.
@@ -30,6 +32,9 @@ farm	Hedge|Sward|Nettles	dark	Leaves and grass between us and the sun. In Roblox
 farm	^Shapes/kit\|(Wall1|Wall2)	light	Stones close to the eye are a little too light where a shadow lies on them.
 farm	^Shapes/kit\|(Wall1|Wall2)	*	Stone. Its bumps catch the light a little otherwise.
 farm	Kit/man	light	The gap between a soldier's arm and his pouches. Less light gets in there in Roblox.
+farm 5	Kit/man	shape	The soldier and the field around him. All of it stands where it stands in Roblox, only the grass and the hedge have a little less contrast in ours.
+farm 3	Kit/man	shape	The soldier close to the eye. He stands where he stands in Roblox, only the folds of his sleeve and the seams of his pack catch the light a little otherwise.
+farm	Boards	*	The barn's boards. Each lies where it lies in Roblox, only the thin dark gaps between them are off by a hair.
 farm	MeshGun	light	The rifle in the shade is a little too light in ours.
 farm	HouseFront|House	*	The ivy and the hedge before the house are a little thinner, and the stones a little darker in ours.
 farm	Hedge|Nettles	*	Hedges. Their hollows are darker in Roblox, ours are more even.
@@ -70,3 +75,7 @@ farm	FarGreen|Hill	*	The haze before the far hills is off by a hair.
 farm	^$	*	Many small things, each off by a hair: nothing one would notice.
 farm 4	LogCaps	light	The ends of the logs, a tenth too light in ours. Nobody knows why yet.
 evening 6	Kit/man	shape	The soldiers and the hills behind them: a hair softer in ours at each edge.
+evening 3	ValleyBark|weeds 12	shape	A trunk near by and the grass behind it. The bark is a little browner in ours, and the grass mirrors too much of the blue sky.
+evening 4	Shapes/kit\|Wall	light	A field wall near by and the grass behind it. Stone and grass alike are a hair lighter in ours.
+farm 5	Kit/man	dark	The soldier before the eye: his uniform is half a hundredth darker in ours, evenly.
+crypt 5	things\|Lid	dark	The lid of the chest. Its wood shines a little less under the torch in ours, so it glows less too.
