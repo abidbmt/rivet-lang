@@ -10,6 +10,7 @@ mod lua;
 mod made_of;
 mod near;
 mod overdue;
+mod told;
 
 use std::ffi::{CStr, c_int, c_void};
 
@@ -737,27 +738,11 @@ unsafe extern "C-unwind" fn own_weak(l: State) -> c_int {
     unsafe { marked(l, 8) }
 }
 
-/// `rivet_native.swap(text)`: says `text` and gives the next line that comes in, or nothing once nobody is there any more.
-/// For a game that somebody plays in a window (`tools/window.py`): what is seen goes out after each frame, and what the hands
-/// did comes in. It speaks where errors do, since what the game prints waits in Luau's own output until that is full.
-unsafe extern "C-unwind" fn swap(l: State) -> c_int {
-    unsafe {
-        use std::io::{BufRead, Write};
-        let mut long = 0;
-        let text = lua_tolstring(l, 1, &mut long);
-        let said = match text.is_null() {
-            true => Ok(()),
-            false => std::io::stderr().write_all(std::slice::from_raw_parts(text.cast(), long)),
-        };
-        let mut line = String::new();
-        let got = said.and_then(|()| std::io::stdin().lock().read_line(&mut line));
-        if matches!(got, Ok(n) if n > 0) {
-            lua_pushlstring(l, line.as_ptr().cast(), line.trim_end().len());
-        } else {
-            lua_pushnil(l);
-        }
-    }
-    1
+/// `rivet_native.world_rest(n)`: for `n` cleanings in a row a script's weak table keeps what the world holds, and only the one
+/// after lets go of it. Roblox doesn't say when it cleans either, and to tell the two apart stops a played game for 15 ms.
+unsafe extern "C-unwind" fn world_rest(l: State) -> c_int {
+    unsafe { rivet_world_rest(l, lua_tonumberx(l, 1, std::ptr::null_mut()) as c_int) }
+    0
 }
 
 /// Puts `rivet_native` into the globals. Luau's command-line program calls it
@@ -788,8 +773,8 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         (c"only_names", only_names),
         (c"for_the_world", for_the_world),
         (c"own_weak", own_weak),
+        (c"world_rest", world_rest),
         (c"dice", dice::dice),
-        (c"swap", swap),
     ];
     unsafe {
         let named = |all: &[(&CStr, Function)]| {
@@ -802,6 +787,8 @@ pub unsafe extern "C-unwind" fn rivet_natives(l: State) {
         named(ALL);
         named(near::ALL);
         lua_rawsetfield(l, -2, c"near".as_ptr());
+        named(told::ALL);
+        lua_rawsetfield(l, -2, c"told".as_ptr());
         let made_of = format!("{:x}\0", made_of::MADE_OF);
         lua_pushstring(l, made_of.as_ptr().cast());
         lua_rawsetfield(l, -2, c"made_of".as_ptr());

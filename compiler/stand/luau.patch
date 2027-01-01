@@ -370,7 +370,7 @@ index 6b50bde..b9cd041 100644
 +    luaD_call(L, L->top - 3, 0);
 +}
 diff --git a/VM/src/lgc.cpp b/VM/src/lgc.cpp
-index 6ef767f..001d718 100644
+index 6ef767f..c8dfb13 100644
 --- a/VM/src/lgc.cpp
 +++ b/VM/src/lgc.cpp
 @@ -336,6 +336,20 @@ static const char* gettablemode(global_State* g, LuaTable* h)
@@ -394,7 +394,7 @@ index 6ef767f..001d718 100644
  static int traversetable(global_State* g, LuaTable* h)
  {
      int i;
-@@ -356,6 +370,22 @@ static int traversetable(global_State* g, LuaTable* h)
+@@ -356,6 +370,18 @@ static int traversetable(global_State* g, LuaTable* h)
          }
      }
  
@@ -408,39 +408,45 @@ index 6ef767f..001d718 100644
 +
 +    // Rivet: a table that only names its Instances lets go of each that nothing else holds.
 +    bool names = (h->safeenv & RIVET_NAMES) != 0 && !weakkey && !weakvalue;
-+    if (names)
-+    {
-+        h->gclist = g->weak;
-+        g->weak = obj2gco(h);
-+    }
++    bool loose = false; // whether it names one that nothing holds so far
 +
      if (weakkey && weakvalue)
          return 1;
      if (!weakvalue)
-@@ -376,11 +406,11 @@ static int traversetable(global_State* g, LuaTable* h)
+@@ -376,11 +402,20 @@ static int traversetable(global_State* g, LuaTable* h)
              LUAU_ASSERT(!ttisnil(gkey(n)));
              if (!weakkey)
                  markvalue(g, gkey(n));
 -            if (!weakvalue)
-+            if (!weakvalue && !(names && rivet_is_instance(g, gval(n))))
++            if (names && rivet_is_instance(g, gval(n)))
++                loose |= iswhite(gcvalue(gval(n)));
++            else if (!weakvalue)
                  markvalue(g, gval(n));
          }
      }
 -    return weakkey || weakvalue;
-+    return weakkey || weakvalue || names;
++    // Rivet: only then is it gone through again at the end, in the one step that nothing can run beside. With each such table
++    // there, the farm stood still for 44 milliseconds once a second. What is written into it later brings it back by itself.
++    if (loose)
++    {
++        h->gclist = g->weak;
++        g->weak = obj2gco(h);
++    }
++    return weakkey || weakvalue || loose;
  }
  
  /*
-@@ -948,6 +978,8 @@ static void markroot(lua_State* L)
+@@ -948,6 +983,9 @@ static void markroot(lua_State* L)
      g->gray = NULL;
      g->grayagain = NULL;
      g->weak = NULL;
 +    g->rivet_worldly = NULL;
-+    g->rivet_world_now = false;
++    g->rivet_world_now = g->rivet_world_in > 0;
++    g->rivet_world_in = g->rivet_world_now ? g->rivet_world_in - 1 : g->rivet_world_rest;
      markobject(g, g->mainthread);
      // make global table be traversed before main stack
      markobject(g, g->mainthread->gt);
-@@ -1090,6 +1122,42 @@ static size_t atomic(lua_State* L)
+@@ -1090,6 +1128,42 @@ static size_t atomic(lua_State* L)
          g->gcmetrics.currcycle.atomictimeembedder += recordGcDeltaTime(currts);
  #endif
  
@@ -483,7 +489,22 @@ index 6ef767f..001d718 100644
      // remove collected objects from weak tables
      work += cleartable(L, g->weak);
      g->weak = NULL;
-@@ -1471,6 +1539,7 @@ void luaC_fullgc(lua_State* L)
+@@ -1229,7 +1303,13 @@ static size_t gcstep(lua_State* L, size_t limit)
+ #endif
+ 
+             // perform one iteration over 'gray again' list
+-            g->gray = g->grayagain;
++            // Rivet: and one over the weak tables, so that fewer of them are left for the step that nothing can run beside.
++            GCObject** last = &g->weak;
++            while (*last)
++                last = &gco2h(*last)->gclist;
++            *last = g->grayagain;
++            g->gray = g->weak;
++            g->weak = NULL;
+             g->grayagain = NULL;
+ 
+             g->gcstate = GCSpropagateagain;
+@@ -1471,6 +1551,7 @@ void luaC_fullgc(lua_State* L)
          g->gray = NULL;
          g->grayagain = NULL;
          g->weak = NULL;
@@ -491,10 +512,16 @@ index 6ef767f..001d718 100644
          g->gcstate = GCSsweep;
      }
      LUAU_ASSERT(g->gcstate == GCSpause || g->gcstate == GCSsweep);
-@@ -1649,3 +1718,12 @@ const char* luaC_statename(int state)
+@@ -1649,3 +1730,18 @@ const char* luaC_statename(int state)
          return NULL;
      }
  }
++
++// Rivet: how many cleanings in a row count what the world holds as held, before one tells it apart from what scripts hold.
++extern "C" void rivet_world_rest(lua_State* L, int rest)
++{
++    L->global->rivet_world_rest = rest;
++}
 +
 +// Rivet: marks the table at this place with the bits above.
 +extern "C" void rivet_marks(lua_State* L, int arg, int marks)
@@ -519,15 +546,17 @@ index 34c28fa..b4b2bbd 100644
      else
          luaG_runerror(L, "memory allocation error: block too big");
 diff --git a/VM/src/lstate.h b/VM/src/lstate.h
-index 940449f..2151d55 100644
+index 940449f..17451a8 100644
 --- a/VM/src/lstate.h
 +++ b/VM/src/lstate.h
-@@ -220,6 +220,8 @@ typedef struct global_State
+@@ -220,6 +220,10 @@ typedef struct global_State
      GCObject* gray;      // list of gray objects
      GCObject* grayagain; // list of objects to be traversed atomically
      GCObject* weak;      // list of weak tables (to be cleared)
 +    GCObject* rivet_worldly; // Rivet: list of the tables that hold their Instances for the world alone (`rivet_marks`)
-+    bool rivet_world_now;    // Rivet: whether those are being gone through
++    bool rivet_world_now;    // Rivet: whether those hold them like any other table
++    int rivet_world_rest;    // Rivet: for how many cleanings they do so, before one goes through them last
++    int rivet_world_in;      // Rivet: how many of these are left
  
      size_t GCthreshold;                       // when totalbytes >= GCthreshold, run GC step
      size_t totalbytes;                        // number of bytes currently allocated

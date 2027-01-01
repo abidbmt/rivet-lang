@@ -1010,6 +1010,32 @@ fn the_stand_in_answers_as_roblox_did() {
     answers_as_roblox_did("probe");
 }
 
+/// What only a name holds is cleared away, and nothing else, wherever a cleaning stands when something changes.
+#[test]
+fn luau_clears_away_what_nobody_holds_and_nothing_else() {
+    for seed in ["1", "2", "3"] {
+        let out = Command::new(luau_binary())
+            .args(["tests/cleans.luau", "-a", seed])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "0 wrong, 0 left over",
+            "seed {seed}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+/// What is written down for the window in Rust is what Luau would write, to the last digit.
+#[test]
+fn what_a_window_hears_is_what_luau_would_write() {
+    let asked = include_str!("told.luau");
+    let out = rivet::standin::ask_file(asked, &luau_binary()).unwrap();
+    assert_eq!(out.trim(), "0 wrong");
+}
+
 /// The same of the math of CFrame, Vector3 and Vector2, to the last digit.
 #[test]
 fn the_stand_ins_math_is_robloxs() {

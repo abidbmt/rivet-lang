@@ -3,7 +3,7 @@
 //! tests stop when the two aren't of the same.
 
 pub const MADE_OF: u64 = {
-    let files: [&[u8]; 8] = [
+    let files: [&[u8]; 9] = [
         include_bytes!("dice.rs"),
         include_bytes!("float.rs"),
         include_bytes!("frame.rs"),
@@ -11,6 +11,7 @@ pub const MADE_OF: u64 = {
         include_bytes!("lua.rs"),
         include_bytes!("near.rs"),
         include_bytes!("overdue.rs"),
+        include_bytes!("told.rs"),
         include_bytes!("../luau.patch"),
     ];
     // FNV-1a.
