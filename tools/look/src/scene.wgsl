@@ -229,7 +229,7 @@ const LAMP = 256.0;
 fn lamp_seen(l: Lamp, w: vec3f) -> f32 {
   if (l.more.x < 0.0) { return 1.0; }
   let gone = w - l.at.xyz;
-  let layer = i32(l.more.x) + face_of(gone);
+  let layer = i32(l.more.x) + select(face_of(gone), 0, l.way.w > 0.7072); // `SPOT`
   let c = views[layer] * vec4f(gone + l.at.xyz, 1.0);
   let at = (c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * LAMP - 0.5;
   let i = vec2i(floor(at));
@@ -311,11 +311,13 @@ fn open(w: vec3f, n: vec3f) -> f32 {
 }
 
 // Where things touch, less light of the sky comes in between. A place looks about in 12 ways, for what the eye sees standing
-// there, and what stands in a way takes all the light from it. How far it looks goes by the picture, not by the world: a 40th of
+// there, and what stands in a way takes light from it: all where it touches the way, and the less the farther before it, so that a
+// soft dark rim lies around each thing on what is behind it. Read off the farm, the racer and the evening, and right for the crypt's,
+// the road's and the depot's, and for the cards. Without it field walls, hedges and grass were too light in the shade. How far it looks goes by the picture, not by the world: a 40th of
 // the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
 // a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
 const BAND = 0.05; // of half the picture's height
-const MOST = 0.43; // so much of its light a deep gap loses, and no more: read off the gaps between 153 cards, right for the crates too
+const MOST = 0.36; // so much of its light a deep gap loses, and no more: read off the farm and the racer, right for the crates too
 fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
   // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
   let piece = cross(dpdx(w), dpdy(w));
@@ -338,6 +340,7 @@ fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
     let way = (side * cos(a) + over * sin(a)) * sqrt(t) + up * sqrt(1.0 - t);
     let on = W.view * vec4f(way, 0.0);
     let shift = fract(f32(i) * 0.618);
+    var most = 0.0;
     for (var k = 0; k < 4; k++) {
       let far = reach * pow((f32(k) + shift + 0.2) / 4.0, 2.0);
       let c = from_ + on * far;
@@ -345,11 +348,9 @@ fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
       if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
       let there = 0.1 / max(1.0 - first[u32(uv.y * W.size.y) * u32(W.size.z) + u32(uv.x * W.size.x)] * (1.0 - 1e-6), 1e-9);
       let before = c.w - there - 1.5 * deep;
-      if (before > 0.0 && before < reach) {
-        hidden += 1.0;
-        break;
-      }
+      if (before > 0.0) { most = max(most, reach / (reach + 1.4 * before)); }
     }
+    hidden += most;
   }
   return 1.0 - fades * min(hidden / 12.0, MOST);
 }

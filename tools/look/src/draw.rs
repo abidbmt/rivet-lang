@@ -48,9 +48,13 @@ const LAMP: u32 = 512;
 const LAMP_SEES: f32 = 1.11;
 const LAMP_NEAR: f32 = 0.3;
 /// How wide the edge of a lamp's shadow is, in studs a stud away from the lamp: by how far the light goes, not by how far away
-/// it is what throws the shadow. Read off a spotlight on two floors and wall lamps under a vault of the crypt in Studio, the
-/// same for both kinds. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
+/// it is what throws the shadow. Read off wall lamps under a vault of the crypt in Studio, and off a spotlight on two floors, whose
+/// edge is a little narrower. `ShadowSoftness` is 0.2 there: what another one does to a lamp isn't measured.
 const LAMP_SOFT: f32 = 0.013;
+const SPOT_SOFT: f32 = 0.0115;
+/// The cosine of half the angle below which a spotlight has one picture, straight along its way, and not six along the world's:
+/// read off the same two floors. `lamp_seen` in `scene.wgsl` has it, too.
+const SPOT: f32 = 0.7072;
 /// How high the picture is on which the glow is made.
 const GLOW: u32 = 360;
 const ROOF: u32 = 1024;
@@ -2131,11 +2135,13 @@ impl Drawer {
             pass.set_index_buffer(threes.slice(..), wgpu::IndexFormat::Uint32);
             Count::begin(&self.count, &mut pass, what);
             for leaves in [false, true] {
+                // What the eye sees has no insides either: one's own vest stood before the evening's ground.
                 let lamp = usize::from(*what == "lamp");
+                let outside = usize::from(*what == "lamp" || *what == "first");
                 pass.set_pipeline(if leaves {
                     &self.pipes.leaf[lamp]
                 } else {
-                    &self.pipes.shadow[lamp]
+                    &self.pipes.shadow[outside]
                 });
                 for c in list.iter().filter(|c| c.leaves == leaves) {
                     pass.draw_indexed(c.corners.clone(), 0, c.ones.clone());
@@ -2190,10 +2196,10 @@ impl Drawer {
         let ranges = lamps
             .iter()
             .filter(|l| l.more.x >= 0. && l.at.w > 0.)
-            .map(|l| l.at.w);
-        for (k, range) in ranges.flat_map(|range| [range; 6]).enumerate() {
+            .map(|l| (l.at.w, if l.way.w > SPOT { SPOT_SOFT } else { LAMP_SOFT }));
+        for (k, (range, soft)) in ranges.flat_map(|one| [one; 6]).enumerate() {
             let dots = LAMP / 2;
-            let soft = LAMP_SOFT * dots as f32 / 2. / LAMP_SEES;
+            let soft = soft * dots as f32 / 2. / LAMP_SEES;
             let (from, to) = (layer(&lamp_t, k), layer(&lamp_soft_t, k));
             let sees = Vec4::new(LAMP_SEES, dots as f32, LAMP_NEAR, range.max(1.));
             let first = (&self.pipes.lamp, sees);
@@ -2660,6 +2666,11 @@ fn lamps(
         .iter()
         .map(|l| {
             let mut first = -1.;
+            let edge = if l.spot {
+                (l.angle.to_radians() / 2.).cos()
+            } else {
+                -1.
+            };
             if l.casts
                 && views.len() / 6 < shaded
                 && seen.is_none_or(|seen| sees(seen, l.at, l.range))
@@ -2667,13 +2678,17 @@ fn lamps(
                 first = views.len() as f32;
                 let flat =
                     Mat4::perspective_rh(2. * LAMP_SEES.atan(), 1., LAMP_NEAR, l.range.max(1.));
+                let mut ways = ways;
+                if edge > SPOT {
+                    let up = if l.way.y.abs() > 0.9 {
+                        Vec3::Z
+                    } else {
+                        Vec3::Y
+                    };
+                    ways[0] = (l.way, up);
+                }
                 views.extend(ways.map(|(way, up)| flat * Mat4::look_to_rh(l.at, way, up)));
             }
-            let edge = if l.spot {
-                (l.angle.to_radians() / 2.).cos()
-            } else {
-                -1.
-            };
             Shine {
                 at: wide(l.at, l.range),
                 way: wide(l.way, edge),
