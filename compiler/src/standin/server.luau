@@ -7553,6 +7553,7 @@ local function new_game()
 	r.props.PlaceVersion = 1
 	r.props.CreatorId = 999999999 -- never 0 on Roblox, and nobody who plays here
 	r.props.CreatorType = Enum.CreatorType.User
+	r.props.PrivateServerOwnerId = 0 -- as in `tests/standin/games`; its `PrivateServerId` was a name of its own there, so it stays unknown
 	return game
 end
 local game = new_game()

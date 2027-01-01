@@ -379,7 +379,22 @@ client var numbers: [string: number] = [:]
 client var keys: [string: string] = [:]
 client var changed = false
 
+-- What each row that was changed says, and how far along its bar is: no screen follows a field of a struct.
+client var said: [string: string] = [:]
+client var far: [string: number] = [:]
+
+fn share_of(row: Setting) -> number {
+    (row.at - row.from) / (row.to - row.from)
+}
+
+client fn say_row(row: Setting) {
+    said[row.name] = row.shows(row.at)
+    far[row.name] = share_of(row)
+}
+
 client fn keep_number(row: Setting) {
+    say_row(row)
+
     if row.at == row.first {
         numbers.remove(row.name)
     } else {
@@ -404,6 +419,7 @@ client fn take_up() {
         for row in page.rows {
             if let at = numbers[row.name] {
                 row.put(at)
+                say_row(row)
             }
         }
     }
@@ -553,11 +569,11 @@ client fn stepper(name: string, sign: string, row: Setting, steps: int) -> TextB
 
 -- What the number is, and how far along: a mouse or a finger puts it anywhere at once.
 client fn bar(row: Setting) -> TextButton {
-    let share = (row.at - row.from) / (row.to - row.from)
+    let (says, share) = (row.shows(row.at), share_of(row))
 
     let slides = TextButton(
         Name: "{row.name} bar",
-        Text: row.shows(row.at),
+        Text: said[row.name] ?? says,
         Size: UDim2(0, if room().X < 600 { 84 } else { 170 }, 0, finger()),
         BackgroundColor3: paint.plate,
         BorderSizePixel: 0,
@@ -574,7 +590,7 @@ client fn bar(row: Setting) -> TextButton {
         Frame(
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 0, 1, 0),
-            Size: UDim2(share, 0, 0, 5),
+            Size: UDim2(far[row.name] ?? share, 0, 0, 5),
             BackgroundColor3: paint.light,
             BorderSizePixel: 0,
             Visible: not row.turns,
@@ -819,7 +835,7 @@ client fn asks(slot: Slot) -> TextButton {
 }
 
 client fn menu_screen() -> ScreenGui {
-    window("Settings", menu) {
+    let screen = window("Settings", menu) {
         Frame(
             AnchorPoint: Vector2(0.5, 0.5),
             Position: UDim2.fromScale(0.5, 0.5),
@@ -863,6 +879,10 @@ client fn menu_screen() -> ScreenGui {
             }
         }
     }
+
+    -- Over what a game tells while the menu is open: the farm's task, and who won.
+    screen.DisplayOrder = 40
+    screen
 }
 
 -- How the menu is opened: always there for a finger, and for a key until the player has been in it or the first minute
