@@ -47,8 +47,9 @@ fn at(p: vec2f) -> vec3f {
     }
     c += vec3f(1.0, 1.13, 1.70) * G.rays.z * sum / all;
   }
-  // From light to how a color is written, in one step: read off 17 greys in six exposures, right to a third of a 255th.
-  c = clamp(c * (4.1052 * c + 3.3922) / (c * (3.9506 * c + 3.5865) + 1.0), vec3f(0.0), vec3f(1.0));
+  // From light to how a color is written, in one step: read off 17 greys in six exposures and 109 colors of
+  // Roblox's own sky, which are all but two right to half a step of 255, as fine as a picture can say.
+  c = clamp(c * (3.11 * c + 3.422) / (c * (3.05 * c + 3.381) + 1.0), vec3f(0.0), vec3f(1.0));
   let grey = dot(c, vec3f(0.341, 0.550, 0.111));
   c = mix(vec3f(grey), c, 1.0 + G.adds.z);
   c = (c - 0.5) * (1.0 + G.adds.y) + 0.5 + G.adds.x;

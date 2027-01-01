@@ -27,7 +27,7 @@ macro_rules! tune {
 
 tune! {
     /// How much light the sun gives for a `Brightness` of 1.
-    sun: 0.5065, 0.05, 3.;
+    sun: 0.5045, 0.05, 3.;
     /// Its color beside white.
     sun_green: 1., 0.7, 1.2;
     sun_blue: 1., 0.5, 1.2;
@@ -36,7 +36,7 @@ tune! {
     outside: 1., 0., 3.;
     sky_light: 1., 0., 3.;
     /// How bright the sky's picture is shown.
-    sky_shown: 0.975, 0.3, 3.;
+    sky_shown: 0.978, 0.3, 3.;
     /// How strongly things mirror the sky, and the sun.
     mirror: 1., 0., 6.;
     spark: 1., 0., 12.;
