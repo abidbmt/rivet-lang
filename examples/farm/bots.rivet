@@ -157,6 +157,9 @@ pub struct Bot {
     stays: Until = Until()
     lies: Until = Until()
 
+    -- Until when who throws himself down may still go aside for it.
+    drops: Until = Until()
+
     -- Until when who is on the way doesn't stop again to fire.
     halts: Until = Until()
     down: bool = false
@@ -1155,6 +1158,10 @@ fn go_on(bot: Bot, ways: Ways, there: bool) {
     }
 }
 
+-- Two who lie nearer to each other than this lie in each other, in metres, and how long one goes aside for that, in seconds.
+let LIES_BESIDE = 1.9
+let MAKES_ROOM = 1.2
+
 -- Behind the nearest thing, from whoever they have in mind. With nothing near they stay down where they are.
 fn shelter(bot: Bot, ways: Ways) {
     let hurt = bot.nerve.hurt.runs()
@@ -1182,6 +1189,7 @@ fn shelter(bot: Bot, ways: Ways) {
     if let spot = cover_from(bot, ways, enemy, 0, if hurt { fighting.lies_hit_from } else { fighting.lies_from }) {
         go_to(bot, .Hide, spot, if hurt { "hit, gets behind something" } else { "shot at, gets behind something" }, 5)
     } else if bot.lies.over() {
+        bot.drops.lasts(MAKES_ROOM)
         bot.lies.lasts(fighting.lies_for * luck.NextNumber(0.8, 1.3))
         go_to(bot, .Hide, bot.goal, if hurt { "hit, lies down" } else { "shot at, lies down" }, fighting.lies_for)
     }
@@ -1500,6 +1508,9 @@ struct Now {
     way: Vector3 = Vector3.zero
     over: Vector3? = nil
 
+    -- The way out of a mate's place, before they lie down.
+    aside: Vector3? = nil
+
     -- How fast they may go for the next corner, in metres a second.
     corner: number = math.huge
 
@@ -1537,12 +1548,39 @@ fn act(bot: Bot, ways: Ways, tick: int) {
     fire(bot, now, turned, math.atan(0.35 * METRE / aim.Magnitude) + miss, hidden)
 }
 
+-- Away from a mate who gets down right here, and was first.
+fn makes_room(bot: Bot) -> Vector3? {
+    let body = bot.man.near.body
+
+    if not bot.lies.runs() or bot.drops.over() or body.prone > 0.2 {
+        return nil
+    }
+
+    for other in bots {
+        let first = other.man.near.body.prone > body.prone or (other.man.near.body.prone == body.prone and other.man.id < bot.man.id)
+        let off = between(other.man, bot.man) ?? continue
+
+        if other != bot and other.alive and other.lies.runs() and first and off.Magnitude < LIES_BESIDE * METRE {
+            return if off.Magnitude > 0.1 { off.Unit } else { right_of(body.yaw) }
+        }
+    }
+
+    nil
+}
+
 -- Along the spots to the goal.
 fn find_way(bot: Bot, now: Now, ways: Ways) {
     let body = bot.man.near.body
 
     if bot.nerve.ducks.runs() {
         bot.stays.lasts(0)
+    }
+
+    now.aside = makes_room(bot)
+
+    if let aside = now.aside {
+        now.way = aside
+        return
     }
 
     if now.there or bot.stays.runs() or bot.lies.runs() or (now.looks and bot.goes == Vector3.zero) or reels(bot) {
@@ -1775,7 +1813,7 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
     -- Nobody stands about: who waits is on the knee, and looks over what is there two times in three.
     let waits = now.there and now.known == nil and (goal.cover == nil or now.tick // (RATE * 3) % 3 == bot.pair % 3)
     let ducks = now.way == Vector3.zero and (bot.nerve.ducks.runs() or bot.nerve.hurt.runs())
-    legs.prone = bot.lies.runs()
+    legs.prone = bot.lies.runs() and now.aside == nil
 
     -- Behind cover they stay on the knee, and with the sight up come over it as far as the shot needs. Where that doesn't help
     -- they stand up, until they are down again.
@@ -1798,7 +1836,7 @@ fn walk_on(bot: Bot, now: Now, covered: bool, hidden: bool) {
 
     -- They slow down before the place they go to, and don't run past it.
     let left = ((goal.at - body.at) * Vector3(1, 0, 1)).Magnitude / METRE
-    let most = math.min(math.sqrt(2 * GAINS * left) + 0.3, now.corner)
+    let most = if now.aside != nil { pace } else { math.min(math.sqrt(2 * GAINS * left) + 0.3, now.corner) }
 
     if asked.Magnitude > most {
         asked = asked.Unit * most

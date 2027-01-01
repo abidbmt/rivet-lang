@@ -233,7 +233,7 @@ test("a shot too far off to fight turns his head there, from wherever it comes")
     expect(turned >= 7)
 }
 
-test("who walks beside one who is shot at gets down or behind something too, and who is far from him goes on") {
+test("who walks beside one who is shot at gets down or behind something too, who is far from him goes on, and none lies in the other") {
     numbers.fighting.a_side = 3
     let other = arena.add()
     other.near.side = .South
@@ -241,9 +241,14 @@ test("who walks beside one who is shot at gets down or behind something too, and
     await task.wait(1.5)
     let north = bots.filter(|bot| bot.man.near.side == .North)
     let from = Vector3(33.5, 0, 12.5)
-    var (near, away) = (0, 0)
+    var (himself, near, away) = (0, 0, 0)
+    var closest = math.huge
 
     for _ in 1..8 {
+        for bot in bots.filter(|bot| bot.man.near.side == .South) {
+            go(bot.man, .Fallen(Vector3.zero))
+        }
+
         for (i, bot) in north.enumerate() {
             start(bot.man)
             bot.alive = false
@@ -254,18 +259,25 @@ test("who walks beside one who is shot at gets down or behind something too, and
         let _ = await holds_him(other, from, 0.5, || false)
         hear_shot(other, arena.at.tick)
         north[1].man.near.arms.shaken = 0.6
-        var (ducks, other_ducks) = (false, false)
+        var (he_ducks, ducks, other_ducks) = (false, false, false)
 
-        let _ = await holds_him(other, from, 2, || {
+        let _ = await holds_him(other, from, 4, || {
+            he_ducks = he_ducks or north[1].plan == .Hide
             ducks = ducks or north[2].plan == .Hide
             other_ducks = other_ducks or north[3].plan == .Hide
+
+            if north[1].man.near.body.prone == 1 and north[2].man.near.body.prone == 1 {
+                closest = math.min(closest, (north[1].man.near.body.at - north[2].man.near.body.at).Magnitude / METRE)
+            }
+
             false
         })
 
+        himself += if he_ducks { 1 } else { 0 }
         near += if ducks { 1 } else { 0 }
         away += if other_ducks { 1 } else { 0 }
     }
 
-    print("{near} of 8 beside him, {away} of 8 twenty metres off")
-    expect(near >= 7 and away <= 1)
+    print("{himself} of 8 himself, {near} of 8 beside him, {away} of 8 twenty metres off, and the nearest two lie {closest} metres from each other")
+    expect(himself >= 7 and near >= 7 and away <= 1 and closest > 1.5 and closest < 20)
 }
