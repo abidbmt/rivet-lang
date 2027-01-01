@@ -599,13 +599,12 @@ fn sees(planes: &[Vec4; 6], at: Vec3, wide: f32) -> bool {
     planes.iter().all(|p| p.truncate().dot(at) + p.w > -wide)
 }
 
-/// The light that a `SunRaysEffect` lays over the picture round the sun: where the sun is, to the right and up as the eye sees it,
-/// how strong the light is there, and by how many degrees from the sun it falls to a third; and then how high the picture is one
-/// ahead of the eye. Read off the sky in three pictures, from 10 to 66 degrees from the sun: the farm (`Intensity` 0.03, `Spread` 0.6,
-/// the sun 47 degrees off the picture's middle) and the F-16 (0.06 and 0.5, 65 degrees in Studio and 81 in the app), right to a
-/// tenth. It counts by angle, and fades until the sun stands beside the eye. At 0.01 and 0.1, as a new effect is made, hardly
-/// anything of it is to be seen in the road. How `Spread` counts is a guess from these three values, and what stands before the
-/// sun still has to be measured.
+/// The light that a `SunRaysEffect` lays over the picture: where the sun is, to the right and up as the eye sees it, how strong the
+/// light is, and over how much of the way to the sun each dot gathers it (`last.wgsl`); and then how high the picture is one ahead of
+/// the eye. Fitted to the farm's sixth picture (`Intensity` 0.03, `Spread` 0.6) and the F-16's (0.06 and 0.5) at once: one strength and
+/// one share of `Spread` go for both, in the sky and over dark things below it. It fades until the sun stands beside the eye.
+/// What stands before the sun still has to be measured: in neither picture does anything, and what stands between a dot and
+/// the sun changed nothing there.
 fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
     let up = ready.world.view.row(1).truncate();
     let high = 1. / up.length();
@@ -621,8 +620,8 @@ fn rays(scene: &Scene, ready: &Ready) -> (Vec4, f32) {
         Vec4::new(
             sun.dot(right),
             sun.dot(up) * high,
-            13. * strong * ahead,
-            14.5 * (spread / 0.5).powf(0.37).max(0.01),
+            17.8 * strong * ahead,
+            (1.17 * spread).min(1.),
         ),
         high,
     )
