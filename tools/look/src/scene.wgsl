@@ -122,10 +122,10 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 @vertex fn vs_leaf(@location(0) p: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> D {
   let q = ones[i];
   // The near picture is for `fs_leaf`. In the farther ones a plain limit is nearer to Roblox: read off the farm's far hedges and the
-  // road's far tufts. What the eye sees (`touched`) isn't wide at all, and there only what is nearly whole hides the sky: read
-  // off card 52.
+  // road's far tufts. What the eye sees (`touched`) isn't wide at all, and there only what is whole hides the sky: read
+  // off card 52 and the farm's grass.
   let wide = 1.0 / length(vec3f(only[0].x, only[1].x, only[2].x));
-  let least = select(select(0.0, 0.2, wide > 50.0), 0.8, wide < 3.0);
+  let least = select(select(0.0, 0.2, wide > 50.0), 0.97, wide < 3.0);
   return D(only * vec4f(place(p, q), 1.0), uv, i32(q.mat.y), least);
 }
 // The sun's shadow of a leaf is coarse: a block of 4 x 4 dots takes the leaf at its middle, in the size that fits the block, and
