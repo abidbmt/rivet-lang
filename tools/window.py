@@ -171,7 +171,7 @@ def tries():
         dots = [np.asarray(Image.open(os.path.join(at, name)).convert("RGB")).astype(int)
                 for name in ("before.png", "tool/1.png", "after.png", "tool/2.png")]
         wrong = [f"{name}: {(off > 1).mean():.2%} of the dots are off by more than 1, the most by {off.max()}"
-                 for name, off in (("before", abs(dots[0] - dots[1])), ("after", abs(dots[2] - dots[3]))) if (off > 1).mean() > 0.001]
+                 for name, off in (("before", abs(dots[0] - dots[1])), ("after", abs(dots[2] - dots[3]))) if (off > 1).mean() > 0.0002]
         if (dots[0] == dots[2]).all():
             wrong.append("the key and the mouse changed nothing")
         film = hear.mixed(os.path.join(at, "shots.seen"), [watch.SOUNDS])[0]
