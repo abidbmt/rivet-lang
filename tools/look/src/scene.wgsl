@@ -470,10 +470,6 @@ const LEAF_FAR = 0.55;
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
 const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
-// How long the way that a place faces is, as it comes out between two corners that face different ways. Roblox doesn't make it as
-// long as one before it weighs the sun with it: read off the road's far oaks, flat pictures whose left and right side look apart,
-// which were up to 17 of 100 too light in their middle and right at both edges.
-var<private> long: f32 = 1.0;
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32) -> vec3f {
   let rough = abs(shine);
   // A metal gives back its color in place of a matt thing's light only as far as the game lets things mirror the sky. The
@@ -511,7 +507,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   var c = select(matt, base, leafy) * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w);
   c += mirrored * mix(sky_at(turned, washed(dull)), sky_on(turned), smoothstep(0.6, 0.9, dull)) * W.tune[1].z * W.more.w * held * W.reach.z;
 
-  let nl = max(dot(n, W.way.xyz), 0.0) * long;
+  let nl = max(dot(n, W.way.xyz), 0.0);
   let part = i32(W.tune[4].w);
   if (part > 0) { // one part of the light alone, for whoever looks for what is wrong with the whole
     let sunny = nl * sun_seen(w);
@@ -721,7 +717,6 @@ fn shown(f: F, front: bool, least: f32, most: f32) -> vec4f {
   cornered = f.shine;
   let far = length(to_eye);
   let v = to_eye / far;
-  long = min(length(f.n), 1.0);
   var up = normalize(f.n);
   var base = hue(f);
   var rough = -q.mat.w; // below 0 for a plain material
