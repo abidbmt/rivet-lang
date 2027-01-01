@@ -63,12 +63,15 @@ impl Part {
     }
 }
 
+/// By how much each bone of a figure has moved from where its skin was made around it.
+pub type Stands = HashMap<String, Mat4>;
+
 /// A skin over bones, and by how much each bone has moved from where the skin was made around it.
 #[derive(Clone, Debug)]
 pub struct Skin {
     pub name: String,
     pub part: Part,
-    pub bones: HashMap<String, Mat4>,
+    pub bones: Arc<Stands>,
 }
 
 #[derive(Clone, Debug)]
@@ -165,6 +168,8 @@ pub struct Lit {
 pub struct Scene {
     pub parts: BTreeMap<String, Part>,
     pub skins: Vec<Skin>,
+    /// The bones that several skins lie on, as a window hears of them: once, before the skins.
+    stands: HashMap<String, Arc<Stands>>,
     pub lamps: Vec<Lamp>,
     pub grounds: BTreeMap<String, Ground>,
     pub light: HashMap<String, Vec<f32>>,
@@ -342,6 +347,15 @@ pub fn placed(words: &str) -> Placed {
     }
 }
 
+/// The bones of one figure: each name with its move, and a comma between.
+fn stands(words: &str) -> Stands {
+    words
+        .split(',')
+        .filter_map(|b| b.split_once(' '))
+        .map(|(name, at)| (name.to_string(), placed(at).matrix()))
+        .collect()
+}
+
 /// A look that somebody wants to be drawn.
 pub enum Asked {
     /// Nobody will see it: everything comes to the drawer with it, while the game plays on (`WARM` in `seen.luau`).
@@ -514,6 +528,7 @@ fn read_line(line: &str, s: &mut Scene) {
             s.second = numbers(f[1]).first().copied().unwrap_or(0.);
             s.lamps.clear();
             s.skins.clear();
+            s.stands.clear();
             s.bars.clear();
             s.ribbons.clear();
             s.moved.clear();
@@ -681,6 +696,9 @@ fn read_line(line: &str, s: &mut Scene) {
         "-" => {
             s.parts.remove(f[1]);
         }
+        "j" if f.len() >= 3 => {
+            s.stands.insert(f[1].into(), Arc::new(stands(f[2])));
+        }
         "J" => {
             let part = Part {
                 placed: placed(f[3]),
@@ -696,11 +714,10 @@ fn read_line(line: &str, s: &mut Scene) {
                 paint: None,
                 shown: None,
             };
-            let bones = f[9]
-                .split(',')
-                .filter_map(|b| b.split_once(' '))
-                .map(|(name, at)| (name.to_string(), placed(at).matrix()))
-                .collect();
+            let bones = match f[9].strip_prefix('=') {
+                Some(of) => s.stands.get(of).cloned().unwrap_or_default(),
+                None => Arc::new(stands(f[9])),
+            };
             s.skins.push(Skin {
                 name: f[1].into(),
                 part,

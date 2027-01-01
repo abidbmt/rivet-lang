@@ -2225,7 +2225,7 @@ impl Drawer {
             .map(|(name, part)| Skin {
                 name: name.clone(),
                 part: part.clone(),
-                bones: HashMap::new(),
+                bones: Default::default(),
             })
             .collect();
         let all: Vec<&Skin> = scene.skins.iter().chain(&unbent).collect();

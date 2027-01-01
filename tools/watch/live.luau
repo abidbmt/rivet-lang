@@ -5,13 +5,9 @@
 return function(S, sides, hands)
 	local I = S.inside
 	local rec = I.rec
-	local out = {}
-	local swap = rivet_native.swap
-
-	-- What `seen.luau` says, without the letter that tells it from the game's own words.
-	function S.says(line: string)
-		table.insert(out, string.sub(line, 2))
-	end
+	local told = rivet_native.told
+	rivet_native.world_rest(29)
+	S.live = true -- `seen.luau` tells it all there
 
 	-- Somebody plays on past what the test server doesn't know: only the thread that asked ends, as after any error, and the
 	-- window keeps each such line for whoever mends it.
@@ -21,7 +17,7 @@ return function(S, sides, hands)
 		if missed[line] == nil then
 			missed[line] = true
 			print(line)
-			table.insert(out, line)
+			told.tell(line)
 		end
 	end
 
@@ -248,12 +244,11 @@ return function(S, sides, hands)
 			local held = rec[side.services.UserInputService].props.MouseBehavior.Name ~= "Default"
 			if held ~= holds then
 				holds = held
-				table.insert(out, `g\t{if held then 1 else 0}`)
+				told.tell("g", if held then 1 else 0)
 			end
 		end
-		table.insert(out, "A\t0\n")
-		local line = swap(table.concat(out, "\n"))
-		table.clear(out)
+		told.tell("A", 0)
+		local line = told.swap()
 		if line == nil then
 			error("nobody is at the window any more", 0)
 		end

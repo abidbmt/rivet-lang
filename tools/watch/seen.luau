@@ -15,8 +15,10 @@ return function(S, sides)
 		return rec[rec[side.services.Workspace].props.CurrentCamera].props
 	end
 
-	local print = S.says or print
-	local function say(kind: string, ...)
+	-- A window (`live.luau`) hears all of it past Luau's own texts.
+	local writes = rivet_native.told
+	local live = S.live
+	local say = if live then writes.tell else function(kind: string, ...)
 		print(`\1{kind}\t{table.concat({ ... }, "\t")}`)
 	end
 
@@ -35,13 +37,7 @@ return function(S, sides)
 	end
 
 	local function placed(at): string
-		local p, r, u = at.Position, at.RightVector, at.UpVector
-		return string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.4f %.4f %.4f", p.X, p.Y, p.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
-	end
-	-- A move is about the world's middle. Of a man 700 metres from there, one more in the fourth place of a turn is 7 cm.
-	local function moves(at): string
-		local p, r, u = at.Position, at.RightVector, at.UpVector
-		return string.format("%.4f %.4f %.4f %.8f %.8f %.8f %.8f %.8f %.8f", p.X, p.Y, p.Z, r.X, r.Y, r.Z, u.X, u.Y, u.Z)
+		return writes.placed(at, 3, 4)
 	end
 	local function tinted(c): string
 		return string.format("%.3f %.3f %.3f", c.R, c.G, c.B)
@@ -315,19 +311,66 @@ return function(S, sides)
 		return m.WatchedAt + m.WatchedAt.Position * (m.Size.X / m.WatchedWide - 1)
 	end
 
-	-- The skins on a skeleton that show, each as it lies with no move on it, and by how much each bone moved since.
-	local function skins(r, named, base): number
-		local moved, count = {}, 0
-		for name, bone in named do
-			table.insert(moved, `{name} {moves(bone.at * bone.rest:Inverse())}`)
+	-- The bones of each skeleton as `posed` in Rust asks for them, kept until a bone comes or goes anywhere. Of several with one
+	-- name the last counts.
+	local skeletons = {}
+	local function bones_of(i, r)
+		if skeletons[i] == nil then
+			local bones, ups, named = {}, {}, {}
+			local function walk(kids, up: number)
+				for _, k in kids do
+					local b = rec[k]
+					if b.class.name == "Bone" then
+						table.insert(bones, b.props)
+						table.insert(ups, up)
+						local n, name = #bones, b.props.Name
+						if named[name] ~= nil then
+							ups[named[name]] = -ups[named[name]] - 1
+						end
+						named[name] = n
+						walk(b.kids, n)
+					end
+				end
+			end
+			walk(r.kids, 0)
+			skeletons[i] = { bones, ups }
 		end
-		local bones = table.concat(moved, ",")
+		return skeletons[i][1], skeletons[i][2]
+	end
+
+	-- What a skin wears and how large it is, as text, kept until it changes.
+	local function worn_skin(r)
+		local m, as = r.props, r.skin_as
+		if as == nil or as.size ~= m.Size or as.own ~= m.Color or as.casts ~= m.CastShadow then
+			for _, k in r.kids do
+				rec[k].dresses = r
+			end
+			local wears, color = worn(r)
+			as = { size = m.Size, own = m.Color, casts = m.CastShadow,
+				text = `{string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z)}\t{tinted(color)}\t{wears}\t{if m.CastShadow == false then "0" else "1"}` }
+			r.skin_as = as
+		end
+		return as.text
+	end
+
+	-- The skins on a skeleton that show, each as it lies with no move on it, and by how much each bone moved since. A window
+	-- hears of the bones once for all skins on them.
+	local function skins(i, r, base): number
+		local bones, count = nil, 0
 		for _, k in rec[r.parent].kids do
 			local m = rec[k].props
+			if m.WatchedSkin == nil then
+				continue
+			end
 			local clear = 1 - (1 - (m.Transparency or 0)) * (1 - (m.LocalTransparencyModifier or 0))
-			if m.WatchedSkin ~= nil and clear < 0.99 then
-				local wears, color = worn(rec[k])
-				say("J", id_of(k), m.WatchedSkin, placed(base * lies_on(m)), string.format("%.4f %.4f %.4f", m.Size.X, m.Size.Y, m.Size.Z), tinted(color), wears, if m.CastShadow == false then "0" else "1", string.format("%.2f", clear), bones)
+			if clear < 0.99 then
+				if bones == nil and live then
+					writes.tell_posed("j", id_of(i), base, bones_of(i, r))
+					bones = `={id_of(i)}`
+				elseif bones == nil then
+					bones = writes.posed(base, bones_of(i, r))
+				end
+				say("J", id_of(k), m.WatchedSkin, placed(base * lies_on(m)), worn_skin(rec[k]), if clear == 0 then "0.00" else string.format("%.2f", clear), bones)
 				count += 1
 			end
 		end
@@ -341,7 +384,23 @@ return function(S, sides)
 		if base == nil or vector.magnitude(base.Position - eye) > 700 then
 			return
 		end
-		local at, rest, named = {}, {}, {}
+		local shows = false
+		for _, k in rec[r.parent].kids do
+			local m = rec[k]
+			if m.class.name == "MeshPart" and (m.props.Transparency or 0) < 0.9 and (m.props.LocalTransparencyModifier or 0) < 0.9 then
+				shows = true
+				break
+			end
+		end
+		if not shows then
+			return
+		end
+		-- The bones alone are drawn only where no skin is at hand, and by what draws no skins (`page.js`).
+		local worn_over = skins(i, r, base)
+		if live and worn_over > 0 then
+			return
+		end
+		local named = {}
 		local list = {}
 		local function walk(kids, on, still, up)
 			for _, k in kids do
@@ -401,8 +460,6 @@ return function(S, sides)
 				table.insert(limbs, string.format("%.3f %.3f %.3f %.3f %.3f %.3f 0.42", p.X, p.Y, p.Z, p.X, p.Y + 0.45, p.Z))
 			end
 		end
-		-- The bones alone are drawn only where no skin is at hand.
-		local worn_over = skins(r, named, base)
 		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i), worn_over)
 	end
 
@@ -457,6 +514,9 @@ return function(S, sides)
 	end
 
 	function S.stir(r)
+		if r.dresses ~= nil then
+			r.dresses.skin_as = nil
+		end
 		local i = r.met
 		if i == nil then
 			screen_stirred = screen_stirred or on_screen(r)
@@ -470,9 +530,12 @@ return function(S, sides)
 
 	function S.moves_to(i, r, from, to)
 		screen_stirred = screen_stirred or on_screen(r)
+		if r.class.name == "Bone" then
+			table.clear(skeletons)
+		end
 		for _, up in { from or false, to or false } do
 			if up and rec[up] ~= nil then
-				rec[up].loud = nil
+				rec[up].loud, rec[up].skin_as = nil, nil
 				wake(up)
 			end
 		end
@@ -1402,8 +1465,8 @@ return function(S, sides)
 		side.gap = gap or { "", "" }
 		I.on(side, look, side, now)
 		side.gap = gap
-		-- A film's looks are ten a second: one in ten is enough there.
-		if which ~= nil or not S.asked and (I.frame() - begun) % 60 == 0 then
+		-- A film's looks are ten a second: one in ten is enough there. In a window nobody hears it, and it takes 10 ms of a step.
+		if not live and (which ~= nil or not S.asked and (I.frame() - begun) % 60 == 0) then
 			try("what is passed over", passed_over, side)
 		end
 		if which ~= nil then

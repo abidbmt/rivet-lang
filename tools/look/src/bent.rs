@@ -339,10 +339,10 @@ mod tests {
                     paint: None,
                     shown: None,
                 },
-                bones: HashMap::from([(
+                bones: std::sync::Arc::new(HashMap::from([(
                     "arm".to_string(),
                     Mat4::from_translation(Vec3::Y * studs),
-                )]),
+                )])),
             };
             let mut bent = Bent::default();
             let fold = Fold::of(&shape);
