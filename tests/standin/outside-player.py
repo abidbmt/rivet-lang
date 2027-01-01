@@ -32,7 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = vars(outside)
 SAYS_SO, GAP, FROM, lines = (SERVER[name] for name in ("SAYS_SO", "GAP", "FROM", "lines"))
 HOME = os.path.join(FROM, "tools/parity")
+# It starts in a folder of its own, from where `compiler/target/debug/rivet` leads nowhere.
 RIVET = os.environ.get("RIVET", "rivet")
+RIVET = os.path.abspath(RIVET) if "/" in RIVET else RIVET
 LUAU = os.environ.get("RIVET_LUAU", "luau")
 
 # What a run says that can't be counted: this file no longer fits what Rivet writes, or the Luau is another.

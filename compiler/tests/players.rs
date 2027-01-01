@@ -145,6 +145,8 @@ fn a_players_side_answers_as_the_app_did() {
         .current_dir(repo())
         .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
         .env("RIVET_LUAU", luau_binary())
+        // The app was asked once, on a line that carried everything at once. A bad one only brings some of it later.
+        .env_remove("RIVET_LUCK")
         .output()
         .expect("python3 runs it");
     assert!(
