@@ -5,6 +5,7 @@
     python3 tools/window.py examples/farm --size 1280 720       in a window of that size
     python3 tools/window.py examples/farm --hands file.txt      without a window, by what stands in a file
     python3 tools/window.py examples/farm --pack farm.exe       one file that somebody else can start
+    python3 tools/window.py examples/farm --smooth              where the picture would stand still: 90 seconds of wild hands
     python3 tools/window.py --tries                             whether the window shows what the picture tool draws, and sounds like a film
 
 `--pack` wants the drawer and our Luau as the other machine runs them: `--with look.exe luau.exe`. For Windows `$(sh
@@ -19,7 +20,7 @@ place's maker, so the farm takes their wishes (Enter), and U keeps what was wron
 gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Three files lie beside the program:
 `<name>.start.txt` says how far it came, also when it crashed (`look/src/start.rs`), `<name>.times.txt` has the numbers of F2 for each
 second, and `<name>.said.txt` what the game said and what U kept, which `tools/here.py <file>` plays again."""
-import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, glob, hashlib, os, random, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tools/watch")]
@@ -208,6 +209,51 @@ def tries():
             sys.exit("tools/window.py --tries:\n" + "\n".join(wrong))
 
 
+def wild(seconds):
+    """Hands that go everywhere and press everything that one fights with, the same each time: a line for each frame."""
+    luck, held, lines = random.Random(5), [], [""] * 120
+    for k in range(seconds * 60):
+        did = []
+        if k % 90 == 0:
+            did += [f"k {key} 0" for key in held]
+            held = luck.choice([["W"], ["W", "LeftShift"], ["W", "A"], ["W", "D"], ["S"]])
+            did += [f"k {key} 1" for key in held]
+        did.append(f"m {luck.gauss(6 * (k // 200 % 3 - 1), 3):.1f} {luck.gauss(0, 1.2):.1f}")
+        for key, every, at, long in (("MouseRightButton", 240, 100, 90), ("MouseLeftButton", 240, 120, 4), ("MouseLeftButton", 240, 135, 30),
+                                     ("R", 700, 300, 5), ("G", 900, 500, 40), ("C", 1100, 800, 6), ("Space", 1300, 600, 6)):
+            did += [f"k {key} {1 if k % every == at else 0}"] if k % every in (at, at + long) else []
+        lines.append("\t".join([*did, "paint"]))
+    return "\n".join(lines) + "\n"
+
+
+def smooth(folder, luau, program, seconds=90):
+    """Plays it with wild hands and without a card, and says how long our own part of each picture took, above all the longest. In
+    four seconds of standing still a mean said 9 ms, and in the owner's hands the window stood still six times in four minutes:
+    each time something was seen for the first time."""
+    with open(os.path.join(folder, "wild.txt"), "w") as f:
+        f.write(wild(seconds))
+    env = {**os.environ, "LOOK_HANDS": "wild.txt", "LOOK_NOOP": "1", "LOOK_CLOCK": "1"}
+    said = subprocess.run([program, "live", "files.txt", "game", "2560", "1440", luau, *WAYS, "./task1.luau"], cwd=folder, env=env,
+                          capture_output=True, text=True, errors="replace")
+    pictures, steps = [], {}
+    for row in said.stderr.splitlines():
+        words = row.split("\t")
+        if words[0] == "step":
+            steps[words[1]] = steps.get(words[1], 0) + float(words[2])
+            if words[1] == "submit":
+                pictures.append(steps)
+                steps = {}
+    # With the first one comes all that is seen from where one begins.
+    pictures = pictures[1:]
+    if said.returncode or not pictures:
+        sys.exit(said.stdout + said.stderr[-2000:])
+    took = [sum(one.values()) for one in pictures]
+    print(f"{len(took)} pictures, our own part of each {sum(took) / len(took):.1f} ms, 99 of 100 under {sorted(took)[len(took) * 99 // 100]:.1f}")
+    for long, k in sorted(((long, k) for k, long in enumerate(took)), reverse=True)[:6]:
+        most = sorted(pictures[k].items(), key=lambda one: -one[1])[:2]
+        print(f"  {long:5.1f} ms at second {k / 60 + 2:.0f}, most of it " + ", ".join(f"{name} {ms:.1f}" for name, ms in most))
+
+
 def main():
     if sys.argv[1:2] == ["--as-luau"]:
         return prepared(sys.argv[2:])
@@ -218,6 +264,7 @@ def main():
     ask.add_argument("--size", nargs=2, type=int, metavar=("WIDE", "HIGH"))
     ask.add_argument("--ping", type=int, default=PING)
     ask.add_argument("--hands", metavar="FILE", help="plays by its lines and draws what they ask for (`look/src/live.rs`)")
+    ask.add_argument("--smooth", action="store_true", help="90 seconds of wild hands: how long our own part of each picture takes, and the longest")
     ask.add_argument("--pack", metavar="OUT")
     ask.add_argument("--folder", metavar="OUT", help="only makes the folder that `--pack` takes in place of a game, on another machine too")
     ask.add_argument("--with", dest="tools", nargs=2, metavar=("LOOK", "LUAU"))
@@ -237,6 +284,8 @@ def main():
         if ask.pack:
             name = os.path.basename(os.path.normpath(ask.game))
             return pack(to, f"The {name}", program, ask.tools[1] if ask.tools else luau, ask.pack)
+        if ask.smooth:
+            return smooth(to, luau, program)
         env = dict(os.environ)
         if ask.hands:
             env["LOOK_HANDS"] = os.path.abspath(ask.hands)
