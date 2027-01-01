@@ -39,14 +39,15 @@ fn beside() -> Result<PathBuf, String> {
 
 /// Writes down that it has come so far. Without the file, as in a game that nobody packed, it does nothing.
 pub fn step(what: &str) {
-    #[cfg(windows)]
-    if std::env::var("TRY_CRASH").is_ok_and(|at| what.starts_with(&at))
-        && std::env::var_os("ANVIL_SMALL").is_none()
-    {
-        unsafe { std::ptr::null_mut::<u8>().write_volatile(1) };
-    }
     if let Some(file) = STEPS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         let _ = writeln!(file, "{what}");
+    }
+    // `look.yml` asks for a crash, to see what somebody would get to read of it. The last way comes up.
+    #[cfg(windows)]
+    if std::env::var("ANVIL_CRASH").is_ok_and(|at| at == what)
+        && std::env::var_os("ANVIL_SMALL").is_none()
+    {
+        crash::now();
     }
 }
 
@@ -137,6 +138,10 @@ mod crash {
 
     pub fn watch() {
         unsafe { SetUnhandledExceptionFilter(crashed) };
+    }
+
+    pub fn now() {
+        unsafe { std::ptr::null_mut::<u8>().write_volatile(0) };
     }
 
     unsafe extern "system" fn crashed(what: *const Pointers) -> i32 {

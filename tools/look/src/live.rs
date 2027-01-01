@@ -908,9 +908,11 @@ impl App {
         self.sized(window.inner_size());
         step(&format!("a window of {:?}", window.inner_size()));
         let instance = instance();
-        step("Vulkan is there");
+        step("it asks for the card");
         let surface = instance.create_surface(window);
-        let surface = surface.map_err(|e| e.to_string())?;
+        let surface = surface.map_err(|e| {
+            format!("There is no Vulkan here, which our drawing needs. The newest driver of the graphics card brings it.\n\n{e}")
+        })?;
         let card = device(&instance, Some(&surface))?;
         step(&format!("{:?}", card.adapter.get_info()));
         let mut canvas = Canvas::new(card, surface, self.shared.clone())?;

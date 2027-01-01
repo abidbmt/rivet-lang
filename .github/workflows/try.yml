@@ -20,12 +20,6 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git clone --quiet --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
-      - name: The tiny programs that were made on Linux
-        run: |
-          for one in static plain; do echo "== $one"; ./try/$one.exe; echo "ended $?"; done || true
-          powershell -Command '$p = Start-Process .\try\static.exe -PassThru -Wait -NoNewWindow; "code {0:X8}" -f $p.ExitCode' || true
-          powershell -Command 'Get-WinEvent -FilterHashtable @{LogName="Application"; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -match "static|plain" | Select-Object -First 2 Message | Format-List' || true
-          ls "/c/Program Files/Google/Chrome/Application/"*/ | grep -i -E "swift|vulkan" || true
       - uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
@@ -40,7 +34,7 @@ jobs:
           key: look-windows-${{ hashFiles('tools/look/Cargo.lock', 'rust-toolchain.toml') }}
       - name: Luau and the drawer
         run: |
-          (cd tools/look && RUSTFLAGS="-C target-feature=+crt-static" cargo build --release) &
+          (cd tools/look && RUSTFLAGS="-C target-feature=+crt-static" cargo clippy --release -- -D warnings && RUSTFLAGS="-C target-feature=+crt-static" cargo build --release) &
           eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
           wait $!
       - name: Play
@@ -52,10 +46,14 @@ jobs:
           param($name, $seconds)
           $chrome = (Get-ChildItem "C:\Program Files\Google\Chrome\Application\*\vk_swiftshader_icd.json" | Select-Object -First 1)
           "driver: $chrome"
-          $env:VK_DRIVER_FILES = $chrome.FullName; $env:VK_ICD_FILENAMES = $chrome.FullName
-          $env:PATH = $chrome.DirectoryName + ";" + $env:PATH
+          # The loader of Vulkan takes a driver from the registry. It hears no variable of an administrator's program.
+          New-Item -Force -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers | Out-Null
+          New-ItemProperty -Force -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name $chrome.FullName -Value 0 -PropertyType DWord | Out-Null
+          Copy-Item (Join-Path $chrome.DirectoryName "vulkan-1.dll") .
           $p = Start-Process .\small.exe -PassThru
           Start-Sleep $seconds
+          $keys = New-Object -ComObject WScript.Shell
+          $keys.SendKeys("t"); Start-Sleep 2; $keys.SendKeys("hallo"); Start-Sleep 1; $keys.SendKeys("{ENTER}"); Start-Sleep 3
           Add-Type -AssemblyName System.Drawing, System.Windows.Forms
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -70,7 +68,7 @@ jobs:
           P
           cd play
           echo "---- as it is"; powershell -ExecutionPolicy Bypass -File go.ps1 plain 30
-          echo "---- crashing"; TRY_CRASH="Vulkan is there" powershell -ExecutionPolicy Bypass -File go.ps1 crash 25
+          echo "---- crashing"; ANVIL_CRASH="it asks for the card" powershell -ExecutionPolicy Bypass -File go.ps1 crash 25
       - uses: actions/upload-artifact@v4
         if: always()
         with:
