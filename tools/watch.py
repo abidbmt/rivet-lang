@@ -527,9 +527,11 @@ def play_it(folder, record):
         "~/.cache/rivet-luau/*/build/luau")))), None) or sys.exit('no Luau: run eval "$(sh tools/build-luau.sh)" first')
     env["WATCH_RECORD"] = record
     stand = os.path.join(CACHE, "luau")
-    with open(stand, "w") as f:
+    # Written beside it and moved there: a program that is being written can't be started, and another film may start it just now.
+    with open(f"{stand}-{os.getpid()}", "w") as f:
         f.write(f'#!/bin/sh\nexec {sys.executable} {os.path.abspath(__file__)} --as-luau "$@"\n')
-    os.chmod(stand, 0o755)
+    os.chmod(f.name, 0o755)
+    os.replace(f.name, stand)
     env["RIVET_LUAU"] = stand
     rivet = os.environ.get("RIVET") or os.path.join(ROOT, "compiler/target/release/rivet")
     if not os.path.exists(rivet):

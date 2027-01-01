@@ -12,9 +12,10 @@ the drawer builds both. What goes into the file is ours or free in a game; some 
 it to nobody but who plays the game. Roblox's own pictures stay out, also where this machine has them: its sky and its smoke then look
 plainer than in Roblox.
 
-It is no Roblox. Nothing falls or collides here as there, and what the test server doesn't know stops the game with a line that
-says so. In the window Escape gives the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. Afterwards
-a file beside the program (`<name>.times.txt`) holds the same numbers for each second."""
+It is no Roblox. What a game leaves to Roblox's physics stands still here: the farm leaves nothing to it, and its people, cases and
+bullets fall by its own code. What the test server doesn't know stops the game with a line that says so. In the window Escape gives
+the mouse back, F2 shows how fast it runs, and F11 makes the window large or small. A file beside the program (`<name>.times.txt`)
+holds the same numbers for each second."""
 import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

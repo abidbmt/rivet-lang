@@ -752,7 +752,7 @@ impl Canvas {
         };
         let mut times = Times::new();
         let drawn = Painter::new(&self.card, play, self.words.clone(), self.format)
-            .map(|painter| self.draw(painter, &screens, &mut times));
+            .map(|painter| self.draw(play, painter, &screens, &mut times));
         // By itself, or because nobody is at the window any more.
         let by_itself = self.shared.now().over && !self.shared.closed.load(Ordering::Acquire);
         self.shared.end();
@@ -763,14 +763,7 @@ impl Canvas {
             let _ = thread.join();
         }
         let said: Vec<_> = self.shared.now().said.iter().cloned().collect();
-        let on = format!(
-            "{}\t{} x {}\t{:?}\n",
-            self.card.adapter.get_info().name,
-            self.size >> 32,
-            self.size as u32,
-            self.at_once
-        );
-        let _ = std::fs::write(&play.times, on + &times.all + &said.join("\n"));
+        self.keep(play, &times, &said);
         drawn?;
         if by_itself {
             return Err(format!(
@@ -781,7 +774,19 @@ impl Canvas {
         Ok(())
     }
 
-    fn draw(&mut self, mut painter: Painter, screens: &Screens, times: &mut Times) {
+    /// Writes down how fast it was: what drew it, a line for each second, and what the game said last.
+    fn keep(&self, play: &Play, times: &Times, said: &[String]) {
+        let on = format!(
+            "{}\t{} x {}\t{:?}\n",
+            self.card.adapter.get_info().name,
+            self.size >> 32,
+            self.size as u32,
+            self.at_once
+        );
+        let _ = std::fs::write(&play.times, on + &times.all + &said.join("\n"));
+    }
+
+    fn draw(&mut self, play: &Play, mut painter: Painter, screens: &Screens, times: &mut Times) {
         let shared = self.shared.clone();
         let [mut screen, mut numbers, mut loose]: [Option<Page>; 3] = Default::default();
         let mut laid = (String::new(), 0);
@@ -830,6 +835,10 @@ impl Canvas {
             frame.present();
             let _ = self.card.device.poll(wgpu::PollType::Poll);
             let told = times.picture(began, &shared);
+            // Now and then, for nobody may get to close it as it should be closed.
+            if told && times.all.lines().count() % 5 == 2 {
+                self.keep(play, times, &[]);
+            }
             if !shared.numbers.load(Ordering::Acquire) {
                 numbers = None;
             } else if told || numbers.is_none() {
