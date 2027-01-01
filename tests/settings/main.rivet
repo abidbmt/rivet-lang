@@ -96,6 +96,12 @@ client remote fn works() -> bool {
     both.all(|keys| keys.Enabled)
 }
 
+-- How high the menu lies over the other screens.
+client remote fn order() -> int {
+    let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Settings") as? ScreenGui ?? return 0
+    screen.DisplayOrder
+}
+
 -- All that the menu says now.
 client remote fn says() -> string {
     let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Settings") as? ScreenGui ?? return ""
@@ -140,6 +146,8 @@ test("each row changes the game, and is there again in the next visit") {
     press(ana, "−")
     press(ana, "−")
     press(ana, "+")
+    await task.wait(0.1)
+    has(await says(ana), "95%")
     press(ana, "Picture")
     await task.wait(0.1)
 
@@ -199,6 +207,9 @@ test("the game's keys are off while the menu is open, and on after it") {
     let ana = await join("Ana")
     expect(await works(ana))
     await opened(ana, "Look")
+
+    -- Above 30, the highest that a game's own words lie.
+    expect(await order(ana) == 40)
     expect(not await works(ana))
     press(ana, "×")
     await task.wait(0.1)
