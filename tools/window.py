@@ -193,9 +193,10 @@ def tries():
         if (times := said.count("pressed")) != 1:
             wrong.append(f"one click on a button was heard {times} times")
         # Each side by itself: in a second, by a tween that takes one, 60 frames. With two of the player's in one of the server's it
-        # has 120, and as many fewer as are left out, and a wait and a frame say how long they took.
+        # has 120, and as many fewer as are left out, and a wait and a frame say how long they took. It goes on until the game does
+        # other things while it waits for the window (`told.swap`).
         shutil.copy(os.path.join(at, "game/said.txt"), os.path.join(at, "first.txt"))
-        open(os.path.join(at, "fast.txt"), "w").write("\n" * 30 + "z 1\n\nz 3\n\n\n" * 10 + "\n" * 160)
+        open(os.path.join(at, "fast.txt"), "w").write("\n" * 30 + "z 1\n\nz 3\n\n\n" * 10 + "\n" * 700)
         open(os.path.join(at, "game/said.txt"), "w").close()
         subprocess.run([program, "live", "files.txt", "game", *size, luau, *WAYS, "./task1.luau"], cwd=at, check=True,
                        env={**os.environ, "LOOK_HANDS": "fast.txt", "LOOK_BEATS": "2"}, stdout=subprocess.DEVNULL)
@@ -210,8 +211,8 @@ def tries():
 
 
 def wild(seconds):
-    """Hands that go everywhere and press everything that one fights with, the same each time: a line for each frame."""
-    luck, held, lines = random.Random(5), [], [""] * 120
+    """Hands that go everywhere and press everything that one fights with, the same each time: a line for each of 120 frames a second."""
+    luck, held, lines = random.Random(5), [], [""] * 240
     for k in range(seconds * 60):
         did = []
         if k % 90 == 0:
@@ -222,22 +223,24 @@ def wild(seconds):
         for key, every, at, long in (("MouseRightButton", 240, 100, 90), ("MouseLeftButton", 240, 120, 4), ("MouseLeftButton", 240, 135, 30),
                                      ("R", 700, 300, 5), ("G", 900, 500, 40), ("C", 1100, 800, 6), ("Space", 1300, 600, 6)):
             did += [f"k {key} {1 if k % every == at else 0}"] if k % every in (at, at + long) else []
-        lines.append("\t".join([*did, "paint"]))
+        lines += ["\t".join([*did, "paint"]), "paint"]
     return "\n".join(lines) + "\n"
 
 
 def smooth(folder, luau, program, seconds=90):
-    """Plays it with wild hands and without a card, and says how long our own part of each picture took, above all the longest. In
-    four seconds of standing still a mean said 9 ms, and in the owner's hands the window stood still six times in four minutes:
-    each time something was seen for the first time."""
+    """Plays it with wild hands and without a card, and says how long our own part of each picture took and how long the game's
+    steps did, above all the longest. In four seconds of standing still a mean said 9 ms, and in the owner's hands the window stood
+    still six times in four minutes: each time something was seen for the first time."""
     with open(os.path.join(folder, "wild.txt"), "w") as f:
         f.write(wild(seconds))
-    env = {**os.environ, "LOOK_HANDS": "wild.txt", "LOOK_NOOP": "1", "LOOK_CLOCK": "1"}
+    env = {**os.environ, "LOOK_HANDS": "wild.txt", "LOOK_NOOP": "1", "LOOK_CLOCK": "1", "LOOK_BEATS": "2"}
     said = subprocess.run([program, "live", "files.txt", "game", "2560", "1440", luau, *WAYS, "./task1.luau"], cwd=folder, env=env,
                           capture_output=True, text=True, errors="replace")
-    pictures, steps = [], {}
+    pictures, steps, game = [], {}, []
     for row in said.stderr.splitlines():
         words = row.split("\t")
+        if words[0] == "game":
+            game.append(float(words[1]))
         if words[0] == "step":
             steps[words[1]] = steps.get(words[1], 0) + float(words[2])
             if words[1] == "submit":
@@ -251,7 +254,12 @@ def smooth(folder, luau, program, seconds=90):
     print(f"{len(took)} pictures, our own part of each {sum(took) / len(took):.1f} ms, 99 of 100 under {sorted(took)[len(took) * 99 // 100]:.1f}")
     for long, k in sorted(((long, k) for k, long in enumerate(took)), reverse=True)[:6]:
         most = sorted(pictures[k].items(), key=lambda one: -one[1])[:2]
-        print(f"  {long:5.1f} ms at second {k / 60 + 2:.0f}, most of it " + ", ".join(f"{name} {ms:.1f}" for name, ms in most))
+        print(f"  {long:5.1f} ms at second {k / 120 + 2:.0f}, most of it " + ", ".join(f"{name} {ms:.1f}" for name, ms in most))
+    # After the first 6 seconds, in which most of the game becomes machine code (`watch/live.luau`).
+    game = game[720:]
+    print(f"{len(game)} steps of the game, each {sum(game) / len(game):.1f} ms, 99 of 100 under {sorted(game)[len(game) * 99 // 100]:.1f}, "
+          f"{sum(ms > 20 for ms in game)} over 20; the longest "
+          + ", ".join(f"{ms:.1f} at second {k / 120 + 6:.0f}" for ms, k in sorted(((ms, k) for k, ms in enumerate(game)), reverse=True)[:6]))
 
 
 def main():
@@ -264,7 +272,7 @@ def main():
     ask.add_argument("--size", nargs=2, type=int, metavar=("WIDE", "HIGH"))
     ask.add_argument("--ping", type=int, default=PING)
     ask.add_argument("--hands", metavar="FILE", help="plays by its lines and draws what they ask for (`look/src/live.rs`)")
-    ask.add_argument("--smooth", action="store_true", help="90 seconds of wild hands: how long our own part of each picture takes, and the longest")
+    ask.add_argument("--smooth", action="store_true", help="90 seconds of wild hands: how long our own part of each picture takes and how long the game's steps do, and the longest")
     ask.add_argument("--pack", metavar="OUT")
     ask.add_argument("--folder", metavar="OUT", help="only makes the folder that `--pack` takes in place of a game, on another machine too")
     ask.add_argument("--with", dest="tools", nargs=2, metavar=("LOOK", "LUAU"))

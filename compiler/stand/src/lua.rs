@@ -40,6 +40,7 @@ unsafe extern "C-unwind" {
     pub fn rivet_is_used(l: State, level: c_int) -> c_int;
     pub fn rivet_marks(l: State, arg: c_int, marks: c_int);
     pub fn rivet_world_rest(l: State, rest: c_int);
+    pub fn rivet_rests(l: State, seconds: c_double) -> c_int;
     pub fn lua_settop(l: State, idx: c_int);
     pub fn lua_pushvalue(l: State, idx: c_int);
     pub fn lua_insert(l: State, idx: c_int);
