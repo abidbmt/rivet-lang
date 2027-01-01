@@ -232,3 +232,40 @@ test("a shot too far off to fight turns his head there, from wherever it comes")
     print("{turned} of 8 turned there within two seconds")
     expect(turned >= 7)
 }
+
+test("who walks beside one who is shot at gets down or behind something too, and who is far from him goes on") {
+    numbers.fighting.a_side = 3
+    let other = arena.add()
+    other.near.side = .South
+    start(other)
+    await task.wait(1.5)
+    let north = bots.filter(|bot| bot.man.near.side == .North)
+    let from = Vector3(33.5, 0, 12.5)
+    var (near, away) = (0, 0)
+
+    for _ in 1..8 {
+        for (i, bot) in north.enumerate() {
+            start(bot.man)
+            bot.alive = false
+            bot.man.near.body.at = (Vector3(-6, 0, 56) + [Vector3.zero, Vector3(3, 0, 0), Vector3(0, 0, -20)][i]) * METRE
+            bot.man.near.body.yaw = 0
+        }
+
+        let _ = await holds_him(other, from, 0.5, || false)
+        hear_shot(other, arena.at.tick)
+        north[1].man.near.arms.shaken = 0.6
+        var (ducks, other_ducks) = (false, false)
+
+        let _ = await holds_him(other, from, 2, || {
+            ducks = ducks or north[2].plan == .Hide
+            other_ducks = other_ducks or north[3].plan == .Hide
+            false
+        })
+
+        near += if ducks { 1 } else { 0 }
+        away += if other_ducks { 1 } else { 0 }
+    }
+
+    print("{near} of 8 beside him, {away} of 8 twenty metres off")
+    expect(near >= 7 and away <= 1)
+}
