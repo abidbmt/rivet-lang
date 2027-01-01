@@ -18,6 +18,19 @@ pub struct Corner {
 /// As thin as Roblox lets a shape be, in studs: a far tree is one flat leaf.
 const FLAT: f32 = 0.001;
 
+/// Which way a corner faces, in a shape of the size 1. What is flat faces straight out everywhere on Roblox, whatever its file says: read
+/// off the road's far oaks, one flat picture each whose corners face away to both sides in the file, as a round tree's would.
+/// Roblox lights them evenly from edge to edge, and the far hedges beside them, two pictures a little askew, as their file says.
+fn faced(up: Vec3, size: Vec3) -> Vec3 {
+    let flat = [Vec3::X, Vec3::Y, Vec3::Z]
+        .into_iter()
+        .find(|way| size.dot(*way) < FLAT);
+    match flat {
+        Some(way) if up.dot(way) != 0. => way * up.dot(way).signum(),
+        _ => (up * size.max(Vec3::splat(FLAT))).normalize_or(Vec3::Y),
+    }
+}
+
 pub fn corner(at: Vec3, up: Vec3) -> Corner {
     Corner {
         at: at.into(),
@@ -409,9 +422,7 @@ impl File<'_> {
             .iter()
             .map(|&i| Corner {
                 at: ((at[i] - middle) / size).into(),
-                up: ((turned * ups[i]) * size.max(Vec3::splat(FLAT)))
-                    .normalize_or(Vec3::Y)
-                    .into(),
+                up: faced(turned * ups[i], size).into(),
                 uv: uvs[i].into(),
                 color: colors[i].into(),
             })
