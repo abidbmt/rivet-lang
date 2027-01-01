@@ -8,6 +8,9 @@ return function(S, sides, hands)
 	local told = rivet_native.told
 	rivet_native.world_rest(29)
 	S.live = true -- `seen.luau` tells it all there
+	-- So many frames the player's side leaves out from here on, since the last ones took too long: the next one it runs has their
+	-- time as well, and the server's go on. So the game keeps to the clock, as Roblox does.
+	S.left_out = 0
 
 	-- Somebody plays on past what the test server doesn't know: only the thread that asked ends, as after any error, and the
 	-- window keeps each such line for whoever mends it.
@@ -253,7 +256,9 @@ return function(S, sides, hands)
 			error("nobody is at the window any more", 0)
 		end
 		for _, event in string.split(line, "\t") do
-			if event ~= "" then
+			if string.sub(event, 1, 2) == "z " then
+				S.left_out = tonumber(string.sub(event, 3)) :: number
+			elseif event ~= "" then
 				table.insert(events, string.split(event, " "))
 			end
 		end

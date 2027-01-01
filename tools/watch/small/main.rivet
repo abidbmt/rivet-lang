@@ -37,9 +37,40 @@ BillboardGui(Size: UDim2.fromOffset(100, 40), Parent: lamp) {
     TextLabel(Text: "a sign", Size: UDim2.fromScale(1, 1))
 }
 
+-- How many frames a side has while a tween takes a second, and how long they and its waits say that they were. `window.py --tries`
+-- plays this with more frames on the player's side than on the server's too, and with some that are left out.
+fn measured(side: string) {
+    let number = NumberValue()
+    var frames = 0
+    var long = 0.0
+    var waited = 0.0
+    var over = false
+    let tween = TweenService.Create(number, TweenInfo(1, .Linear), ["Value": 1]) ?? return
+
+    on RunService.Heartbeat until number |dt| {
+        frames += 1
+        long += dt
+    }
+
+    spawn {
+        while not over {
+            waited += await task.wait()
+        }
+    }
+
+    on tween.Completed {
+        over = true
+        number.Destroy()
+        print("{side}: {frames} frames of {math.round(long * 100)} hundredths, waited {math.round(waited * 100)}")
+    }
+
+    tween.Play()
+}
+
 on Players.PlayerAdded {
     await task.wait(0.5)
     print("from here on")
+    measured("server")
 }
 
 client {
@@ -75,4 +106,6 @@ client {
     on Keys.back.Pressed {
         jumps -= 1
     }
+
+    measured("player")
 }

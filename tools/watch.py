@@ -110,6 +110,13 @@ LIVE = ["""			if S.feel == nil then
 				require("./watch-hands")(S, S.sides)
 				S.feel, S.shows = require("./watch-live")(S, S.sides, S.hands_do)
 			end
+			if S.left_out > 0 then
+				S.left_out -= 1
+				for _, side in S.sides.all do
+					S.sides.leaves_out(side)
+				end
+				continue
+			end
 			S.feel()
 """, "\t\t\tS.shows()\n"]
 
@@ -332,6 +339,10 @@ return S
             shutil.copy(os.path.join(HERE, name + ".luau"), f"watch-{name}.luau")
         with open("watch-size.luau", "w") as f:
             f.write("return { 1280, 720 }\n")
+        # So many frames a player's side has in one of the server's, as the window says when it begins.
+        with open("watch-beats.luau", "w") as f:
+            f.write("return 1\n")
+        put("server.luau", "local OF_SERVER = 1\n", 'local OF_SERVER = require("./watch-beats")\n')
         put("server.luau", "S.print = roblox_print\n", 'S.print = roblox_print\nS.machine = { screen = require("./watch-size") }\n')
         put("server.luau", "\t\t\tS.sides.frame()\n", LIVE[0] + "\t\t\tS.sides.frame()\n")
         put("server.luau", "\t\t\tS.watch()\n", "\t\t\tS.watch()\n" + LIVE[1])
