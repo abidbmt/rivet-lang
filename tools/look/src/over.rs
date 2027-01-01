@@ -2,11 +2,14 @@
 //! processor, for a picture that goes into a file.
 
 use crate::draw::{FAR, NEAR};
+use crate::marked::Marked;
 use crate::scene::Sign;
 use crate::words::Words;
 use wgpu::{TextureFormat as Format, TextureUsages as For};
 
 pub struct Over {
+    /// What lights up things in the picture itself, before anything lies over it.
+    pub marked: Marked,
     pipe: wgpu::RenderPipeline,
     smooth: wgpu::Sampler,
     /// Where nothing is asked about depth, the card still wants a picture of it.
@@ -128,6 +131,7 @@ impl Over {
             view_formats: &[],
         });
         Over {
+            marked: Marked::new(device),
             pipe,
             smooth,
             nowhere: nowhere.create_view(&Default::default()),

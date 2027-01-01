@@ -4,6 +4,7 @@ use crate::bent::{Bent, Fold, OnCard};
 use crate::clock::{Clock, Marks};
 use crate::flies;
 use crate::hidden;
+use crate::marked::Marked;
 use crate::measured::Measured;
 use crate::over::{Over, Page};
 use crate::scene::{
@@ -618,6 +619,17 @@ fn on_material(name: &str, color: Vec3) -> Vec3 {
         Some((_, times, keeps)) => Vec3::from(*times) * (*keeps + (1. - keeps) * color),
         None => color,
     }
+}
+
+/// What each `Highlight` of the scene marks in a picture, by number, and how many dots wide its line is there.
+fn marked<'a>(scene: &'a Scene, ready: &Ready) -> (Vec<(&'a Lit, HashSet<u32>)>, f32) {
+    let ones = |lit: &Lit| -> HashSet<u32> {
+        let of = |id| ready.calls.lit.get(id).copied();
+        lit.parts.iter().filter_map(of).collect()
+    };
+    let list = scene.lit.iter().map(|lit| (lit, ones(lit)));
+    let list = list.filter(|(_, ones)| !ones.is_empty()).collect();
+    (list, (3. * ready.high as f32 / 1440.).max(1.))
 }
 
 /// Lets those calls stand together whose things follow each other.
@@ -1713,19 +1725,11 @@ impl Drawer {
     /// Lights up what a `Highlight` does: fills its parts, and draws a line around them, 3 dots wide in a picture 1440 high.
     /// How wide the line is on Roblox and how the two are mixed in nobody has measured: card 111 asks for it.
     pub fn light_up(&self, scene: &Scene, ready: &Ready, picture: &mut RgbaImage) {
-        let ones = |lit: &Lit| -> HashSet<u32> {
-            let of = |id| ready.calls.lit.get(id).copied();
-            lit.parts.iter().filter_map(of).collect()
-        };
-        let list: Vec<_> = scene.lit.iter().map(|lit| (lit, ones(lit))).collect();
-        let any = |behind| {
-            list.iter()
-                .any(|(l, o)| l.behind == behind && !o.is_empty())
-        };
-        let all = any(true).then(|| self.dots(ready, None));
-        let reach = (3. * ready.high as f32 / 1440.).max(1.);
+        let (list, reach) = marked(scene, ready);
+        let all = list.iter().any(|(lit, _)| lit.behind);
+        let all = all.then(|| self.dots(ready, None));
         let (wide, high) = (ready.wide as i64, ready.high as i64);
-        for (lit, ones) in list.iter().filter(|(_, ones)| !ones.is_empty()) {
+        for (lit, ones) in &list {
             let own = (!lit.behind).then(|| self.dots(ready, Some(ones)));
             let dots = own.as_ref().or(all.as_ref()).expect("one of both is drawn");
             let on = |x: i64, y: i64| {
@@ -1763,12 +1767,44 @@ impl Drawer {
         }
     }
 
+    /// The same on the card, over the picture `to`, for a window.
+    fn light_up_there(
+        &self,
+        todo: &mut wgpu::CommandEncoder,
+        scene: &Scene,
+        ready: &Ready,
+        with: &Marked,
+        to: &wgpu::TextureView,
+    ) {
+        let (list, reach) = marked(scene, ready);
+        for one in &list {
+            let which = self.which(todo, ready, (!one.0.behind).then_some(&one.1));
+            with.lay(&self.device, todo, &which, one, reach, to);
+        }
+    }
+
     /// Which of the `ones` each dot shows, 1 more than its number: of all things and the ground, or of a few alone.
     fn dots(&self, ready: &Ready, only: Option<&HashSet<u32>>) -> Vec<u32> {
-        let (wide, high) = (ready.wide, ready.high);
         let mut todo = self.device.create_command_encoder(&Default::default());
+        let to = self.which(&mut todo, ready, only);
+        let out = self.give(&mut todo, &to);
+        let until = self.queue.submit([todo.finish()]);
+        let bytes = taken(&self.device, &until, &out, ready.wide * 4);
+        let dots = bytes.as_chunks::<4>().0.iter();
+        dots.map(|b| u32::from_le_bytes(*b)).collect()
+    }
+
+    /// The same as a picture on the card.
+    fn which(
+        &self,
+        todo: &mut wgpu::CommandEncoder,
+        ready: &Ready,
+        only: Option<&HashSet<u32>>,
+    ) -> wgpu::Texture {
+        let (wide, high) = (ready.wide, ready.high);
         let many = For::RENDER_ATTACHMENT;
-        let to = self.texture([wide, high, 1], 1, Format::R32Uint, many | For::COPY_SRC);
+        let uses = many | For::COPY_SRC | For::TEXTURE_BINDING;
+        let to = self.texture([wide, high, 1], 1, Format::R32Uint, uses);
         let near = self
             .texture([wide, high, 1], 1, Format::Depth32Float, many)
             .create_view(&Default::default());
@@ -1809,11 +1845,7 @@ impl Drawer {
                 pass.draw(0..*count, 0..1);
             }
         }
-        let out = self.give(&mut todo, &to);
-        let until = self.queue.submit([todo.finish()]);
-        let bytes = taken(&self.device, &until, &out, wide * 4);
-        let dots = bytes.as_chunks::<4>().0.iter();
-        dots.map(|b| u32::from_le_bytes(*b)).collect()
+        to
     }
 
     /// The picture, in the light of `tune`.
@@ -1843,6 +1875,7 @@ impl Drawer {
         let mut todo = self.device.create_command_encoder(&Default::default());
         let Painted { near, last, .. } = self.paint(&mut todo, ready, &world, &grade);
         let last = last.create_view(&Default::default());
+        self.light_up_there(&mut todo, scene, ready, &over.marked, &last);
         over.lay(&self.device, &mut todo, Some((&last, &near)), pages, to);
         clock.at("paint");
         let shadows = ready.shadows.lock().unwrap().take();
