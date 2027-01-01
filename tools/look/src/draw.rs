@@ -340,7 +340,7 @@ pub struct Ready {
 #[derive(Default)]
 struct Calls {
     seen: Vec<Call>,
-    /// Leaves and grass darken what is beside them, too, up to 100 studs away (`touched` in `scene.wgsl`),
+    /// Leaves and grass darken what is beside them, too, up to 340 studs away (`fs_touched` in `shade.wgsl`),
     /// whether they throw a shadow or not.
     dims: Vec<Call>,
     clear: Vec<Call>,
@@ -434,6 +434,8 @@ struct Pipes {
     shades: wgpu::BindGroupLayout,
     two: wgpu::RenderPipeline,
     lamp: wgpu::RenderPipeline,
+    touched: wgpu::RenderPipeline,
+    even: wgpu::RenderPipeline,
     softer: wgpu::RenderPipeline,
     one: wgpu::BindGroupLayout,
     last: wgpu::BindGroupLayout,
@@ -455,6 +457,8 @@ struct Pipes {
     shadow: [wgpu::RenderPipeline; 2],
     leaf: [wgpu::RenderPipeline; 2],
     soil: wgpu::RenderPipeline,
+    /// The same three for what the eye sees, which is told apart as finely far away as near: whole things, leaves and ground.
+    first: [wgpu::RenderPipeline; 3],
     grade: wgpu::RenderPipeline,
     whose: wgpu::RenderPipeline,
     whose_ground: wgpu::RenderPipeline,
@@ -2059,7 +2063,7 @@ impl Drawer {
                 if stain || part.clear > 0.5 {
                     continue;
                 }
-                if shape.holed && leaves && (at - eye).length() < 100. + far && sees(&seen, at, far)
+                if shape.holed && leaves && (at - eye).length() < 340. + far && sees(&seen, at, far)
                 {
                     call(&mut calls.dims, lies, n, true, 0);
                 }
@@ -2366,7 +2370,7 @@ impl Drawer {
             ],
         );
         let both = For::RENDER_ATTACHMENT | For::TEXTURE_BINDING;
-        let read = For::RENDER_ATTACHMENT | For::COPY_SRC;
+        let read = both | For::COPY_SRC;
         let deep = Format::Depth32Float;
         let sun_t = self.texture([SUN, SUN, 3], 1, deep, both);
         let soft_t = self.texture([SOFT, SOFT, 3], 1, Format::Rgba32Float, both);
@@ -2378,6 +2382,8 @@ impl Drawer {
         // It is looked up many times for each dot, and a driver without a graphics card reads a row of numbers far faster than a
         // picture.
         let first_b = self.numbers((row_of(wide) * high * 4) as u64);
+        let touched_t = self.texture([wide, high, 1], 1, Format::R32Float, both);
+        let touched_v = touched_t.create_view(&Default::default());
         let layered = |t: &wgpu::Texture| {
             t.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -2405,6 +2411,7 @@ impl Drawer {
                 View(&aired_v),
                 Sampler(&self.held),
                 first_b.as_entire_binding(),
+                View(&touched_v),
             ],
         );
 
@@ -2433,7 +2440,7 @@ impl Drawer {
         }
         // Leaves darken each other and what they stand on, like all else: read off the farm's hedges and card 52.
         let first: Vec<Call> = calls.seen.iter().chain(&calls.dims).cloned().collect();
-        shadows.push((layer(&first_t, 0), shut, &first, true, "first"));
+        shadows.push((layer(&first_t, 0), &world.view, &first, true, "first"));
         let mut orders = Orders::default();
         let of: Vec<_> = shadows
             .iter()
@@ -2445,8 +2452,10 @@ impl Drawer {
         for ((target, from, _, soil, what), of) in shadows.iter().zip(of) {
             let from = self.buffer(bytemuck::bytes_of(*from), Use::UNIFORM);
             let only = self.bind(&self.pipes.one, &[from.as_entire_binding()]);
+            let eye = *what == "first";
+            let end = if eye { 0. } else { 1. };
             let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
-                depth_stencil_attachment: Some(depth(target, 1., wgpu::StoreOp::Store)),
+                depth_stencil_attachment: Some(depth(target, end, wgpu::StoreOp::Store)),
                 ..Default::default()
             });
             pass.set_bind_group(0, &all, &[]);
@@ -2457,11 +2466,10 @@ impl Drawer {
             for leaves in [false, true] {
                 // What the eye sees has no insides either: one's own vest stood before the evening's ground.
                 let lamp = usize::from(*what == "lamp");
-                let outside = usize::from(*what == "lamp" || *what == "first");
-                pass.set_pipeline(if leaves {
-                    &self.pipes.leaf[lamp]
-                } else {
-                    &self.pipes.shadow[outside]
+                pass.set_pipeline(match (eye, leaves) {
+                    (true, _) => &self.pipes.first[usize::from(leaves)],
+                    (_, true) => &self.pipes.leaf[lamp],
+                    _ => &self.pipes.shadow[lamp],
                 });
                 draw(&mut pass, &orders, &of[usize::from(leaves)]);
             }
@@ -2471,7 +2479,11 @@ impl Drawer {
             {
                 Count::end(&self.count, &mut pass);
                 Count::begin(&self.count, &mut pass, "hills");
-                pass.set_pipeline(&self.pipes.soil);
+                pass.set_pipeline(if eye {
+                    &self.pipes.first[2]
+                } else {
+                    &self.pipes.soil
+                });
                 pass.set_vertex_buffer(0, ground.slice(..));
                 pass.draw(0..*count, 0..1);
             }
@@ -2488,6 +2500,19 @@ impl Drawer {
             wgpu::TexelCopyBufferInfo { buffer, layout },
             first_t.size(),
         );
+        // How dark it is where things touch, and that smoothed.
+        let made = self.texture([wide, high, 1], 1, Format::R32Float, both);
+        let made = made.create_view(&Default::default());
+        let from = layer(&first_t, 0);
+        let tall = shut.row(1).truncate().length().recip();
+        let sees = Vec4::new(wide as f32, high as f32, tall, 0.);
+        let touched = &self.pipes.touched;
+        self.darken(&mut todo, [&from, &made, &touched_v], touched, sees);
+        let soft = (2.5 * high as f32 / 1440.).max(0.5);
+        let (aside, down) = (Vec4::new(1., 0., soft, 0.), Vec4::new(0., 1., soft, 0.));
+        let even = &self.pipes.even;
+        self.darken(&mut todo, [&from, &touched_v, &made], even, aside);
+        self.darken(&mut todo, [&from, &made, &touched_v], even, down);
 
         if world.way.y > 0. {
             let made = self.texture([SOFT, SOFT, 1], 1, Format::Rgba32Float, both);
@@ -2536,6 +2561,34 @@ impl Drawer {
         }
     }
 
+    /// One step of a picture that is made of how deep things lie and of another picture.
+    fn darken(
+        &self,
+        todo: &mut wgpu::CommandEncoder,
+        [deep, from, to]: [&wgpu::TextureView; 3],
+        with: &wgpu::RenderPipeline,
+        step: Vec4,
+    ) {
+        use wgpu::BindingResource::TextureView as View;
+        let of = self.buffer(bytemuck::bytes_of(&step), Use::UNIFORM);
+        let bound = self.bind(
+            &self.pipes.shades,
+            &[View(deep), View(from), of.as_entire_binding()],
+        );
+        let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: to,
+                resolve_target: None,
+                ops: Default::default(),
+                depth_slice: None,
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(with);
+        pass.set_bind_group(0, &bound, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
     /// Makes the soft picture of what the sun or a lamp sees, `soft` dots wide of its `dots`: smaller by the first step, then
     /// aside, then down.
     fn soften(
@@ -2546,28 +2599,9 @@ impl Drawer {
         soft: f32,
         dots: u32,
     ) {
-        use wgpu::BindingResource::TextureView as View;
         // Where a dot is wider than that, it is soft enough by itself.
         let soft = (soft * soft - 1. / 6.).max(1e-4).sqrt();
-        let mut pass = |from: &wgpu::TextureView, to: &wgpu::TextureView, with, step: Vec4| {
-            let of = self.buffer(bytemuck::bytes_of(&step), Use::UNIFORM);
-            let bound = self.bind(
-                &self.pipes.shades,
-                &[View(deep), View(from), of.as_entire_binding()],
-            );
-            let mut pass = todo.begin_render_pass(&wgpu::RenderPassDescriptor {
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: to,
-                    resolve_target: None,
-                    ops: Default::default(),
-                    depth_slice: None,
-                })],
-                ..Default::default()
-            });
-            pass.set_pipeline(with);
-            pass.set_bind_group(0, &bound, &[]);
-            pass.draw(0..3, 0..1);
-        };
+        let mut pass = |from, to, with, step| self.darken(todo, [deep, from, to], with, step);
         let softer = &self.pipes.softer;
         pass(made, to, first.0, first.1);
         pass(to, made, softer, Vec4::new(1., 0., soft, dots as f32));
@@ -3163,6 +3197,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         (each, picture(float, D::Cube)),
         (each, smooth),
         (each, row),
+        (each, picture(raw, D::D2)),
     ]);
     let one = group(&[(To::VERTEX, uniform)]);
     let last = group(&[
@@ -3318,7 +3353,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             alone: alone.iter().map(|k| (*k, of(Some(*k)))).collect(),
         }
     };
-    let shadow = |vs, fs, from, outside| {
+    let shadow = |vs, fs, from, outside, nearer| {
         pipe(Want {
             module: &scene,
             groups: &[&all, &one],
@@ -3327,7 +3362,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             fs,
             kind: None,
             format: None,
-            depth: Some((true, Less)),
+            depth: Some((true, nearer)),
             samples: 1,
             blend: None,
             outside,
@@ -3363,7 +3398,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             outside: false,
         })
     };
-    let shading = |fs| {
+    let shading = |fs, format| {
         pipe(Want {
             module: &shaded,
             groups: &[&shades],
@@ -3371,7 +3406,7 @@ fn pipes(device: &wgpu::Device) -> Pipes {
             vs: "vs_all",
             fs: Some(fs),
             kind: None,
-            format: Some(Format::Rgba32Float),
+            format: Some(format),
             depth: None,
             samples: 1,
             blend: None,
@@ -3403,9 +3438,14 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         flying: seen("vs", "fs_flying", &corner, (false, Greater), added),
         ground: seen("vs_ground", "fs_ground", &soil, (true, Greater), None),
         sky: seen("vs_all", "fs_sky", &[], (false, GreaterEqual), None),
-        shadow: [false, true].map(|lamp| shadow("vs_dark", None, &corner, lamp)),
-        leaf: [false, true].map(|lamp| shadow("vs_leaf", Some("fs_leaf"), &corner, lamp)),
-        soil: shadow("vs_soil", None, &soil, false),
+        shadow: [false, true].map(|lamp| shadow("vs_dark", None, &corner, lamp, Less)),
+        leaf: [false, true].map(|lamp| shadow("vs_leaf", Some("fs_leaf"), &corner, lamp, Less)),
+        soil: shadow("vs_soil", None, &soil, false, Less),
+        first: [
+            shadow("vs_dark", None, &corner, true, Greater),
+            shadow("vs_leaf", Some("fs_leaf"), &corner, false, Greater),
+            shadow("vs_soil", None, &soil, false, Greater),
+        ],
         whose: whose("vs", "fs_whose", &corner),
         whose_ground: whose("vs_ground", "fs_whose_ground", &soil),
         grade: pipe(Want {
@@ -3436,9 +3476,11 @@ fn pipes(device: &wgpu::Device) -> Pipes {
         }),
         bright: glowing("fs_bright"),
         soft: glowing("fs_soft"),
-        two: shading("fs_two"),
-        lamp: shading("fs_lamp"),
-        softer: shading("fs_soft"),
+        two: shading("fs_two", Format::Rgba32Float),
+        lamp: shading("fs_lamp", Format::Rgba32Float),
+        touched: shading("fs_touched", Format::R32Float),
+        even: shading("fs_even", Format::R32Float),
+        softer: shading("fs_soft", Format::Rgba32Float),
         all,
         dark,
         shades,

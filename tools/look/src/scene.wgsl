@@ -43,6 +43,7 @@ const SOFT = 1024.0;
 @group(1) @binding(2) var aired: texture_cube<f32>; // the sky with its haze, more and more washed out (`skies.rs`)
 @group(1) @binding(3) var held_: sampler;
 @group(1) @binding(4) var<storage, read> first: array<f32>; // how far off what one sees is
+@group(1) @binding(5) var touched_: texture_2d<f32>; // how much light comes in where things touch
 
 struct V { @location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) c: vec4f };
 // Taken where a thing covers the picture's point, so that no color runs out over its edge.
@@ -126,7 +127,7 @@ struct D { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @i
 @vertex fn vs_leaf(@location(0) p: vec3f, @location(2) uv: vec2f, @builtin(instance_index) i: u32) -> D {
   let q = ones[i];
   // The near picture is for `fs_leaf`. In the farther ones a plain limit is nearer to Roblox: read off the farm's far hedges and the
-  // road's far tufts. What the eye sees (`touched`) isn't wide at all, and there only what is whole hides the sky: read
+  // road's far tufts. What the eye sees (`fs_touched`) isn't wide at all, and there only what is whole hides the sky: read
   // off card 52 and the farm's grass.
   let wide = 1.0 / length(vec3f(only[0].x, only[1].x, only[2].x));
   let least = select(select(0.0, 0.2, wide > 50.0), 0.97, wide < 3.0);
@@ -294,52 +295,10 @@ fn sun_seen(w: vec3f) -> f32 {
   return 1.0;
 }
 
-// Where things touch, less light of the sky comes in between. A place looks about in 12 ways, for what the eye sees standing
-// there, and what stands in a way takes light from it: all where it touches the way, and the less the farther before it, so that a
-// soft dark rim lies around each thing on what is behind it. Read off the farm, the racer and the evening, and right for the crypt's,
-// the road's and the depot's, and for the cards. Without it field walls, hedges and grass were too light in the shade. How far it looks goes by the picture, not by the world: a 40th of
-// the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
-// a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
-const BAND = 0.05; // of half the picture's height
-// How much of its light a deep gap loses, and how soon: the more there is before a place, the less each further bit takes. Read off
-// two views each of the farm and the racer, and the evening, the crypt, the road and the cards are a little nearer with it, too.
-const MOST = vec2f(0.42, 0.3);
-fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
-  // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
-  let piece = cross(dpdx(w), dpdy(w));
-  let up = select(smooth_up, normalize(piece) * sign(dot(piece, smooth_up)), dot(piece, piece) > 0.0);
-  // How deep one dot of the picture reaches into what it shows, more so where one looks along it.
-  let toward = W.eye.xyz - w;
-  let deep = 0.001 * dot(toward, toward) / max(abs(dot(toward, up)), 0.001);
-  let fades = (1.0 - smoothstep(0.15, 0.6, deep)) * (1.0 - smoothstep(30.0, 100.0, length(toward)));
-  if (fades <= 0.0) { return 1.0; }
-  let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
-  let over = cross(up, side);
-  // Off the thing itself: 14,000 studs from the middle of the world a place is known to a few hundredths only.
-  // And no farther off than a little of the way it looks, or the grooves of a rifle before one's face are missed.
-  let tall = length(vec3f(W.view[0].y, W.view[1].y, W.view[2].y));
-  let reach = BAND * (W.view * vec4f(w, 1.0)).w / tall;
-  let from_ = W.view * vec4f(w + up * (min(0.02, 0.03 * reach) + 6e-6 * length(W.eye.xyz)), 1.0);
-  var hidden = 0.0;
-  for (var i = 0; i < 12; i++) {
-    let t = (f32(i) + 0.5) / 12.0;
-    let a = f32(i) * 2.39996;
-    let way = (side * cos(a) + over * sin(a)) * sqrt(t) + up * sqrt(1.0 - t);
-    let on = W.view * vec4f(way, 0.0);
-    let shift = fract(f32(i) * 0.618);
-    var most = 0.0;
-    for (var k = 0; k < 4; k++) {
-      let far = reach * pow((f32(k) + shift + 0.2) / 4.0, 2.0);
-      let c = from_ + on * far;
-      let uv = c.xy / c.w * vec2f(0.5, -0.5) + 0.5;
-      if (c.w < 0.1 || any(uv != clamp(uv, vec2f(0.0), vec2f(1.0)))) { break; }
-      let there = 0.1 / max(1.0 - first[u32(uv.y * W.size.y) * u32(W.size.z) + u32(uv.x * W.size.x)] * (1.0 - 1e-6), 1e-9);
-      let before = c.w - there - 1.5 * deep;
-      if (before > 0.0) { most = max(most, reach / (reach + 1.4 * before)); }
-    }
-    hidden += most;
-  }
-  return 1.0 - fades * MOST.x * (1.0 - exp(-hidden / 12.0 / MOST.y));
+// How much light of the sky comes in where things touch: `fs_touched` in `shade.wgsl` has made a picture of it.
+fn touched(w: vec3f) -> f32 {
+  let c = W.view * vec4f(w, 1.0);
+  return textureLoad(touched_, vec2i((c.xy / c.w * vec2f(0.5, -0.5) + 0.5) * W.size.xy), 0).r;
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.
@@ -489,7 +448,7 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let pale = light * PALE.z;
   light = light * mix(1.0, PLAINER.x, off * W.more.z)
     + kept_ * sky_on(n) * W.tune[0].w * W.more.z * W.reach.z * mix(1.0, PLAINER.y, off);
-  let near = touched(w, up);
+  let near = touched(w);
   light *= near;
 
   let nv = max(dot(n, v), 0.0);
@@ -881,7 +840,7 @@ fn sky_around() -> vec3f {
   // A puff fades out before what is less than its `Size` behind it.
   if (f.shine > 0.0) {
     let dot = first[u32(f.at.y) * u32(W.size.z) + u32(f.at.x)];
-    let there = 0.1 / max(1.0 - dot * (1.0 - 1e-6), 1e-9);
+    let there = 0.1 / (dot + 1e-6);
     shown *= clamp((there - (W.view * vec4f(f.w, 1.0)).w) / f.shine, 0.0, 1.0);
   }
   var light = 0.93 * W.outside.rgb * W.tune[0].z + sky_around() * W.tune[0].w * W.more.z * W.reach.z;

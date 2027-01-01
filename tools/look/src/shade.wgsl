@@ -67,3 +67,67 @@ struct Pass {
   }
   return vec4f(sum / all, low, 0.0);
 }
+
+// What stands close before or beside a place takes light of the sky from it: a soft dark line where two things touch, and a faint
+// rim around each on what is behind it. Read off two views of the racer in Studio: where nothing but the sky lights a plain wall,
+// Roblox's own darkness can be taken out of its picture dot by dot. Right in the six other games too. From each dot it looks
+// around in the picture, as far as a 38th of its height, however far away the place lies, and counts what stands steeply over
+// the place: all of it up to FULL studs away, and hardly any from HARDLY on. Beyond 340 studs there is none: read off the racer
+// from above. How deep things lie is all it knows, so leaves and grass darken and are darkened like all else.
+// `step` here: how many dots the picture is wide and high | how high it sees to one side, a stud before the eye.
+const WAYS = 10;
+const STEPS = 6;
+const AROUND = 0.052; // of half the picture's height
+const STEEP = 0.389;
+const FULL = 1.5;
+const HARDLY = vec2f(4.8, 0.05); // from so many studs on | so much
+const DARKENS = 1.77;
+
+// Where that lies which the eye sees in a dot: aside, up and ahead.
+fn seen_in(i: vec2i) -> vec3f {
+  let j = clamp(i, vec2i(0), vec2i(P.step.xy) - 1);
+  let ahead = 0.1 / (textureLoad(deep_, j, 0) + 1e-6);
+  let to = ((vec2f(j) + 0.5) - 0.5 * P.step.xy) * vec2f(2.0, -2.0) / P.step.y;
+  return vec3f(to * P.step.z * ahead, ahead);
+}
+@fragment fn fs_touched(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let on = vec2i(at.xy);
+  let here = seen_in(on);
+  let near = 1.0 - smoothstep(180.0, 340.0, length(here));
+  if (near <= 0.0) { return vec4f(1.0); }
+  let right = seen_in(on + vec2i(1, 0)) - here; let left = here - seen_in(on - vec2i(1, 0));
+  let down = seen_in(on + vec2i(0, 1)) - here; let up = here - seen_in(on - vec2i(0, 1));
+  var n = normalize(cross(select(left, right, abs(right.z) < abs(left.z)), select(up, down, abs(down.z) < abs(up.z))));
+  if (dot(n, here) > 0.0) { n = -n; }
+  let deep = 0.0015 * dot(here, here) / max(abs(dot(here, n)), 0.001);
+  var hidden = 0.0;
+  for (var i = 0; i < WAYS; i++) {
+    // Each of two by two dots looks other ways, as the fine pattern in Roblox's own shows.
+    let a = (f32(i) + 0.5 + 0.25 * f32((on.x & 1) + 2 * (on.y & 1))) / f32(WAYS) * 6.2831853;
+    let way = vec2f(cos(a), sin(a)) * P.step.y * 0.5;
+    for (var k = 0; k < STEPS; k++) {
+      let to = on + vec2i(round(way * (pow((f32(k) + fract(f32(i) * 0.618)) / f32(STEPS), 0.7) * AROUND + 0.0014)));
+      if (any(to != clamp(to, vec2i(0), vec2i(P.step.xy) - 1))) { break; }
+      let gone = seen_in(to) - here;
+      let far = length(gone);
+      let steep = dot(gone, n) / max(far, 1e-5) - STEEP;
+      if (steep > 0.0 && dot(gone, n) > deep) {
+        hidden += pow(steep, 0.45) * mix(HARDLY.y, 1.0, clamp((HARDLY.x - far) / (HARDLY.x - FULL), 0.0, 1.0));
+      }
+    }
+  }
+  return vec4f(1.0 - near * min(DARKENS * hidden / f32(WAYS * STEPS), 0.9));
+}
+// That darkness smoothed over the dots around, also over the edges of things: kept apart by how deep they lie, grass and hedges
+// were speckled. `step`: the dot beside this one | how wide, in dots.
+@fragment fn fs_even(@builtin(position) at: vec4f) -> @location(0) vec4f {
+  let on = vec2i(at.xy);
+  let last = vec2i(textureDimensions(from_)) - 1;
+  let wide = i32(ceil(P.step.z * 2.4));
+  var sum = vec2f(0.0);
+  for (var i = -wide; i <= wide; i++) {
+    let one = textureLoad(from_, clamp(on + i * vec2i(P.step.xy), vec2i(0), last), 0).r;
+    sum += vec2f(one, 1.0) * exp(-0.5 * f32(i * i) / (P.step.z * P.step.z));
+  }
+  return vec4f(sum.x / sum.y);
+}
