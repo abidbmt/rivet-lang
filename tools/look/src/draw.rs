@@ -1958,6 +1958,12 @@ impl Drawer {
             ..ready.world
         };
         let (rays, high) = rays(scene, ready);
+        // The crypt and the flight have two: the one that a new place brings, and their own. With the mean of both and the last one's
+        // `Threshold` the crypt's gold lamp comes out right, and the flight no worse. How Roblox mixes them is a guess.
+        let glows = match scene.light.get("BloomEffect.Intensity") {
+            Some(all) if !all.is_empty() => all.iter().sum::<f32>() / all.len() as f32,
+            _ => 1.,
+        };
         let mut grade = Grade {
             rays,
             size: Vec4::new(
@@ -1968,7 +1974,7 @@ impl Drawer {
             ),
             glow: Vec4::new(
                 // A place without the effect glows like one with an effect as it is made.
-                scene.number("BloomEffect.Intensity", 1.),
+                glows,
                 scene.number("BloomEffect.Size", 24.),
                 scene.number("BloomEffect.Threshold", 2.),
                 0.,

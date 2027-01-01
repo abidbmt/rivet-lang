@@ -641,6 +641,8 @@ fn read_line(line: &str, s: &mut Scene) {
                             "Saturation" => last[2] = n[0],
                             _ => last[3..].copy_from_slice(&n[..3]),
                         }
+                    } else if name == "BloomEffect.Intensity" {
+                        s.light.entry(name.into()).or_default().extend(n);
                     } else {
                         s.light.insert(name.into(), n);
                     }
