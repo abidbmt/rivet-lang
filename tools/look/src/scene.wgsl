@@ -317,7 +317,9 @@ fn open(w: vec3f, n: vec3f) -> f32 {
 // the picture's height, however far away the place lies, so it is a narrow dark band along each foot and edge. Read off crates in
 // a corner (card 102), where ours is within 3 of 100 of Roblox's along each edge. Beyond 30 studs it fades: read off the racer.
 const BAND = 0.05; // of half the picture's height
-const MOST = 0.36; // so much of its light a deep gap loses, and no more: read off the farm and the racer, right for the crates too
+// How much of its light a deep gap loses, and how soon: the more there is before a place, the less each further bit takes. Read off
+// two views each of the farm and the racer, and the evening, the crypt, the road and the cards are a little nearer with it, too.
+const MOST = vec2f(0.42, 0.3);
 fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
   // A round thing is made of flat pieces, and each would shade its neighbour for a way that lies between them.
   let piece = cross(dpdx(w), dpdy(w));
@@ -330,9 +332,10 @@ fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
   let side = normalize(cross(up, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(up.y) > 0.7)));
   let over = cross(up, side);
   // Off the thing itself: 14,000 studs from the middle of the world a place is known to a few hundredths only.
-  let from_ = W.view * vec4f(w + up * (0.02 + 6e-6 * length(W.eye.xyz)), 1.0);
+  // And no farther off than a little of the way it looks, or the grooves of a rifle before one's face are missed.
   let tall = length(vec3f(W.view[0].y, W.view[1].y, W.view[2].y));
-  let reach = BAND * from_.w / tall;
+  let reach = BAND * (W.view * vec4f(w, 1.0)).w / tall;
+  let from_ = W.view * vec4f(w + up * (min(0.02, 0.03 * reach) + 6e-6 * length(W.eye.xyz)), 1.0);
   var hidden = 0.0;
   for (var i = 0; i < 12; i++) {
     let t = (f32(i) + 0.5) / 12.0;
@@ -352,7 +355,7 @@ fn touched(w: vec3f, smooth_up: vec3f) -> f32 {
     }
     hidden += most;
   }
-  return 1.0 - fades * min(hidden / 12.0, MOST);
+  return 1.0 - fades * MOST.x * (1.0 - exp(-hidden / 12.0 / MOST.y));
 }
 
 // Roblox takes a color for its square, in what a game writes as in pictures: measured with 170 cards.
@@ -474,6 +477,7 @@ const LEAF_SHINE = vec2f(0.77, 0.22);
 // the same: with it the road's far trees are nearer to Roblox's (0.964 to 0.960 %). Nobody knows why it is so.
 const LEAF_FAR = 0.55;
 const LEAF = 0.87; // how much of a metal a leaf is in the sun, where the game mirrors its whole sky
+const LEAF_SKY = 0.7; // and how much in what it mirrors of the sky: read off the evening's oak, and a little better in the farm and on the road
 const GLINT = 0.6; // and how much in what it shines: read off eleven pictures of the farm, the road and the evening
 const WITH_SKY = vec3f(0.984, 0.984, 0.973); // how much of its light the sun keeps where things mirror the whole sky
 fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals: f32) -> vec3f {
@@ -510,9 +514,11 @@ fn lit(w: vec3f, up: vec3f, n: vec3f, v: vec3f, base: vec3f, shine: f32, metals:
   let dull = select(rough, 0.5 + 0.5 * rough, ground_);
   let share = thrown_back(dull, nv);
   // And it mirrors a hundredth of the sky more than the table says: grass, mud and track alike, read off two views of the evening,
-  // and it holds in a third and in the farm's.
-  let more = select(select(0.0, 0.01, banded_), 0.012, ground_ || (of_ours && !banded_));
-  let mirrored = mix(vec3f(0.04), base, select(metals, metal, leafy)) * share.x + share.y + more;
+  // and it holds in a third and in the farm's. So does a material of the game's own, if it is very rough: read off the evening's
+  // rubble (0.92) and bark (0.98), while the farm's stone (0.86) doesn't.
+  let rougher = 0.012 * smoothstep(0.84, 0.92, rough);
+  let more = select(select(select(0.0, 0.01, banded_), rougher, of_ours && !banded_), 0.012, ground_);
+  let mirrored = mix(vec3f(0.04), base, select(metals, metal * LEAF_SKY, leafy)) * share.x + share.y + more;
   // What a thing mirrors of its sky it can't give back as matt light as well. No card has both, but the games do: read off the
   // racer's hull in the shade, 0.68 to 0.61 %, and the depot's walls. What stands beside it takes only the matt light away.
   var c = base * light * (1.0 - min(mirrored, vec3f(1.0)) * W.more.w * (1.0 - off));
