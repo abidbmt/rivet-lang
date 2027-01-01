@@ -38,6 +38,8 @@ def prepared(args):
         os.execv(os.environ["WINDOW_LUAU"], [os.environ["WINDOW_LUAU"], *args])
     watch.change()
     watch.put("task.luau", "os.clock() - started < 240", "true")
+    # Today, so that what U keeps in two evenings has two names.
+    watch.put("server.luau", "local epoch = 1797283421 ", "local epoch = os.time() ")
     shutil.copytree(".", os.environ["WINDOW_TO"])
 
 

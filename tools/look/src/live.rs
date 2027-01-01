@@ -260,7 +260,12 @@ fn start(play: &Play) -> Result<(Child, ChildStdin, ChildStderr), String> {
     let at = |name: &str| format!("{}/{name}", play.folder);
     let size = format!("return {{ {wide}, {high} }}\n");
     std::fs::write(at("watch-size.luau"), size).map_err(|e| format!("{}: {e}", play.folder))?;
-    let log = std::fs::File::create(&play.said).map_err(|e| format!("{}: {e}", play.said))?;
+    // What U kept in an earlier game stays.
+    let log = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(&play.said)
+        .map_err(|e| format!("{}: {e}", play.said))?;
     let (program, rest) = play.luau.split_first().ok_or("no Luau to run it with")?;
     // Else the folder would be looked for from inside itself.
     let program = std::path::absolute(program).map_err(|e| e.to_string())?;
@@ -764,7 +769,10 @@ impl Canvas {
         for thread in threads {
             let _ = thread.join();
         }
-        let said: Vec<_> = self.shared.now().said.iter().cloned().collect();
+        let mut said: Vec<_> = self.shared.now().said.iter().cloned().collect();
+        if !by_itself {
+            said.clear();
+        }
         self.keep(play, &times, &said);
         drawn?;
         if by_itself {
