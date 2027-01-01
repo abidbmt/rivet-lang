@@ -202,15 +202,16 @@ return function(S, sides)
 		return nil
 	end
 
-	local function part(i, r, now: number, eye)
+	-- Whether it is seen.
+	local function part(i, r, eye): boolean
 		local props = r.props
 		local at = props.CFrame
 		if at == nil then
-			return
+			return false
 		end
 		local clear = 1 - (1 - (props.Transparency or 0)) * (1 - (props.LocalTransparencyModifier or 0))
 		if clear >= 0.99 then
-			return
+			return false
 		end
 		local mesh = mesh_under(r)
 		-- A `SpecialMesh` shows its own shape, as many times as large as in its file, wherever the part ends.
@@ -220,7 +221,7 @@ return function(S, sides)
 			size *= mesh.props.Scale or vector.one
 		end
 		if vector.magnitude(at.Position - eye) > SEEN + vector.magnitude(size) then
-			return
+			return false
 		end
 		local id = id_of(i)
 		local last = was[i]
@@ -250,7 +251,8 @@ return function(S, sides)
 		elseif last.at ~= at then
 			say("@", id, placed(at))
 		end
-		last.at, last.now = at, now
+		last.at = at
+		return true
 	end
 
 	-- A picture (`Decal`) or a screen (`SurfaceGui`) on one side of a block, as somebody before that side sees it: its right,
@@ -277,16 +279,16 @@ return function(S, sides)
 	end
 
 	-- A mark lies flat on its block, which itself often isn't seen.
-	local function mark(i, r, now: number)
+	local function mark(i, r): boolean
 		local up = rec[r.parent]
 		local picture = string.match(tostring(r.props.Texture or r.props.TextureContent or r.props.ColorMapContent or ""), "%d+$")
 		local clear = 1 - (1 - (r.props.Transparency or 0)) * (1 - (r.props.LocalTransparencyModifier or 0))
 		if picture == nil or clear >= 0.99 then
-			return
+			return false
 		end
 		local at, wide, high = on_side(up, r, 0.002)
 		if at == nil then
-			return
+			return false
 		end
 		local said = table.concat({ placed(at), string.format("%.4f %.4f 0.0010", wide, high), tinted(r.props.Color3 or S.Color3.new(1, 1, 1)),
 			string.format("%.2f", clear), "Sheet", "", "Plastic", (string.gsub(tostring(r.props.Name), "%s", " ")), "0", "", by_number(`{picture}\t\t\t`) }, "\t")
@@ -294,7 +296,7 @@ return function(S, sides)
 			was[i] = { said = said }
 			say("+", id_of(i), said)
 		end
-		was[i].now = now
+		return true
 	end
 
 	local function where_point(i)
@@ -430,53 +432,172 @@ return function(S, sides)
 
 	local billboards, sheets, lit_up, flies, ribbons = {}, {}, {}, {}, {}
 
+	-- Most of a world stands still: of the farm's 7,400 parts 160 moved between two looks. So what holds nothing that has to be
+	-- looked at each time is marked `quiet`, and is gone past until something in it changes. `watch.py` has the stand-in tell of
+	-- each change (`S.stir`) and of each thing that comes or goes (`S.moves_to`).
+	local stirred, left = {}, {}
+	local screen_stirred = true
+	local function on_screen(r): boolean
+		return r.class.is.GuiBase2d or r.class.is.UIBase or r.class.name == "GuiService" or r.class.name == "Folder"
+	end
+
+	local function wake(i)
+		while i ~= nil do
+			local r = rec[i]
+			if r == nil or r.quiet == nil then
+				return
+			end
+			r.quiet = nil
+			i = r.parent
+			if i ~= nil and rec[i] ~= nil then
+				rec[i].loud = nil
+			end
+		end
+	end
+
+	function S.stir(r)
+		local i = r.met
+		if i == nil then
+			screen_stirred = screen_stirred or on_screen(r)
+			return
+		elseif was[i] ~= nil and r.quiet then
+			stirred[i] = true
+		else
+			wake(i)
+		end
+	end
+
+	function S.moves_to(i, r, from, to)
+		screen_stirred = screen_stirred or on_screen(r)
+		for _, up in { from or false, to or false } do
+			if up and rec[up] ~= nil then
+				rec[up].loud = nil
+				wake(up)
+			end
+		end
+		if r.met ~= nil then
+			r.quiet = nil
+			table.insert(left, i)
+		end
+	end
+
+	local function gone(i)
+		if was[i] ~= nil then
+			say("-", ids[i])
+			was[i] = nil
+		end
+	end
+
 	local function world(top, now: number, eye)
-		local function walk(list)
-			for _, i in list do
-				local r = rec[i]
-				local c = r.class
-				if is_a(c, "BasePart") then
-					if string.sub(r.props.MeshId or "", 1, 5) ~= "skin:" then
-						part(i, r, now, eye)
-					end
-					if #r.kids > 0 and rec[r.kids[1]].class.name == "Bone" then
-						try("a skeleton", skeleton, i, r, eye)
-					end
-				elseif is_a(c, "Light") and r.props.Enabled ~= false then
-					local base = where_point(i) or rec[r.parent].props.CFrame
-					local up = rec[r.parent]
-					base = if is_a(up.class, "BasePart") then up.props.CFrame else where_point(r.parent)
-					if base ~= nil then
-						local face = r.props.Face and r.props.Face.Name or "Front"
-						local way = if face == "Bottom" then -base.UpVector elseif face == "Top" then base.UpVector elseif face == "Right" then base.RightVector elseif face == "Left" then -base.RightVector elseif face == "Back" then -base.LookVector else base.LookVector
-						local q = base.Position
-						say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0", if without_its_fire(i) then "1" else "0")
-					end
-				elseif c.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent]) then
-					mark(i, r, now)
-				elseif c.name == "SurfaceGui" then
-					table.insert(sheets, i)
-				elseif c.name == "Highlight" and r.props.Enabled ~= false then
-					table.insert(lit_up, i)
-				elseif c.name == "Beam" and r.props.Enabled ~= false or c.name == "Trail" then
-					table.insert(ribbons, i)
-				elseif c.name == "BillboardGui" then
-					table.insert(billboards, i)
-				elseif c.name == "ParticleEmitter" and r.props.Enabled ~= false and r.props.Rate ~= 0 then
-					table.insert(flies, i)
+		-- Whether nothing below it has to be looked at the next time.
+		local walk
+		local function visit(i, r): boolean
+			local c = r.class
+			local quiet = true
+			r.met = i
+			if is_a(c, "BasePart") then
+				if string.sub(r.props.MeshId or "", 1, 5) ~= "skin:" and not part(i, r, eye) then
+					gone(i)
 				end
-				if #r.kids > 0 then
-					walk(r.kids)
+				if #r.kids > 0 and rec[r.kids[1]].class.name == "Bone" then
+					quiet = false
+					try("a skeleton", skeleton, i, r, eye)
+				end
+			elseif is_a(c, "Light") and r.props.Enabled ~= false then
+				quiet = false
+				local base = where_point(i) or rec[r.parent].props.CFrame
+				local up = rec[r.parent]
+				base = if is_a(up.class, "BasePart") then up.props.CFrame else where_point(r.parent)
+				if base ~= nil then
+					local face = r.props.Face and r.props.Face.Name or "Front"
+					local way = if face == "Bottom" then -base.UpVector elseif face == "Top" then base.UpVector elseif face == "Right" then base.RightVector elseif face == "Left" then -base.RightVector elseif face == "Back" then -base.LookVector else base.LookVector
+					local q = base.Position
+					say("Y", c.name, string.format("%.3f %.3f %.3f %.4f %.4f %.4f %.2f %.3f %.1f", q.X, q.Y, q.Z, way.X, way.Y, way.Z, r.props.Range or 8, r.props.Brightness or 1, if c.name == "SpotLight" then (r.props.Angle or 90) else 360), tinted(r.props.Color or S.Color3.new(1, 1, 1)), if r.props.Shadows then "1" else "0", if without_its_fire(i) then "1" else "0")
+				end
+			elseif c.name == "Decal" and is_a(rec[r.parent].class, "BasePart") and is_block(rec[r.parent]) then
+				quiet = false
+				if not mark(i, r) then
+					gone(i)
+				end
+			elseif c.name == "SurfaceGui" then
+				quiet = false
+				table.insert(sheets, i)
+			elseif c.name == "Highlight" and r.props.Enabled ~= false then
+				quiet = false
+				table.insert(lit_up, i)
+			elseif c.name == "Beam" and r.props.Enabled ~= false or c.name == "Trail" then
+				quiet = false
+				table.insert(ribbons, i)
+			elseif c.name == "BillboardGui" then
+				quiet = false
+				table.insert(billboards, i)
+			elseif c.name == "ParticleEmitter" and r.props.Enabled ~= false and r.props.Rate ~= 0 then
+				quiet = false
+				table.insert(flies, i)
+			end
+			if #r.kids > 0 and not walk(r) then
+				quiet = false
+			end
+			r.quiet = if quiet then true else nil
+			return quiet
+		end
+		walk = function(r): boolean
+			local loud = {}
+			for _, i in r.loud or r.kids do
+				local kid = rec[i]
+				if kid.quiet == nil and not visit(i, kid) then
+					table.insert(loud, i)
 				end
 			end
+			r.loud = loud
+			return #loud == 0
 		end
-		walk(if S.alone then S.alone(top, eye, now, where_point) else rec[top].kids)
-		for i, last in was do
-			if last.now ~= now then
-				say("-", ids[i])
-				was[i] = nil
+
+		if S.alone then
+			for _, i in S.alone(top, eye, now, where_point) do
+				rec[i].quiet = nil
+				visit(i, rec[i])
+			end
+			return
+		end
+		-- What was taken out of the world, with all that is in it. What was only put elsewhere is looked at below.
+		for _, i in left do
+			local up = i
+			while up ~= nil and up ~= top do
+				up = rec[up] and rec[up].parent
+			end
+			if up == nil then
+				local function out(k)
+					gone(k)
+					local r = rec[k]
+					if r ~= nil then
+						r.quiet, r.loud, r.met = nil, nil, nil
+						for _, kid in r.kids do
+							out(kid)
+						end
+					end
+				end
+				out(i)
 			end
 		end
+		table.clear(left)
+		-- What nobody tells of anew stays where it was in the record, whatever order a table has.
+		local list = {}
+		for i in stirred do
+			if was[i] ~= nil and rec[i] ~= nil and rec[i].quiet then
+				table.insert(list, i)
+			end
+		end
+		table.clear(stirred)
+		table.sort(list, function(a, b)
+			return ids[a] < ids[b]
+		end)
+		for _, i in list do
+			if not part(i, rec[i], eye) then
+				gone(i)
+			end
+		end
+		walk(rec[top])
 	end
 
 	-------------------------------------------------------------------
@@ -507,6 +628,7 @@ return function(S, sides)
 		before, labels = labels, {}
 	end
 
+	local names = {} -- each label with its text, as they go into `is_new`
 	local function words(laid, list, off: { number })
 		local function walk(node)
 			for _, k in node.kids do
@@ -527,6 +649,7 @@ return function(S, sides)
 							local box = string.format("%.0f %.0f %.0f %.0f", k.said.x + off[1], k.said.y + off[2], k.said.wide, k.said.high)
 							table.insert(list, `{box} {if x:IsA("GuiButton") then "button" else "text"} {text}`)
 							is_new(x, text)
+							table.insert(names, { x, text })
 						end
 					end
 					walk(k)
@@ -545,8 +668,25 @@ return function(S, sides)
 		return (string.gsub(text, "[\n\t]", " "))
 	end
 
+	-- A screen is laid out again only when something on it changed, or what it lies on.
+	local kept = nil
 	local function screen(side)
 		local size = camera_of(side).ViewportSize
+		if kept ~= nil and not screen_stirred and kept.w == size.X and kept.h == size.Y then
+			for _, one in kept.names do
+				is_new(one[1], one[2])
+			end
+			for _, i in kept.billboards do
+				table.insert(billboards, i)
+			end
+			for _, i in kept.sheets do
+				table.insert(sheets, i)
+			end
+			return table.clone(kept.said)
+		end
+		screen_stirred = false
+		kept = { w = size.X, h = size.Y, billboards = {}, sheets = {} }
+		table.clear(names)
 		local device = { name = "computer", w = size.X, h = size.Y, insets = { 0, 0, 0, 0 }, display = "Medium", input = "KeyboardAndMouse", least = 18 }
 		local on = { size = size, insets = device.insets, top = shown.top, buttons = shown.buttons }
 		local gui = I.methods.FindFirstChildOfClass(side.player, "PlayerGui")
@@ -561,8 +701,10 @@ return function(S, sides)
 				end
 			elseif r.class.name == "BillboardGui" then
 				table.insert(billboards, i)
+				table.insert(kept.billboards, i)
 			elseif r.class.name == "SurfaceGui" then
 				table.insert(sheets, i)
+				table.insert(kept.sheets, i)
 			end
 		end
 		table.sort(tops, function(a, b)
@@ -582,6 +724,8 @@ return function(S, sides)
 			last_screen = picture
 			say("G", picture)
 		end
+		kept.said, kept.names = table.clone(said), names
+		names = {}
 		return said
 	end
 
