@@ -1,13 +1,13 @@
 ---
-checked: 2027-01-01
+checked: 2027-01-02
 luau: "0.751"
 roblox: "751"
-announcements_through: 2027-01-01
+announcements_through: 2027-01-02
 rfcs: "ca29938, 2026-12-07"
 rust: "1.101.0"
-docs_through: 2027-01-01
+docs_through: 2027-01-02
 lute: "v1.0.1-nightly.20261219"
-community: 2027-01-01
+community: 2027-01-02
 ---
 # Platform log
 
@@ -18,6 +18,41 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2027-01-02: daily run, a quiet day, read from public pages alone
+
+One day since the run of 2027-01-01. Every source was read from its bookmark; none was unreadable. **Nothing on the platform breaks, opens, shows or speeds up anything.** No Roblox announcement, release note, Luau release, RFC merged, Lute build, Rust release or release of a community tool since, so the tests stay on Luau 0.751 and the compiler on Rust 1.101.0. No line of the reference is wrong, one got a sentence more, and no date moved. Roblox still says nothing of the hole that players report in its Windows app, so the advice of 2026-12-30 stands. **Nothing was asked of Roblox with our key,** as the owner's page says since 31 December: today's server, the games' checks there, the stand-in's questions and the state of our uploads were **not run**, which is not the same as quiet.
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 302 pull requests have a head ref and 107 a merge ref, as on 2027-01-01, and no head has a commit newer than those read then. | `git ls-remote`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752, 753 or 754: the pages answer 404 and the category has no topic for them. Live counts unchanged: 747 20 of 31, 748 21 of 41, 749 11 of 28, 750 11 of 58, 751 2 of 28. Pending updates is still the page of 2026-12-18, and the weeks of 2026-12-21, 2026-12-28 and 2027-01-04 have none (404). | The release notes category; each page's `__NEXT_DATA__` JSON; `updates/pending.md`. |
+| Announcements | No new topic since 2026-12-18. Seven earlier ones have a reply since the last run began to read, one of them from Roblox staff, a row below; no first post of theirs was edited after 2026-12-25 and no title changed. | The category's first four pages, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic and no new reply. | The Luau category. |
+| What Roblox's engineers answer | Nothing since 2026-12-30, by `WheretIB`, `PlumJar`, `yungzrk` or anybody else of the staff, so native code is still promised for the release of 5 January. Six bug reports are new since the last run, each one person's word. Two touch something of ours, rows below. The others: reserved servers that start in the wrong region when a game is full ([5059854](https://devforum.roblox.com/t/5059854)), screenshots of other players that don't load ([5059571](https://devforum.roblox.com/t/5059571)), a stop at the start where camera or voice is on ([5059204](https://devforum.roblox.com/t/5059204)), and a `SelectionBox` in `StarterGui` that is seen in the world, as its page says ([5059934](https://devforum.roblox.com/t/5059934)). | `user_actions.json`; the first four pages of the engine bugs, and the last 20 posts of each topic with a reply since. |
+| Roblox API changes | The newest is still `0.751.0.7511608`. Nothing on 0.752 or 0.753. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio and players still `0.751.0.7511608`, the tracker still at `8e75c3d`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. `DFFlagEnableAuthService` is still False for PC and Mac and has no value for Studio. | `git ls-remote`; `client-version` and the settings at `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| What only Studio has | All eight betas of the list are still betas, by their posts and their flags. | `tools/studio-only.py --new`. |
+| Roblox's traps | Not due: asked last on 2026-12-30, next on 2027-01-06. That one needs a server. | The dates on the page. |
+| Today's server | **Not run.** The last answer is that of 2026-12-31: `0.753.0.7530003`. `api.txt` stays at `0.751.0.7511605`. | |
+| Our uploads | **Not asked.** All were approved on 2026-12-31, before the stop. | |
+| Open Cloud and Creator Hub | creator-docs moved from `589c6d4` to `5ed90bf` (2027-01-01): forum and video listings only, no page and no endpoint. No page yet for the weeks of 2026-12-21, 2026-12-28 and 2027-01-04 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Roblox's index for AI tools | Still of 2026-12-15, with 17 features. | `best-practices.json`. |
+| Community tools | No release: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4` (`HEAD` still `146c0fb`), luau-lsp `1.71.0` (`HEAD` still `2b12226`), Alloy `v0.2.1` and `v0.3.0-rc.2` (`3e4db56`), roblox-ts `3.0.0` (npm; a build for developers of 2027-01-01 beside it), `@flamework/core` `1.3.2` (npm). Roblox's samples (`Roblox/resources`) are still at `c6a19bc`, with no tag. | `git ls-remote --tags --refs`; the npm registry. |
+| Rust | **1.101.0** is still the newest; the compiler is on it. | The channel file. |
+| What strangers write to us | Nothing: every comment, issue and pull request since 2026-12-31 is the owner's account's. | `gh api` for comments and for issues, which hold pull requests too. |
+| The finds | 62 finds, 43 questions, one woke by its date: the hole in the Windows app. It was read again, and is asked again on 2027-01-09. Three other rows got what is new today. | `tools/finds.py`. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-30 | ["RCE Vulnerability?"](https://devforum.roblox.com/t/5054273), no new reply | No word from Roblox in the forum, and a search of the press found none. Reports say that the build of 2026-12-29 closed at least one of two holes, and that nobody confirms it ([one of them](https://www.aprasi.com/blogs/trending-topics/did-roblox-get-hacked)). | Harms, as on 2026-12-30, and nothing new for the owner. |
+| 2026-10-24, 2026-11-11 | ["Opening a place with a crafted .wav sound causes Remote Code Execution"](https://devforum.roblox.com/t/4954966), missed until now | By one player's report a sound file made for it closed Studio as soon as a place with it was opened, and could run code. Roblox's staff on 11 November: "this is now fixed". | Harms no more, and no game of ours. It shows that a stranger's place file can be enough by itself, which the advice in the finds already counts with. |
+| 2027-01-01 | [[Early Access Program] Headless Roblox Studio MCP](https://devforum.roblox.com/t/5038555), two replies from staff | Known, and to be mended "soon": its screenshots look different from those of Studio with a window, and `StudioTestService` doesn't work in it for several players. | WAITS, as its row in the finds says, and now with one reason more. |
+| 2027-01-01 | ["AutomaticCanvasSize is too short when a ScrollingFrame has UIPadding and Scale-sized children"](https://devforum.roblox.com/t/5059986), a report without an answer from staff | Rows whose height is a share of the list are counted by the window without its padding and drawn by the whole window. 100 rows of 0.1 in a window of 400 with 10 below: 3,910 high where 4,010 are needed, and the last rows can't be reached. | Nothing for our lists: those of the crypt, the evening, the settings and the wardens pad at the right only or not at all. Our test server, asked the same case here, gives the same numbers: 3,910 with the padding, 4,000 without, each row 40 high. A sentence in [roblox.md](roblox.md) says what follows from it. |
+| 2027-01-01 | ["Expanded Terrain failing to load terrain"](https://devforum.roblox.com/t/5059023), a report without an answer from staff | In a game without streaming, ground stays away where a player is put down far off, until they have walked round. Not each time. | Nothing yet: no game of ours has Expanded Terrain on. Its row in the finds says what to look at when it is tried. |
+| 2026-12-31 | ["Occlusion Culling bug with FragmentAsync on Unions/Imported Meshes"](https://devforum.roblox.com/t/5057547), read whole | What `FragmentAsync`, `UnionAsync`, `SubtractAsync` or `IntersectAsync` makes of a mesh or a union can vanish while one looks at it; of a plain part it doesn't. A `Highlight` on it, also one that is switched off, is said to mend it. | WAITS with the walls that break: its row says so. |
 
 ### 2027-01-01: daily run, a quiet day, read from public pages alone
 
